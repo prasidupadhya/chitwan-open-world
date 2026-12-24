@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-single/
+test-results/
+playwright-report/
+raw/
+__pycache__/
+.env
+.env.*
+.DS_Store
+*.log
+pictures/
