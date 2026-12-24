@@ -1,0 +1,162 @@
+// Where the two hand-built places are, for the map as well as for the models (no three.js here: the map also runs in tests).
+export const CHOWK = { x: 389, z: 706 };
+export const FIELD = [
+  [-162, 668],
+  [-161, 736],
+  [-129, 812],
+  [423, 1835],
+  [587, 1765],
+  [638, 1735],
+  [561, 1642],
+  [495, 1531],
+  [440, 1371],
+  [406, 1114],
+  [377, 1125],
+  [300, 983],
+  [342, 964],
+  [250, 787],
+  [269, 778],
+  [280, 697],
+  [-21, 633],
+  [-114, 645],
+];
+const inside = (P, x, z) => {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [a, b] = P[i],
+      [p, q] = P[j];
+    if (b > z !== q > z && x < ((p - a) * (z - b)) / (q - b) + a) c = !c;
+  }
+  return c;
+};
+export const inField = (x, z) => x > -170 && x < 645 && z > 630 && z < 1840 && inside(FIELD, x, z);
+const YARD = [
+    [300, 983],
+    [372, 966],
+    [404, 1010],
+    [413, 1112],
+    [392, 1190],
+    [362, 1190],
+    [377, 1125],
+  ],
+  APRON = [
+    [222, 1097],
+    [314, 1046],
+    [351, 1158],
+    [279, 1198],
+  ];
+export const mown = (x, z) => inField(x, z) || inside(YARD, x, z);
+export const noPole = (x, z) => inField(x, z) || Math.hypot(x - CHOWK.x, z - CHOWK.z) < 19.5 || inside(YARD, x, z);
+export const noTree = (x, z) =>
+  Math.hypot(x - CHOWK.x, z - CHOWK.z) < 26 ||
+  inside(APRON, x, z) ||
+  inside(
+    [
+      [312, 1006],
+      [372, 988],
+      [404, 980],
+      [431, 1010],
+      [437, 1118],
+      [372, 1124],
+      [334, 1096],
+    ],
+    x,
+    z,
+  ) ||
+  (inField(x, z) && Math.abs((x + 76.3) * 0.8778 - (z - 696.2) * 0.479) < 45);
+const ring = (x, z, r) =>
+  Array.from({ length: 24 }, (_, i) => [x + Math.cos((i / 24) * 6.2832) * r, z + Math.sin((i / 24) * 6.2832) * r]);
+export const PAVED = [
+  [
+    [226, 1097],
+    [314, 1050],
+    [347.5, 1158],
+    [279, 1194],
+  ],
+  [
+    [258, 1150],
+    [228, 1161],
+    [204, 1171],
+    [176, 1188],
+    [172, 1200],
+    [186, 1194],
+    [206, 1181],
+    [230, 1171],
+    [260, 1160],
+  ],
+  [
+    [318, 1012],
+    [366, 994],
+    [386, 1036],
+    [352, 1060],
+  ],
+  ring(389, 706, 18.2),
+  [
+    [363, 1054],
+    [380, 1043],
+    [394, 1041],
+    [396, 1060],
+    [395, 1088],
+    [389, 1100],
+    [381, 1099],
+    [371, 1083],
+    [363, 1066],
+  ],
+]; // floors where nothing may grow
+// Trees and open ground round the junction, read off the 0.5 m satellite picture: a belt along the highway and the airport road, groves behind, green fields between.
+export const GREEN = [
+  [
+    [-60, 585],
+    [120, 560],
+    [330, 540],
+    [374, 540],
+    [374, 692],
+    [345, 688],
+    [240, 662],
+    [100, 640],
+    [0, 620],
+  ],
+  [
+    [222, 405],
+    [305, 405],
+    [305, 488],
+    [232, 495],
+  ],
+  [
+    [125, 435],
+    [222, 430],
+    [222, 550],
+    [135, 560],
+  ],
+];
+export const isGreen = (x, z) => x > -70 && x < 376 && z > 400 && z < 694 && GREEN.some((P) => inside(P, x, z));
+let S_ = 7;
+const rnd = () => (S_ = (S_ * 16807) % 2147483647) / 2147483647,
+  row = (a, b, n, w, s) =>
+    Array.from({ length: n }, (_, i) => {
+      const f = (i + rnd()) / n;
+      return [
+        a[0] + (b[0] - a[0]) * f + (rnd() - 0.5) * w,
+        a[1] + (b[1] - a[1]) * f + (rnd() - 0.5) * w,
+        s * (0.7 + rnd() * 0.55),
+      ];
+    });
+export const TREES = [
+  ...row([30, 607], [345, 684], 74, 7, 7.5),
+  ...row([349, 672], [332, 400], 96, 24, 16.5),
+  ...row([330, 676], [318, 600], 22, 16, 17),
+  ...row([318, 640], [312, 555], 14, 10, 12),
+  ...row([110, 575], [290, 545], 62, 30, 12.5),
+  ...row([215, 495], [330, 480], 26, 14, 11),
+  ...row([120, 420], [120, 560], 34, 20, 12),
+  ...row([222, 400], [235, 545], 30, 14, 12),
+  ...row([125, 480], [225, 468], 22, 10, 12),
+  ...row([-50, 470], [110, 520], 90, 90, 13),
+  ...row([20, 420], [200, 405], 60, 50, 13),
+];
+// Traffic lights: 0 green, 1 amber, 2 red. Way 0 is the highway, way 1 the airport road.
+export const SIG = { t: 0 };
+export const signal = (way) => {
+  const c = (SIG.t + (way ? 22 : 0)) % 44;
+  return c < 18 ? 0 : c < 21 ? 1 : 2;
+};
