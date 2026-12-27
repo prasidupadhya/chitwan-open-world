@@ -1,0 +1,70 @@
+// Every sound effect by name: which recordings, how many, how loud, how much the pitch varies, how much echo.
+
+// name -> [recordings, how many, loudness, lowest rate, highest rate, room]
+export const S = {
+  coin: ["coin", 2, 0.5, 0.95, 1.1, 0],
+  cash: ["cash", 1, 0.5, 1, 1, 0],
+  bad: ["thump", 3, 0.5, 0.7, 0.8, 0.1],
+  bell: ["temple", 1, 0.6, 0.9, 1.1, 0.5],
+  bikebell: ["bell", 1, 0.4, 1, 1.05, 0.1],
+  boom: ["boom", 1, 1.3, 0.45, 0.55, 0.5],
+  gun: ["gun", 3, 1.1, 0.95, 1.05, 0.4],
+  dart: ["dart", 1, 0.7, 1, 1.1, 0.05],
+  horn: ["horn_car", 3, 0.5, 0.97, 1.04, 0.12],
+  bikehorn: ["horn_bike", 1, 0.45, 1.1, 1.2, 0.1],
+  bushorn: ["horn_bus", 1, 0.55, 0.85, 0.95, 0.2],
+  crash: ["crash", 2, 1, 0.92, 1.08, 0.15],
+  clank: ["clank", 5, 0.7, 0.85, 1.1, 0.08],
+  scrape: ["skid", 3, 0.4, 1.1, 1.4, 0.05],
+  splash: ["splash", 5, 0.8, 0.9, 1.1, 0.1],
+  thud: ["thump", 3, 0.7, 0.95, 1.1, 0.05],
+  body: ["body", 5, 0.9, 0.8, 0.95, 0.04],
+  punch: ["punch", 5, 1, 0.88, 1.06, 0.04],
+  slapped: ["slap", 1, 1, 0.95, 1.08, 0.06],
+  slash: ["whoosh", 5, 0.5, 1.05, 1.3, 0],
+  slice: ["slice", 2, 0.8, 0.85, 1, 0.03],
+  draw: ["draw", 3, 0.5, 0.95, 1.05, 0.03],
+  scream: ["scream", 1, 0.6, 0.92, 1.12, 0.2],
+  gasp: ["gasp", 3, 0.6, 0.95, 1.1, 0.08],
+  door: ["open", 2, 0.6, 0.95, 1.05, 0.06],
+  close: ["close", 2, 0.6, 0.95, 1.05, 0.06],
+  start: ["start_car", 1, 0.5, 0.97, 1.03, 0.04],
+  power: ["electric", 1, 0.5, 0.8, 0.9, 0.2],
+  eat: ["eat", 5, 0.6, 0.95, 1.05, 0],
+  drink: ["drink", 1, 0.6, 1, 1, 0],
+  tiger: ["tiger", 3, 1.1, 0.82, 0.95, 0.3],
+  leopard: ["tiger", 3, 0.8, 1.25, 1.4, 0.2],
+  bear: ["tiger", 3, 0.9, 0.65, 0.75, 0.2],
+  rhino: ["boar", 3, 1.1, 0.42, 0.52, 0.15],
+  cow: ["cow", 1, 0.8, 0.95, 1.06, 0.15],
+  buffalo: ["cow", 1, 0.9, 0.7, 0.78, 0.15],
+  gaur: ["bull", 1, 1, 0.72, 0.82, 0.2],
+  dog: ["dog", 3, 0.7, 0.9, 1.1, 0.12],
+  jackal: ["howl", 2, 0.5, 1.5, 1.75, 0.4],
+  boar: ["boar", 3, 0.8, 0.85, 1, 0.08],
+  deer: ["calf", 1, 0.5, 1.7, 1.95, 0.25],
+  langur: ["monkey", 1, 0.6, 0.95, 1.1, 0.2],
+  croc: ["hiss", 2, 0.8, 0.5, 0.6, 0.05],
+  gharial: ["hiss", 2, 0.7, 0.55, 0.65, 0.05],
+  elephant: ["elephant", 0, 0.95, 0.94, 1.05, 0.35],
+  peacock: ["peacock", 0, 0.7, 0.95, 1.05, 0.4],
+  hen: ["hen", 3, 0.5, 0.95, 1.1, 0.05],
+  crow: ["crow", 1, 0.45, 0.95, 1.06, 0.25],
+  owl: ["owl", 3, 0.4, 0.95, 1.03, 0.45],
+  rooster: ["rooster", 1, 0.5, 0.96, 1.05, 0.25],
+  roosterfar: ["rooster_far", 1, 0.5, 0.97, 1.03, 0.3],
+  dogfar: ["dog_far", 2, 0.4, 0.95, 1.05, 0.45],
+  bird: ["bird", 3, 0.35, 0.92, 1.1, 0.3],
+  cuckoo: ["cuckoo", 1, 0.35, 1, 1, 0.4],
+  goat: ["goat", 1, 0.5, 1.1, 1.3, 0.1],
+  wing: ["wing", 1, 0.5, 0.95, 1.1, 0],
+  laugh: ["laugh", 2, 0.35, 0.97, 1.05, 0.15],
+};
+
+S.wildeleph = S.elephant;
+
+S.macaque = S.langur;
+
+S.otter = ["monkey", 1, 0.4, 1.6, 1.8, 0.1];
+
+S.calf = S.deer;
