@@ -1,0 +1,516 @@
+/* Everything that lies over the running game */
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+  text-shadow: 0 1px 3px #000c;
+}
+#hud.on {
+  opacity: 1;
+}
+#hud > * {
+  position: absolute;
+}
+.tr::before {
+  content: "";
+  position: absolute;
+  inset: -16px -18px -44px -90px;
+  z-index: -1;
+  background: radial-gradient(farthest-side at 100% 0, rgba(6, 20, 20, 0.6), rgba(6, 20, 20, 0.3) 50%, transparent);
+}
+.tr {
+  top: max(14px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  text-align: right;
+}
+#money {
+  font:
+    400 32px/1 "Yatra One",
+    serif;
+  color: #bff0c4;
+}
+#time {
+  font-weight: 700;
+  font-size: 18px;
+}
+#wep {
+  font-size: 15px;
+}
+#stars {
+  display: flex;
+  gap: 3px;
+  justify-content: flex-end;
+  opacity: 0;
+  transition: opacity 0.4s;
+  margin: 5px 0;
+}
+.bl .m {
+  transition: opacity 0.6s;
+}
+.bl .m.full {
+  opacity: 0;
+}
+#stars.any {
+  opacity: 1;
+}
+#stars svg {
+  width: 25px;
+  height: 25px;
+  fill: #0006;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+#stars .on {
+  fill: var(--mari);
+}
+#cashfx {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 19px;
+  color: #a8f0ae;
+  opacity: 0;
+}
+#cashfx.neg {
+  color: #ff9a8c;
+}
+#cashfx.go {
+  animation: cash 2.4s;
+}
+@keyframes cash {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  12%,
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.bl {
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: clamp(168px, 19vw, 250px);
+}
+#mini {
+  width: 100%;
+  aspect-ratio: 25/17;
+  height: auto;
+  border-radius: 6px 6px 0 0;
+  display: block;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.m {
+  height: 7px;
+  background: #0009;
+  position: relative;
+}
+.m + .m {
+  margin-top: 2px;
+}
+.m b {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #5fc46b;
+}
+.m #st {
+  background: #48b7d8;
+}
+.m.low b {
+  background: var(--red);
+}
+#nav {
+  display: none;
+  grid-template-columns: 46px 1fr;
+  gap: 10px;
+  align-items: center;
+  background: #071f1ee6;
+  border-radius: 6px;
+  padding: 9px 12px;
+  margin-bottom: 6px;
+  text-shadow: none;
+}
+#nav.on {
+  display: grid;
+}
+#nav svg {
+  width: 44px;
+  height: 44px;
+  fill: #38b6ff;
+}
+#nav.soon svg {
+  fill: var(--mari);
+}
+#navd {
+  display: block;
+  font:
+    400 23px/1 "Yatra One",
+    serif;
+}
+#navt {
+  display: block;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+#nave {
+  font-size: 13px;
+  opacity: 0.85;
+}
+#pin {
+  left: 0;
+  top: 0;
+  text-align: center;
+  font-weight: 700;
+  font-size: 16px;
+  will-change: transform;
+}
+#pin svg {
+  display: block;
+  width: 22px;
+  height: 28px;
+  margin: 1px auto 0;
+  fill: #ffd21f;
+  stroke: #10201f;
+  stroke-width: 1.5;
+}
+#where {
+  margin-top: 5px;
+  line-height: 1.15;
+}
+#loc {
+  font:
+    400 21px "Yatra One",
+    Mukta,
+    serif;
+}
+#ward {
+  font-size: 15px;
+  opacity: 0.9;
+}
+.br {
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  text-align: right;
+}
+#veh {
+  opacity: 0;
+  width: 190px;
+}
+#veh.on {
+  opacity: 1;
+}
+#spd {
+  font:
+    400 32px/1 "Yatra One",
+    serif;
+}
+#veh small {
+  font-size: 14px;
+}
+#toasts {
+  top: max(14px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  width: min(360px, 52vw);
+  display: grid;
+  gap: 6px;
+}
+#toasts div {
+  background: #071f1ee0;
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-size: 16px;
+  line-height: 1.3;
+  transition: opacity 0.5s;
+  text-shadow: none;
+}
+#toasts .out {
+  opacity: 0;
+}
+#job {
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(12px, env(safe-area-inset-top));
+  text-align: center;
+  opacity: 0;
+  max-width: 34vw;
+}
+#job.on {
+  opacity: 1;
+}
+#jobn {
+  font:
+    400 18px "Yatra One",
+    serif;
+  color: var(--mari);
+}
+#jobt {
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.2;
+}
+#jobc {
+  font:
+    400 27px "Yatra One",
+    serif;
+}
+#prompt {
+  left: 50%;
+  bottom: 21%;
+  transform: translateX(-50%);
+  background: #071f1ed0;
+  border-radius: 4px;
+  padding: 7px 15px;
+  font-weight: 600;
+  opacity: 0;
+  white-space: nowrap;
+}
+#prompt.on {
+  opacity: 1;
+}
+#prompt b {
+  background: var(--cream);
+  color: #111;
+  border-radius: 3px;
+  padding: 0 8px;
+  margin-right: 8px;
+  text-shadow: none;
+}
+#scope {
+  position: fixed;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+  --m: 4px;
+  color: #dfe8e2;
+  font:
+    600 17px Mukta,
+    sans-serif;
+  background: radial-gradient(circle at 50% 50%, #0000 0 39vmin, #0009 42vmin, #000 43.5vmin);
+}
+#scope.on {
+  display: block;
+}
+#scope i,
+#scope b {
+  position: absolute;
+  background: #0a0d0c;
+  opacity: 0.86;
+}
+#scope .h {
+  left: calc(50% - 43vmin);
+  width: 86vmin;
+  height: 1px;
+  top: 50%;
+}
+#scope .v {
+  top: calc(50% - 43vmin);
+  height: 86vmin;
+  width: 1px;
+  left: 50%;
+}
+#scope b {
+  left: 50%;
+  width: 9px;
+  height: 1.5px;
+  transform: translate(-50%, -50%);
+}
+#scope b.s {
+  top: 50%;
+  width: 1.5px;
+  height: 9px;
+}
+#srng {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 31vmin);
+  transform: translateX(-50%);
+  white-space: pre;
+  text-shadow: 0 1px 3px #000;
+}
+#scope em {
+  position: absolute;
+  left: calc(50% - 60px);
+  top: calc(50% + 35.5vmin);
+  width: 120px;
+  height: 3px;
+  background: #0008;
+}
+#scope u {
+  display: block;
+  height: 100%;
+  background: #cfe6d6;
+  width: 100%;
+}
+#scope small {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  opacity: 0.7;
+}
+#smk {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  opacity: 0;
+  background:
+    linear-gradient(45deg, #0000 46%, #fff 46% 54%, #0000 54%),
+    linear-gradient(-45deg, #0000 46%, #fff 46% 54%, #0000 54%);
+}
+#smk.hit {
+  animation: smk 0.35s;
+}
+#smk.kill {
+  filter: sepia(1) saturate(9) hue-rotate(-40deg);
+  animation: smk 0.6s;
+}
+@keyframes smk {
+  0% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.scoped .bl,
+.scoped #cross,
+.scoped .tc {
+  opacity: 0 !important;
+}
+#cross {
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 3px #000;
+  opacity: 0;
+}
+#cross.on {
+  opacity: 1;
+}
+#cross.hit {
+  border-color: #ff3b2f;
+  background: #ff3b2f;
+}
+#hurt {
+  inset: 0;
+  background: radial-gradient(#b0000000 45%, #a00c0ccc);
+  opacity: 0;
+}
+#big {
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.5s;
+  background: #0007;
+}
+#big.on {
+  opacity: 1;
+}
+#bigt {
+  font:
+    400 clamp(60px, 13vw, 150px)/1 "Yatra One",
+    serif;
+  color: var(--red);
+}
+#big.good {
+  background: none;
+}
+#big.good #bigt {
+  color: var(--mari);
+}
+#bigs {
+  font-size: 24px;
+  font-weight: 600;
+}
+#fade {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+  z-index: 20;
+}
+#fade.on {
+  opacity: 1;
+}
+#say {
+  left: 50%;
+  bottom: 9%;
+  transform: translateX(-50%);
+  max-width: min(620px, 88vw);
+  background: #071f1ecc;
+  border-radius: 5px;
+  padding: 7px 15px;
+  text-align: center;
+  font-size: 18px;
+}
+#say b {
+  color: var(--mari);
+}
+#say small {
+  display: block;
+  font-size: 14.5px;
+  opacity: 0.85;
+}
+#pr2 {
+  left: 50%;
+  bottom: 26.5%;
+  transform: translateX(-50%);
+  background: #071f1ed0;
+  border-radius: 4px;
+  padding: 6px 14px;
+  font-weight: 600;
+  opacity: 0;
+  white-space: nowrap;
+}
+#pr2.on {
+  opacity: 1;
+}
+#pr2 b {
+  background: var(--mari);
+  color: #111;
+  border-radius: 3px;
+  padding: 0 8px;
+  margin-right: 8px;
+  text-shadow: none;
+}
+@keyframes pg {
+  from {
+    width: 0;
+  }
+}
+.talking .bl,
+.dining .bl,
+.dining #pr2,
+.dining #prompt {
+  opacity: 0 !important;
+}
+.talking .tc,
+.dining #stick,
+.dining #bA,
+.dining #bJ,
+.dining #bW {
+  display: none !important;
+}

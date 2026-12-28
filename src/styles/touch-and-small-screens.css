@@ -1,0 +1,245 @@
+/* Touch controls and small windows. Loaded last */
+@media (pointer: coarse) {
+  .keys.d {
+    display: none;
+  }
+  .keys.t {
+    display: grid;
+  }
+}
+.tc {
+  display: none;
+}
+.tt {
+  display: none;
+}
+@media (pointer: coarse) {
+  .tt {
+    display: block;
+  }
+  #how .kk {
+    display: none;
+  }
+}
+.touch .tc {
+  display: block;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touch #where,
+.touch .kk {
+  display: none;
+}
+#stick {
+  left: max(22px, env(safe-area-inset-left));
+  bottom: max(26px, env(safe-area-inset-bottom));
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background: #0a2a2870;
+  border: 2px solid #fff6;
+}
+#knob {
+  position: absolute;
+  inset: 36px;
+  border-radius: 50%;
+  background: #fff9;
+  pointer-events: none;
+}
+.touch #nav {
+  grid-template-columns: 28px 1fr;
+  padding: 6px 8px;
+}
+.touch #nav svg {
+  width: 28px;
+  height: 28px;
+}
+.touch #navd {
+  font-size: 18px;
+}
+.touch #navt {
+  font-size: 13px;
+}
+.touch #nave {
+  display: none;
+}
+.touch .bl {
+  bottom: auto;
+  top: max(12px, env(safe-area-inset-top));
+  width: 128px;
+}
+.touch #toasts {
+  left: 158px;
+  width: 34vw;
+}
+.touch #toasts div {
+  font-size: 14px;
+  padding: 5px 9px;
+}
+.touch #mini {
+  width: 128px;
+  height: 88px;
+}
+.touch .br {
+  right: 50%;
+  transform: translateX(50%);
+  text-align: center;
+}
+.touch #veh {
+  width: 130px;
+}
+.touch #job {
+  left: auto;
+  right: 128px;
+  transform: none;
+  top: 12px;
+  max-width: 26vw;
+}
+.btn {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  border: 2px solid #fff7;
+  background: #0a2a28a0;
+  font-weight: 700;
+  font-size: 15px;
+  text-shadow: none;
+}
+#bA {
+  right: 22px;
+  bottom: 96px;
+  width: 78px;
+  height: 78px;
+  background: #d8342ac0;
+}
+#bJ {
+  right: 110px;
+  bottom: 52px;
+}
+#bE {
+  right: 112px;
+  bottom: 132px;
+  background: #ffb81cd0;
+  color: #111;
+}
+#bW {
+  right: 24px;
+  bottom: 22px;
+  width: 58px;
+  height: 58px;
+  font-size: 13px;
+}
+#bM {
+  right: 196px;
+  bottom: 26px;
+  width: 54px;
+  height: 54px;
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  #map {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 42%;
+  }
+  #side {
+    padding: 12px;
+  }
+  .keys {
+    grid-template-columns: 1fr;
+  }
+  #money {
+    font-size: 25px;
+  }
+  #jobt {
+    font-size: 15px;
+  }
+}
+@media (max-height: 560px) {
+  h1 {
+    font-size: 60px;
+  }
+  .keys {
+    margin: 10px 0 4px;
+  }
+  #title {
+    justify-content: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #cashfx.go {
+    animation-duration: 0.01s;
+    opacity: 1;
+  }
+}
+@media (max-height: 800px) {
+  h1 {
+    font-size: clamp(44px, 8vh, 72px) !important;
+    margin: 9px 0 0 !important;
+  }
+  .sub {
+    font-size: 17px !important;
+    margin-bottom: 10px !important;
+  }
+  .pick button {
+    height: min(250px, 34vh);
+  }
+  .pick {
+    margin-bottom: 14px;
+  }
+  .btns {
+    margin-bottom: 11px;
+  }
+}
+@media (max-width: 760px) {
+  #topt {
+    grid-template-columns: 1fr;
+  }
+  #phone {
+    right: 50%;
+    margin-right: -172px;
+  }
+}
+.touch #talk {
+  bottom: 14px;
+}
+#bP {
+  right: 22px;
+  top: 180px;
+}
+#bC {
+  right: 96px;
+  top: 180px;
+}
+.touch #bC,
+.touch #bP,
+.touch #bV,
+.touch #bM {
+  top: max(132px, calc(env(safe-area-inset-top) + 124px));
+  bottom: auto;
+  width: 50px;
+  height: 50px;
+  font-size: 13px;
+}
+.touch #bP {
+  right: 16px;
+}
+.touch #bC {
+  right: 72px;
+}
+.touch #bV {
+  right: 128px;
+}
+.touch #bM {
+  right: 184px;
+}
+@media (orientation: portrait) {
+  .touch #prompt {
+    bottom: 270px;
+  }
+  .touch #toasts {
+    top: 196px;
+    left: 14px;
+    right: auto;
+    max-width: 62vw;
+  }
+}

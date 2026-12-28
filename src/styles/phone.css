@@ -1,0 +1,458 @@
+/* The phone in the game and its invented apps */
+
+#phone {
+  position: fixed;
+  right: max(26px, env(safe-area-inset-right));
+  bottom: -700px;
+  width: 344px;
+  height: min(664px, calc(100vh - 40px));
+  background: #0b0d0f;
+  border-radius: 42px;
+  padding: 12px;
+  box-shadow:
+    0 0 0 2px #3b4248,
+    0 24px 60px #000b;
+  transition: bottom 0.34s cubic-bezier(0.2, 0.9, 0.25, 1);
+  z-index: 14;
+  visibility: hidden;
+}
+#phone.on {
+  bottom: max(20px, env(safe-area-inset-bottom));
+  visibility: visible;
+}
+#pscreen {
+  height: 100%;
+  border-radius: 31px;
+  overflow: hidden auto;
+  background: #fff;
+  color: #16191c;
+  font-size: 15px;
+  line-height: 1.35;
+  scrollbar-width: none;
+}
+#pscreen::-webkit-scrollbar {
+  display: none;
+}
+.dark #pscreen {
+  background: #101418;
+  color: #f2f4f5;
+}
+#pscreen button {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  color: inherit;
+}
+#pscreen .i {
+  width: 25px;
+  height: 25px;
+  fill: currentColor;
+  display: block;
+}
+#pscreen header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  height: 56px;
+  background: inherit;
+  border-bottom: 1px solid #8884;
+  text-align: center;
+  font-size: 18px;
+}
+#pscreen header button {
+  height: 44px;
+  display: grid;
+  place-content: center;
+}
+.logo {
+  font:
+    400 25px "Yatra One",
+    serif;
+}
+.phero {
+  height: 232px;
+  background: #234 center/cover;
+  color: #fff;
+  display: grid;
+  place-content: end start;
+  padding: 18px 20px;
+  text-shadow: 0 2px 8px #000a;
+}
+.phero b {
+  font:
+    400 60px/1 "Yatra One",
+    serif;
+}
+.pgrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px 6px;
+  padding: 20px 12px;
+}
+.pgrid button {
+  font-size: 12.5px;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.pgrid i {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  display: grid;
+  place-content: center;
+  color: #fff;
+}
+.pgrid .i {
+  width: 30px;
+  height: 30px;
+}
+.pgrid em {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  background: #e5322d;
+  border-radius: 11px;
+  min-width: 21px;
+  font:
+    700 13px/21px Mukta,
+    sans-serif;
+  text-align: center;
+}
+.face {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 12%;
+  background: #ccc;
+}
+.letter {
+  display: grid;
+  place-content: center;
+  font:
+    700 18px Mukta,
+    sans-serif;
+  background: #cfe4dd;
+  color: #0c4a45;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+}
+.who small {
+  opacity: 0.6;
+}
+.who button {
+  margin-left: auto;
+  background: #e8eaec !important;
+  border-radius: 16px;
+  padding: 5px 13px !important;
+  font-weight: 600;
+}
+.shot {
+  display: block;
+  width: 100%;
+  background: #ddd;
+}
+#pscreen article > b,
+#pscreen article > p,
+.coms {
+  padding: 0 12px;
+  margin: 3px 0;
+  display: block;
+}
+.coms p {
+  margin: 2px 0;
+  font-size: 14px;
+}
+.acts {
+  display: flex;
+  gap: 15px;
+  padding: 9px 12px 3px;
+}
+.acts .on {
+  color: #e0245e !important;
+}
+#pscreen input {
+  width: 100%;
+  font: inherit;
+  border: 0;
+  background: #8881;
+  padding: 11px 12px;
+  border-radius: 9px;
+  color: inherit;
+  min-height: 42px;
+}
+#pscreen article input {
+  border-radius: 0;
+  margin-bottom: 12px;
+}
+.stories {
+  display: flex;
+  gap: 11px;
+  padding: 11px 12px;
+  overflow-x: auto;
+  border-bottom: 1px solid #8883;
+  scrollbar-width: none;
+}
+.stories button {
+  flex: none;
+  width: 61px;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+.stories i {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  background: #8882;
+}
+.stories .ring {
+  background: conic-gradient(#f08c2e, #d6336c, #7b2cbf, #f08c2e);
+}
+.stories .face {
+  width: 50px;
+  height: 50px;
+  border: 2px solid #fff;
+}
+.story {
+  position: relative;
+  height: 100%;
+  background: #000;
+  color: #fff;
+}
+.story img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.story p {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 22px;
+  text-shadow: 0 1px 5px #000;
+}
+.prog {
+  position: absolute;
+  inset: 12px 12px auto;
+  height: 3px;
+  background: #fff5;
+}
+.prog i {
+  display: block;
+  height: 100%;
+  background: #fff;
+  animation: pg 4.5s linear;
+}
+.prof {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 14px;
+  font-size: 13px;
+  text-align: center;
+}
+.prof .face {
+  width: 80px;
+  height: 80px;
+}
+.prof div b {
+  display: block;
+  font-size: 19px;
+}
+.pad {
+  padding: 9px 13px;
+  margin: 0;
+  display: block;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+}
+.tiles img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.card {
+  border-bottom: 8px solid #8883;
+  padding-bottom: 8px;
+}
+.card p {
+  font-size: 16px;
+}
+.row {
+  display: flex;
+  justify-content: space-around;
+  padding: 9px 0 2px;
+  font-weight: 600;
+  color: #56616a;
+}
+.row .on {
+  color: #2f6bd8 !important;
+}
+.vid {
+  display: flex !important;
+  width: 100%;
+  gap: 11px;
+  text-align: left;
+  padding: 9px 12px !important;
+  align-items: center;
+  border-bottom: 1px solid #8882 !important;
+}
+.vid > img:not(.face) {
+  width: 118px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 7px;
+  flex: none;
+}
+.vid b {
+  display: block;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.vid small {
+  display: block;
+  opacity: 0.68;
+  font-size: 13px;
+}
+.vid.sel {
+  background: #ffc93c33 !important;
+}
+.vid:hover {
+  background: #8881 !important;
+}
+.msgs {
+  padding: 12px;
+  display: grid;
+  gap: 7px;
+  min-height: 330px;
+  align-content: end;
+}
+.msgs p {
+  margin: 0;
+  max-width: 80%;
+  background: #e9ecee;
+  border-radius: 16px 16px 16px 4px;
+  padding: 8px 13px;
+  justify-self: start;
+}
+.msgs .me {
+  justify-self: end;
+  background: #1f9d61;
+  color: #fff;
+  border-radius: 16px 16px 4px 16px;
+}
+.quick {
+  display: flex;
+  gap: 7px;
+  padding: 0 12px 8px;
+  flex-wrap: wrap;
+}
+.quick button {
+  border: 1px solid #1f9d61 !important;
+  color: #14774a !important;
+  border-radius: 15px;
+  padding: 5px 12px !important;
+}
+.send {
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+  display: grid;
+  grid-template-columns: 1fr 46px;
+  padding: 8px 10px;
+  align-items: center;
+}
+.send button {
+  display: grid;
+  place-content: center;
+  color: #1f9d61 !important;
+}
+.view {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3/4;
+}
+.shut {
+  display: grid;
+  place-content: center;
+  padding: 14px;
+}
+.shutter {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: #fff !important;
+  box-shadow:
+    0 0 0 4px #101418,
+    0 0 0 7px #fff;
+}
+.main {
+  display: block;
+  width: 100%;
+  background: #0c6b5f !important;
+  color: #fff !important;
+  border-radius: 9px;
+  padding: 12px !important;
+  font-weight: 700;
+  text-align: center;
+  margin-top: 10px;
+  text-decoration: none;
+}
+.main.alt {
+  background: #8882 !important;
+  color: inherit !important;
+}
+.main:disabled {
+  opacity: 0.45;
+}
+.bal {
+  margin: 12px;
+  border-radius: 14px;
+  padding: 20px;
+  color: #fff;
+  background: linear-gradient(120deg, #0c4a45, #1e8e3e);
+}
+.bal b {
+  display: block;
+  font:
+    400 33px "Yatra One",
+    serif;
+}
+.led {
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 14px;
+  border-bottom: 1px solid #8882;
+  gap: 12px;
+}
+.led b {
+  color: #1e8e3e;
+  white-space: nowrap;
+}
+.led .neg {
+  color: #c2362b;
+}
+#pscreen h3 {
+  margin: 4px 0;
+  font-size: 20px;
+  line-height: 1.2;
+}

@@ -1,0 +1,31 @@
+<div id="map">
+  <div id="mapw">
+    <canvas id="bigmap"></canvas>
+    <div id="zoom">
+      <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button>
+    </div>
+  </div>
+  <div id="side">
+    <button id="closemap">Back to the street</button>
+    <h2>Go to</h2>
+    <input
+      id="find"
+      type="search"
+      placeholder="Search a place or shop"
+      aria-label="Search a place or shop"
+      autocomplete="off"
+    /><button id="taxi" hidden></button><button id="clearway" hidden>Clear the route</button>
+    <div id="found"></div>
+    <h2>Sound</h2>
+    <div class="snd">
+      <label>Music <input id="vm" type="range" min="0" max="100" /></label
+      ><label>Effects <input id="vs" type="range" min="0" max="100" /></label
+      ><label class="own"
+        >Add your own songs to the radio <input id="own" type="file" accept="audio/*" multiple
+      /></label>
+    </div>
+    <h2>Jobs</h2>
+    <p>Pick one to get directions.</p>
+    <div id="jobs"></div>
+  </div>
+</div>
