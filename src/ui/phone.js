@@ -5,6 +5,7 @@ import { FILE } from "../engine/assets.js";
 import { LANDMARKS } from "../gameplay/missions.js";
 import { FEED, NEWS, PEOPLE, POSTS, REPLY, VIDEOS, WIKI } from "./phoneContent.js";
 import { hyp } from "../world/world.js";
+import { searchPlaces } from "./placeSearch.js";
 
 const $ = (i) => document.getElementById(i),
   any = (a) => a[(Math.random() * a.length) | 0],
@@ -601,7 +602,7 @@ export class Phone {
         placeholder: "Search Khoj",
         "aria-label": "Search Khoj",
         onkeydown: (e) => {
-          if (e.key === "Enter") this.show("khoj", inp.value.trim());
+          if (e.key === "Enter" && !e.isComposing) this.show("khoj", inp.value.trim());
         },
       }),
       t = q.toLowerCase(),
@@ -625,10 +626,7 @@ export class Phone {
       );
       const n = NEWS.filter((x) => x[0].toLowerCase().includes(t));
       out.push(...n.map((x) => this.news(x)));
-      const P = this.g.ui
-        .spots()
-        .filter((s) => (s[0] + s[3]).toLowerCase().includes(t))
-        .slice(0, 6);
+      const P = searchPlaces(this.g.ui.spots(), q, this.g.p, 6);
       out.push(
         ...P.map((s) =>
           h(

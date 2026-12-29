@@ -182,6 +182,27 @@ test("Every bug that was fixed stays fixed", async ({ game: { page: p, ok } }) =
     (x) => Object.values(x).every((a) => a < -0.8),
   );
   await T(
+    "Enter routes to Sauraha in either script, even beside the park gate",
+    async () => {
+      await tp(6330, 12990);
+      UIX.openMap();
+      try {
+        const input = document.getElementById("find");
+        return ["Sauraha", "सौराहा"].map((query) => {
+          UIX.setWay(null);
+          input.value = query;
+          input.dispatchEvent(new Event("input"));
+          input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+          return [UIX.wayName, UIX.way];
+        });
+      } finally {
+        UIX.setWay(null);
+        UIX.closeMap();
+      }
+    },
+    (routes) => routes.every(([name, point]) => name === "Sauraha" && point?.[0] === 6494 && point[1] === 12148),
+  );
+  await T(
     "no errors on the page",
     async () => err,
     (x) => !x.length,

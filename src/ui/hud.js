@@ -3,6 +3,7 @@ import { FILE } from "../engine/assets.js";
 import { LANDMARKS } from "../gameplay/missions.js";
 import { metres, say } from "../world/navigation.js";
 import { clamp, hyp } from "../world/world.js";
+import { searchPlaces } from "./placeSearch.js";
 
 const $ = (i) => document.getElementById(i);
 export class UI {
@@ -74,7 +75,7 @@ export class UI {
     for (const n of ["keydown", "keyup"])
       $("find").addEventListener(n, (e) => {
         if (e.key !== "Escape") e.stopPropagation();
-        if (n === "keydown" && e.key === "Enter") $("found").querySelector("button")?.click();
+        if (n === "keydown" && e.key === "Enter" && !e.isComposing) $("found").querySelector("button")?.click();
       });
     $("clearway").onclick = () => {
       this.setWay(null);
@@ -498,26 +499,7 @@ export class UI {
               .map((l) => [l[0], l[1], l[2], l[3]]),
           ].filter(Boolean)
         : null,
-      t = q.toLowerCase(),
-      L =
-        quick ||
-        this.spots()
-          .map((l) => [
-            l,
-            l[0].toLowerCase() === t || (LANDMARKS.some((m) => m[0] === l[0]) && l[0].toLowerCase().includes(t))
-              ? -1
-              : l[0].toLowerCase().startsWith(t)
-                ? 0
-                : l[0].toLowerCase().includes(t)
-                  ? 1
-                  : l[3].toLowerCase().includes(t)
-                    ? 2
-                    : 9,
-          ])
-          .filter((l) => l[1] < 9)
-          .sort((a, b) => a[1] - b[1] || g.dist({ x: a[0][1], z: a[0][2] }) - g.dist({ x: b[0][1], z: b[0][2] }))
-          .slice(0, 8)
-          .map((l) => l[0]);
+      L = quick || searchPlaces(this.spots(), q, g.p, 8);
     $("found").replaceChildren(
       ...L.map((l) => {
         const b = document.createElement("button"),
