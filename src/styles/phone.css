@@ -2,13 +2,13 @@
 
 #phone {
   position: fixed;
-  right: max(26px, env(safe-area-inset-right));
-  bottom: -700px;
-  width: 344px;
-  height: min(664px, calc(100vh - 40px));
+  right: max(20px, env(safe-area-inset-right));
+  bottom: -100vh;
+  width: min(344px, calc(100vw - max(20px, env(safe-area-inset-left) + env(safe-area-inset-right) + 12px)));
+  height: min(664px, calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom) + 16px)));
   background: #0b0d0f;
-  border-radius: 42px;
-  padding: 12px;
+  border-radius: min(42px, 8vmin);
+  padding: min(12px, 2.5vmin);
   box-shadow:
     0 0 0 2px #3b4248,
     0 24px 60px #000b;
@@ -17,7 +17,7 @@
   visibility: hidden;
 }
 #phone.on {
-  bottom: max(20px, env(safe-area-inset-bottom));
+  bottom: max(12px, env(safe-area-inset-bottom));
   visibility: visible;
 }
 #pscreen {

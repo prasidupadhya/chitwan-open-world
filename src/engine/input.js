@@ -73,8 +73,22 @@ export class Input {
     if (I.auto && (p.mode !== "foot" || p.pose || p.talk || p.climb || p.down || g.phone.on)) this.auto(0, 1);
     const S = this.stick,
       P = this.pad;
+    if (this.touch) {
+      const inVeh = p.mode === "veh" && !!p.veh;
+      const hasRadio = inVeh && !!p.veh.s.radio;
+      document.body.classList.toggle("in-veh", inVeh);
+      document.body.classList.toggle("has-radio", hasRadio);
+      const bA = $("bA"),
+        bJ = $("bJ"),
+        bE = $("bE"),
+        bAim = $("bAim");
+      if (bA) bA.textContent = inVeh ? "Gas" : p.weapon >= 2 ? "Fire" : "Hit";
+      if (bJ) bJ.textContent = inVeh ? "Brake" : "Jump";
+      if (bE) bE.textContent = inVeh ? "Exit" : "Use";
+      if (bAim) bAim.textContent = inVeh ? "Horn" : p.aim > 1 ? "Aim*" : "Aim";
+    }
     let x = this.down("KeyD", "ArrowRight") - this.down("KeyA", "ArrowLeft") + P.x + S.x,
-      y = this.down("KeyW", "ArrowUp") - this.down("KeyS", "ArrowDown") + P.y + S.y;
+      y = this.down("KeyW", "ArrowUp") - this.down("KeyS", "ArrowDown") + P.y + S.y + (this.touchGas || 0);
     if (I.auto) {
       if (y < -0.3) this.auto(0);
       else y = 1;
@@ -128,8 +142,10 @@ export class Input {
         audio.play(p.veh.k === "bus" || p.veh.k === "truck" ? "bushorn" : p.veh.s.two ? "bikehorn" : "horn");
         g.honked = g.t;
       }
-    } else if (code === "KeyR") ui.toast(audio.radio());
-    else if (code === "KeyV") g.nextView();
+    } else if (code === "KeyR") {
+      if (p.mode === "veh" && p.veh?.s.radio) ui.toast(audio.radio());
+      else ui.toast("Radio only plays inside cars and jeeps.");
+    } else if (code === "KeyV") g.nextView();
     else if (code === "KeyT") {
       g.torch = !g.torch;
       ui.toast(g.torch ? "Torch on" : "Torch off");
@@ -143,11 +159,14 @@ export class Input {
   }
   gear(i) {
     const p = this.g.p;
-    if (p.weapon === i) return;
+    if (p.weapon === i && !p.draw) return;
     if (i === 4 && !p.rifle)
       return void this.g.ui.toast("No ranger rifle yet. The job The Convoy near Sauraha gives you one.");
-    p.weapon = i;
-    audio.play(i === 1 ? "draw" : "soft", i === 1 ? 1 : 0.35);
+    if (this.g.selectWeapon) this.g.selectWeapon(i);
+    else {
+      p.weapon = i;
+      audio.play(i === 1 ? "draw" : "soft", i === 1 ? 1 : 0.35);
+    }
   }
   moves() {
     const { g, ui } = this,
@@ -269,7 +288,7 @@ export class Input {
         this.pause("pause");
     });
   }
-  // ---------- touch ----------
+  // ---------- touch (Android & iOS multi-touch safe) ----------
   fingers() {
     const { g, I, stick: S } = this,
       st = $("stick"),
@@ -277,9 +296,12 @@ export class Input {
       c = $("c");
     let sid = null,
       lid = null,
-      lx,
-      ly,
+      lx = 0,
+      ly = 0,
       tap = -9e3;
+    const unlockAudio = () => {
+      if (audio.ctx?.state === "suspended") audio.ctx.resume().catch(() => {});
+    };
     const mv = (e) => {
       if (e.pointerId !== sid) return;
       const r = st.getBoundingClientRect();
@@ -292,53 +314,81 @@ export class Input {
       }
       S.x = Math.abs(x) < 0.12 ? 0 : x;
       S.y = Math.abs(y) < 0.12 ? 0 : -y;
-      S.run = l > 0.93 && !g.p.veh ? 1 : 0;
-      kn.style.transform = `translate(${x * 38}px,${y * 38}px)`;
+      S.run = l > 0.9 && !g.p.veh ? 1 : 0;
+      const travel = r.width * 0.28;
+      kn.style.transform = `translate(${(x * travel).toFixed(1)}px,${(y * travel).toFixed(1)}px)`;
     };
     st.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      unlockAudio();
+      if (sid !== null) return;
       sid = e.pointerId;
       st.setPointerCapture(sid);
       const t = performance.now();
       if (I.auto) this.auto(0);
-      else if (t - tap < 320) this.auto(1);
+      else if (t - tap < 320 && !g.p.veh) this.auto(1);
       tap = t;
       mv(e);
     });
     st.addEventListener("pointermove", mv);
-    for (const n of ["pointerup", "pointercancel"])
-      st.addEventListener(n, () => {
+    for (const n of ["pointerup", "pointercancel", "lostpointercapture"])
+      st.addEventListener(n, (e) => {
+        if (sid !== null && e.pointerId !== undefined && e.pointerId !== sid) return;
         sid = null;
         S.x = S.y = S.run = 0;
         kn.style.transform = "";
       });
     c.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" || this.state() !== "play") return;
+      e.preventDefault();
+      unlockAudio();
+      if (lid !== null || e.pointerId === sid) return;
       lid = e.pointerId;
       lx = e.clientX;
       ly = e.clientY;
     });
     c.addEventListener("pointermove", (e) => {
       if (e.pointerId !== lid) return;
+      e.preventDefault();
       this.look(e.clientX - lx, e.clientY - ly, 0.0062);
       lx = e.clientX;
       ly = e.clientY;
     });
-    for (const n of ["pointerup", "pointercancel"]) c.addEventListener(n, () => (lid = null));
+    for (const n of ["pointerup", "pointercancel"])
+      c.addEventListener(n, (e) => {
+        if (e.pointerId === lid) lid = null;
+      });
+    c.addEventListener("gesturestart", (e) => e.preventDefault());
     const B = (id, on, off) => {
         const b = $(id);
         if (!b) return;
+        let pid = null;
         b.addEventListener("pointerdown", (e) => {
           e.preventDefault();
-          b.setPointerCapture(e.pointerId);
+          e.stopPropagation();
+          unlockAudio();
+          pid = e.pointerId;
+          b.setPointerCapture(pid);
           on();
         });
-        for (const n of ["pointerup", "pointercancel"]) b.addEventListener(n, () => off?.());
+        for (const n of ["pointerup", "pointercancel", "lostpointercapture"])
+          b.addEventListener(n, (e) => {
+            if (pid !== null && e.pointerId !== undefined && e.pointerId !== pid) return;
+            pid = null;
+            off?.();
+          });
       },
       key = (k) => () => this.press(k);
     B(
       "bA",
-      () => (I.fire = 1),
-      () => (I.fire = 0),
+      () => {
+        if (g.p.mode === "veh") this.touchGas = 1;
+        else I.fire = 1;
+      },
+      () => {
+        this.touchGas = 0;
+        I.fire = 0;
+      },
     );
     B(
       "bJ",
@@ -351,6 +401,12 @@ export class Input {
     B("bP", key("KeyP"));
     B("bC", key("KeyC"));
     B("bV", key("KeyV"));
+    B("bPause", () => this.pause("pause"));
+    B("bRadio", key("KeyR"));
+    B("bAim", () => {
+      if (g.p.mode === "veh") this.press("KeyH");
+      else g.p.aim = g.p.aim > 1 ? 0 : 9;
+    });
   }
   // ---------- gamepad (standard layout: Xbox names) ----------
   poll(dt) {

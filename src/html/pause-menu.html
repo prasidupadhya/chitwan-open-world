@@ -1,14 +1,14 @@
 <div id="pausep" role="dialog" aria-labelledby="pt">
   <div>
     <h2 id="pt">Paused</h2>
-    <div class="btns">
-      <button id="resume">Back to the street</button><button id="pmap">Map</button
-      ><button id="frb">Play with a friend</button>
-    </div>
+    <div class="btns"><button id="resume">Back to the street</button><button id="pmap">Map</button></div>
     <p id="load_"></p>
-    <label class="sl">Mouse speed <input id="sens" type="range" min="30" max="250" step="5" /></label
-    ><label class="sl ck"><input id="inv" type="checkbox" /> Swap up and down</label
-    ><label class="sl"
+    <label class="sl">Mouse / touch look speed <input id="sens" type="range" min="30" max="250" step="5" /></label>
+    <label class="sl ck"><input id="inv" type="checkbox" /> Swap up and down</label>
+    <label class="sl ck"><input id="blood" type="checkbox" checked /> Blood effects</label>
+    <label class="sl ck"><input id="shake" type="checkbox" checked /> Camera impact shake</label>
+    <label class="sl ck"><input id="rmotion" type="checkbox" /> Reduced motion</label>
+    <label class="sl"
       >Weather
       <select id="sky">
         <option value="auto">Changing</option>
@@ -21,7 +21,7 @@
       <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</p>
       <p><kbd>Shift</kbd> run</p>
       <p><kbd>Shift</kbd><kbd>Shift</kbd> keep running</p>
-      <p><kbd>Space</kbd> jump, brake</p>
+      <p><kbd>Space</kbd> jump, handbrake</p>
       <p><kbd>E</kbd> use, get in</p>
       <p><kbd>C</kbd> talk</p>
       <p><kbd>P</kbd> phone</p>
@@ -29,13 +29,17 @@
       <p><kbd>G</kbd> gestures</p>
       <p><kbd>V</kbd> camera</p>
       <p><kbd>B</kbd> look back</p>
-      <p><kbd>Q</kbd> or <kbd>1</kbd>–<kbd>5</kbd> hands, blade, guns</p>
+      <p><kbd>Q</kbd> or <kbd>1</kbd>–<kbd>5</kbd> hands, khukuri, guns</p>
       <p><kbd>T</kbd> torch</p>
       <p><kbd>H</kbd> horn</p>
-      <p><kbd>R</kbd> radio</p>
+      <p><kbd>R</kbd> car radio</p>
       <p><kbd>N</kbd> sound</p>
       <p><kbd>J</kbd> three hours on</p>
-      <p>A gamepad works too</p>
+      <p>A gamepad or touch screen works too</p>
     </div>
+    <p class="tt">
+      Left stick moves, sprints (push to edge) and steers. Drag the right side to look. Use the buttons for Hit, Jump /
+      Handbrake, Use, Aim / Horn, Gear, Radio, Talk, Phone, Map, Camera and Pause.
+    </p>
   </div>
 </div>

@@ -11,12 +11,14 @@
   box-sizing: border-box;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 html,
 body {
   margin: 0;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: var(--deep);
   color: var(--cream);
@@ -25,6 +27,13 @@ body {
     "Noto Sans Devanagari",
     sans-serif;
   overscroll-behavior: none;
+  touch-action: manipulation;
+}
+input,
+textarea,
+select {
+  -webkit-user-select: text;
+  user-select: text;
 }
 canvas {
   display: block;

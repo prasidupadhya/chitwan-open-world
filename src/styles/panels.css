@@ -1,4 +1,4 @@
-/* Pause, garage and Play with a friend */
+/* Pause and garage panels */
 
 #pausep {
   position: fixed;
@@ -7,6 +7,8 @@
   place-items: center;
   background: #061718b8;
   z-index: 30;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 #pausep.on {
   display: grid;
@@ -15,10 +17,11 @@
   background: var(--deep);
   border: 1px solid #ffffff2e;
   border-radius: 8px;
-  padding: 22px 24px;
+  padding: 20px 22px;
   width: min(560px, 94vw);
-  max-height: 90vh;
+  max-height: min(90vh, 90dvh);
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 #pausep h2 {
   margin: 0 0 12px;
@@ -28,6 +31,7 @@
 }
 #pausep .btns {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin: 0 0 14px;
 }
@@ -42,96 +46,6 @@
 }
 #pausep #resume {
   background: var(--red, #d7382c);
-}
-#friend {
-  position: fixed;
-  inset: 0;
-  display: none;
-  place-items: center;
-  background: #061718d0;
-  z-index: 40;
-}
-#friend.on {
-  display: grid;
-}
-#friend > div {
-  background: var(--deep);
-  border: 1px solid #ffffff2e;
-  border-radius: 8px;
-  padding: 22px 24px;
-  width: min(600px, 94vw);
-  max-height: 92vh;
-  overflow: auto;
-}
-#friend h2 {
-  margin: 0 0 10px;
-  font:
-    400 28px "Yatra One",
-    serif;
-}
-#friend p {
-  margin: 8px 0;
-}
-#friend .fn {
-  color: var(--mari);
-  min-height: 1.4em;
-}
-#friend .btns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 12px 0 0;
-}
-#friend button {
-  font: inherit;
-  color: #fff;
-  background: #12383b;
-  border: 1px solid #ffffff3d;
-  border-radius: 5px;
-  padding: 10px 16px;
-  min-height: 44px;
-  cursor: pointer;
-}
-#friend button.main {
-  background: var(--red, #d7382c);
-}
-#friend button:disabled {
-  opacity: 0.5;
-}
-#friend input,
-#friend select,
-#friend textarea {
-  font: inherit;
-  color: #fff;
-  background: #061f1e;
-  border: 1px solid #ffffff3d;
-  border-radius: 5px;
-  padding: 9px 11px;
-  min-height: 44px;
-  box-sizing: border-box;
-}
-#friend textarea {
-  width: 100%;
-  font:
-    13px/1.35 ui-monospace,
-    monospace;
-  resize: vertical;
-}
-#friend .sl {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin: 6px 0;
-}
-#friend .frow {
-  display: flex;
-  gap: 10px;
-  margin: 14px 0;
-}
-#friend .frow input {
-  flex: 1;
-  min-width: 0;
 }
 #pausep .sl {
   display: flex;
