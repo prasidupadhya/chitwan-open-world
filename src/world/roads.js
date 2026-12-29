@@ -488,8 +488,23 @@ export const Roads = {
       U = uvCell(K.SOLID),
       g = new THREE.Group();
     this.deck(G, b);
+    // Signature tall overhead streetlights spaced along the Narayani Bridge deck (silhouetted at sunset)
     const H = (d) => lerp(b.deck[0], b.deck[1], d / b.len),
-      a = Math.atan2(c.dz, c.dx),
+      poleCol = [0.48, 0.5, 0.52],
+      lampCol = [1, 0.9, 0.72];
+    for (let d = 28; d < b.len - 18; d += 42) {
+      const q = w.along(b, d),
+        ay = Math.atan2(q.dz, q.dx),
+        by = H(d);
+      for (const s of [-1, 1]) {
+        const px = q.x - q.dz * s * (b.D + 0.08),
+          pz = q.z + q.dx * s * (b.D + 0.08);
+        G.box(px, by + 0.2, pz, 0.14, 6.2, 0.14, ay, U, poleCol);
+        G.box(px + q.dz * s * 0.7, by + 6.25, pz - q.dx * s * 0.7, 0.12, 0.12, 1.5, ay, U, poleCol);
+        G.box(px + q.dz * s * 1.35, by + 6.18, pz - q.dx * s * 1.35, 0.26, 0.14, 0.44, ay, U, lampCol);
+      }
+    }
+    const a = Math.atan2(c.dz, c.dx),
       y = (c.y = H(c.d));
     c.a = a;
     for (let s = -5; s <= 5; s += 2.5) {

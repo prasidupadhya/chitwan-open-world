@@ -3,10 +3,31 @@
 import * as THREE from "three";
 import { airport } from "./airport.js";
 import { chowk } from "./chaubiskothi.js";
+import { CHITRASARI, chitrasariGate } from "./chitrasariGate.js";
+import {
+  chitrasariBridgeDecor,
+  elephantBreedingWalkway,
+  hariharMandir,
+  narayaniSeaBeach,
+  saurahaRaptiGhat,
+  saurahaRhinoChowk,
+  tandiRhinoChowk,
+  tharuCulturalMuseum,
+} from "./chitwanLandmarks.js";
 import { K, uvCell } from "./facadeTextures.js";
-import { CHOWK } from "./landmarkSites.js";
+import {
+  BUDDHA,
+  CHOWK,
+  EBC_SITE,
+  HARIHAR,
+  RAPTI_GHAT,
+  SAURAHA_RHINO,
+  TANDI_RHINO,
+  THARU_MUSEUM,
+} from "./landmarkSites.js";
 import { canvas, tex } from "./materials.js";
 import { Geo } from "./meshBuilder.js";
+import { narayaniBuddha } from "./narayaniBuddha.js";
 import { TAU, TL, hyp, lerp } from "./world.js";
 
 export const StreetObjects = {
@@ -404,6 +425,58 @@ export const StreetObjects = {
     this.props.push({ x: w.bridge.mx, z: w.bridge.mz, r: 1500, build: () => this.narayani() });
     this.props.push(
       { x: CHOWK.x, z: CHOWK.z, r: 700, keep: 1, build: () => (this.chowk ||= chowk(this, w)).G },
+      { x: BUDDHA.x, z: BUDDHA.z, r: 800, keep: 1, build: () => (this.buddha ||= narayaniBuddha(this, w)).G },
+      { x: -358, z: -1294, r: 700, keep: 1, build: () => (this.seaBeach ||= narayaniSeaBeach(this, w)).G },
+      { x: HARIHAR.x, z: HARIHAR.z, r: 700, keep: 1, build: () => (this.harihar ||= hariharMandir(this, w)).G },
+      {
+        x: CHITRASARI.x,
+        z: CHITRASARI.z,
+        r: 850,
+        keep: 1,
+        build: () => (this.chitrasari ||= chitrasariGate(this, w, this.statue?.())).G,
+      },
+      {
+        x: 7545,
+        z: 10305,
+        r: 850,
+        keep: 1,
+        build: () => (this.chitrasariBridge ||= chitrasariBridgeDecor(this, w)).G,
+      },
+      {
+        x: EBC_SITE.x,
+        z: EBC_SITE.z,
+        r: 650,
+        keep: 1,
+        build: () => (this.ebcWalkway ||= elephantBreedingWalkway(this, w)).G,
+      },
+      {
+        x: SAURAHA_RHINO.x,
+        z: SAURAHA_RHINO.z,
+        r: 700,
+        keep: 1,
+        build: () => (this.saurahaChowk ||= saurahaRhinoChowk(this, w, this.statue?.())).G,
+      },
+      {
+        x: RAPTI_GHAT.x,
+        z: RAPTI_GHAT.z,
+        r: 700,
+        keep: 1,
+        build: () => (this.raptiGhat ||= saurahaRaptiGhat(this, w)).G,
+      },
+      {
+        x: TANDI_RHINO.x,
+        z: TANDI_RHINO.z,
+        r: 700,
+        keep: 1,
+        build: () => (this.tandiChowk ||= tandiRhinoChowk(this, w, this.statue?.())).G,
+      },
+      {
+        x: THARU_MUSEUM.x,
+        z: THARU_MUSEUM.z,
+        r: 700,
+        keep: 1,
+        build: () => (this.tharuMuseum ||= tharuCulturalMuseum(this, w)).G,
+      },
       { x: 300, z: 1100, r: 1100, keep: 1, build: () => (this.airport ||= airport(this, w, this.statue?.())).G },
     );
     for (const a of w.W.airport)

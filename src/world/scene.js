@@ -305,6 +305,7 @@ export class Scene3D {
               if (q.bare) o.castShadow = false;
               if (
                 !o.isMesh ||
+                o.userData.whole ||
                 !g.attributes.normal ||
                 (g.index || g.attributes.position).count * (o.isInstancedMesh ? o.count : 1) < 9000
               )
@@ -403,6 +404,19 @@ export class Scene3D {
     }
     if (this.airport?.G.parent) this.airport.step(dt);
     if (this.chowk?.G.parent) this.chowk.step(dt, this.lastH || 12, this.skyU.hor.value, this.sun.color);
+    for (const lm of [
+      this.buddha,
+      this.seaBeach,
+      this.harihar,
+      this.chitrasari,
+      this.chitrasariBridge,
+      this.ebcWalkway,
+      this.saurahaChowk,
+      this.raptiGhat,
+      this.tandiChowk,
+      this.tharuMuseum,
+    ])
+      if (lm?.G.parent) lm.step();
     if (this.foamC) {
       const H = this.skyU.hor.value,
         L = this.sun.color,

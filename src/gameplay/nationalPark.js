@@ -16,12 +16,13 @@ export const R = Math.random,
 
 // [name, x, z, words, weight on the map]
 export const PLACES = [
-  ["Sauraha", 6494, 12148, "The safari village on the bank of the Rapti.", 3],
-  ["Park Gate, Sauraha", 6392, 12700, "Where the national park begins. Rhinos graze across the river.", 1],
+  ["Chitrasari Park Gate", 7511, 10272, "The carved wooden archway to Chitwan National Park at Chitrasari Bridge.", 2],
+  ["Sauraha", 6477, 12404, "The safari village and Gainda Chowk rhino monument on the bank of the Rapti.", 3],
+  ["Park Gate, Sauraha", 6392, 12700, "Rapti riverbank sunset ghat where the national park begins.", 1],
   ["Elephant Breeding Centre", 3414, 11826, "Government elephants and their calves.", 2],
-  ["Tharu Cultural Museum", 7827, 11874, "The Tharu lived in these forests long before the park.", 1],
+  ["Tharu Cultural Museum", 7820, 11873, "Traditional mud-plastered Tharu museum with hand-painted mokha folk art.", 1],
   ["Sauraha Watchtower", 6324, 13950, "Look out over the grassland. Climb with E.", 1],
-  ["Ratnanagar Tandi", 8300, 7376, "The market town on the highway.", 3],
+  ["Ratnanagar Tandi", 8298, 7374, "The market town and Gainda Park rhino monument on the highway.", 3],
 ];
 
 export const P = Object.fromEntries(PLACES.map((l) => [l[0], [l[1], l[2]]]));
@@ -55,38 +56,46 @@ export class Park {
     const { view, w } = g;
     this.on = new Map();
     this.top = new Map();
+    const HAS_OWN_SIGN = new Set([
+      "Chitrasari Park Gate",
+      "Sauraha",
+      "Park Gate, Sauraha",
+      "Tharu Cultural Museum",
+      "Ratnanagar Tandi",
+    ]);
     for (const l of PLACES)
-      view.props.push({
-        x: l[1],
-        z: l[2],
-        r: 420,
-        build: () => {
-          const q = w.nearestRoad(l[1], l[2], 6, 3),
-            s = q ? q.r.w / 2 + 2.2 : 0,
-            x = q ? q.x + q.dz * s : l[1],
-            z = q ? q.z - q.dx * s : l[2],
-            yw = q ? Math.atan2(-q.dz, q.dx) : 0,
-            y = w.height(x, z),
-            G = new Geo([x, y, z]),
-            o = new THREE.Group();
-          for (const k of [-2.03, 2.03])
-            G.box(x + Math.cos(yw) * k, y - 0.3, z - Math.sin(yw) * k, 0.14, 3, 0.14, 0, U, wood);
-          o.add(
-            G.mesh(view.solid),
-            view.board(
-              [l[0]],
-              x,
-              y + 2.15,
-              z,
-              yw,
-              3.9,
-              0.95,
-              w.inPark(l[1], l[2]) || (l[1] > 3000 && l[2] > 11000) ? "#5a3a1c" : "#0a5a36",
-            ),
-          );
-          return o;
-        },
-      });
+      if (!HAS_OWN_SIGN.has(l[0]))
+        view.props.push({
+          x: l[1],
+          z: l[2],
+          r: 420,
+          build: () => {
+            const q = w.nearestRoad(l[1], l[2], 6, 3),
+              s = q ? q.r.w / 2 + 2.2 : 0,
+              x = q ? q.x + q.dz * s : l[1],
+              z = q ? q.z - q.dx * s : l[2],
+              yw = q ? Math.atan2(-q.dz, q.dx) : 0,
+              y = w.height(x, z),
+              G = new Geo([x, y, z]),
+              o = new THREE.Group();
+            for (const k of [-2.03, 2.03])
+              G.box(x + Math.cos(yw) * k, y - 0.3, z - Math.sin(yw) * k, 0.14, 3, 0.14, 0, U, wood);
+            o.add(
+              G.mesh(view.solid),
+              view.board(
+                [l[0]],
+                x,
+                y + 2.15,
+                z,
+                yw,
+                3.9,
+                0.95,
+                w.inPark(l[1], l[2]) || (l[1] > 3000 && l[2] > 11000) ? "#5a3a1c" : "#0a5a36",
+              ),
+            );
+            return o;
+          },
+        });
     for (const [x, z] of TOWERS) view.props.push({ x, z, r: 700, build: () => this.tower(x, z) });
     view.props.push({
       x: P["Elephant Breeding Centre"][0],

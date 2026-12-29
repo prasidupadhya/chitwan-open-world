@@ -1,6 +1,13 @@
 // Where the two hand-built places are, for the map as well as for the models (no three.js here: the map also runs in tests).
 export const CHOWK = { x: 389, z: 706 };
 export const BUDDHA = { x: -223.5, z: -1367.2, yaw: 0.533 };
+export const CHITRASARI = { x: 7510.5, z: 10271.6, yaw: 0.89 };
+export const SAURAHA_RHINO = { x: 6477, z: 12404 };
+export const TANDI_RHINO = { x: 8297.5, z: 7373.5 };
+export const THARU_MUSEUM = { x: 7811, z: 11870 };
+export const RAPTI_GHAT = { x: 6394, z: 12708 };
+export const HARIHAR = { x: -127, z: -1316.8 };
+export const EBC_SITE = { x: 3400, z: 11806 };
 export const FIELD = [
   [-162, 668],
   [-161, 736],
@@ -51,10 +58,23 @@ export const noPole = (x, z) =>
   inField(x, z) ||
   Math.hypot(x - CHOWK.x, z - CHOWK.z) < 19.5 ||
   Math.hypot(x - BUDDHA.x, z - BUDDHA.z) < 20 ||
+  Math.hypot(x - CHITRASARI.x, z - CHITRASARI.z) < 18 ||
+  Math.hypot(x - SAURAHA_RHINO.x, z - SAURAHA_RHINO.z) < 12 ||
+  Math.hypot(x - TANDI_RHINO.x, z - TANDI_RHINO.z) < 9 ||
+  Math.hypot(x - THARU_MUSEUM.x, z - THARU_MUSEUM.z) < 18 ||
+  Math.hypot(x - RAPTI_GHAT.x, z - RAPTI_GHAT.z) < 16 ||
+  Math.hypot(x - HARIHAR.x, z - HARIHAR.z) < 15 ||
   inside(YARD, x, z);
 export const noTree = (x, z) =>
   Math.hypot(x - CHOWK.x, z - CHOWK.z) < 26 ||
   Math.hypot(x - BUDDHA.x, z - BUDDHA.z) < 22 ||
+  Math.hypot(x - CHITRASARI.x, z - CHITRASARI.z) < 16 ||
+  Math.hypot(x - SAURAHA_RHINO.x, z - SAURAHA_RHINO.z) < 12 ||
+  Math.hypot(x - TANDI_RHINO.x, z - TANDI_RHINO.z) < 10 ||
+  Math.hypot(x - THARU_MUSEUM.x, z - THARU_MUSEUM.z) < 18 ||
+  Math.hypot(x - RAPTI_GHAT.x, z - RAPTI_GHAT.z) < 18 ||
+  Math.hypot(x - HARIHAR.x, z - HARIHAR.z) < 16 ||
+  Math.hypot(x - EBC_SITE.x, z - EBC_SITE.z) < 28 ||
   inside(APRON, x, z) ||
   inside(
     [
@@ -98,6 +118,10 @@ export const PAVED = [
   ],
   ring(389, 706, 18.2),
   ring(BUDDHA.x, BUDDHA.z, 18),
+  ring(THARU_MUSEUM.x, THARU_MUSEUM.z, 16),
+  ring(CHITRASARI.x, CHITRASARI.z, 15),
+  ring(HARIHAR.x, HARIHAR.z, 14),
+  ring(EBC_SITE.x, EBC_SITE.z, 26),
   [
     [363, 1054],
     [380, 1043],

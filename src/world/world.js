@@ -739,7 +739,13 @@ export function buildWorld(W, far, io) {
           b.home = 1;
           b.h = 8.3;
         }
-        /* the airport terminal has its own model (landmarks.js) */ b.top = b.y + b.h;
+        /* the airport terminal has its own model (landmarks.js) */
+        if (hyp(cx - 7808.3, cz - 11870) < 12 || hyp(cx + 127, cz + 1316.8) < 8) {
+          o += 6 + m * 4;
+          continue;
+        }
+        /* Tharu Cultural Museum and Harihar Mandir have their own models */
+        b.top = b.y + b.h;
         T.blds.push(b);
         o += 6 + m * 4;
       }
@@ -1463,7 +1469,7 @@ export function buildWorld(W, far, io) {
           cc = w.cls(x, z);
         if ((DEN[cc] < 0.2 && cc !== c) || cc === 7) continue;
         const rd = w.nearestRoad(x, z, 6);
-        if ((rd && rd.d < rd.r.w / 2 + 1.3) || w.canalAt(x, z, 1.5) || w.buildingAt(x, z)) continue;
+        if ((rd && rd.d < rd.r.w / 2 + 1.3) || w.canalAt(x, z, 1.5) || w.buildingAt(x, z) || noTree(x, z)) continue;
         const s =
             c === 1
               ? q < 0.76
