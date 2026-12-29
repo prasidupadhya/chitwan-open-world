@@ -26,7 +26,7 @@ Thank you for looking. You do not need to understand the whole project: every fi
 | `npm test`                                                  | Always. It takes seconds                                                   |
 | `npx playwright install chromium`                           | Once, before the browser tests                                             |
 | `npx playwright test police`                                | The topic you touched: the names are the files in `tests/e2e`              |
-| `npm run test:e2e`                                          | Everything. It draws without a graphics card, so it takes 15 to 30 minutes |
+| `npm run test:e2e`                                          | Everything. It draws without a graphics card, so it takes about 10 minutes |
 | `npm run build`, then `npx playwright test --project=built` | After changes to loading, files or sound                                   |
 
 A test moves the clock of the game itself, so results do not depend on the speed of your computer. `tests/e2e/support/game.js` explains the helpers. When you repair a bug, add a check to `tests/e2e/fixed-bugs.spec.js`.

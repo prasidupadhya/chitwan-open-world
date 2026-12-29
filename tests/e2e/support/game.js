@@ -54,6 +54,16 @@ export const test = base.extend({
 
 // Runs in the page.
 function helpers() {
+  // The tests check rules, not pictures, so FRAME draws one picture in ten. VIEW.render() in a test always draws.
+  const frame = FRAME;
+  let frames = 0;
+  window.FRAME = (ms) => {
+    const draw = VIEW.render;
+    if (frames++ % 10) VIEW.render = () => {};
+    frame(ms);
+    VIEW.render = draw;
+  };
+
   for (let i = 0; i < 40; i++) FRAME();
 
   window.sim = (seconds, until) => {
