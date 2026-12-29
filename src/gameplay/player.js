@@ -5,7 +5,7 @@ import { audio } from "../audio/audio.js";
 import { helmet } from "./weapons.js";
 import { makeFolk, retire } from "../people/bodies.js";
 import { getUp, ragStep, ragdoll, rise } from "../people/falling.js";
-import { M as motion, gait, hitReact } from "../people/motion.js";
+import { M as motion, S3, gait, hitReact } from "../people/motion.js";
 import { posePerson } from "../people/poses.js";
 import { contactAt, strikeOf } from "../people/strikes.js";
 import { inField } from "../world/landmarkSites.js";
@@ -13,7 +13,15 @@ import { TAU, angDiff, clamp, hyp, lerp } from "../world/world.js";
 
 const R = Math.random,
   pick = (a) => a[(R() * a.length) | 0],
-  approach = (a, b, d) => (a < b ? Math.min(a + d, b) : Math.max(a - d, b));
+  approach = (a, b, d) => (a < b ? Math.min(a + d, b) : Math.max(a - d, b)),
+  M_ = new THREE.Matrix4(),
+  P_ = new THREE.Vector3(),
+  Q_ = new THREE.Quaternion(),
+  S_ = new THREE.Vector3();
+
+/** Can somebody or something appear here? Not on the airfield, in a house, in water or outside the district. */
+export const openLand = (w, x, z) =>
+  w.zone(x, z) === "chitwan" && !inField(x, z) && !w.buildingAt(x, z) && w.surface(x, z) > w.waterLevel(x, z);
 
 export const Player = {
   dress(o) {
@@ -74,7 +82,17 @@ export const Player = {
     }, 420);
   },
 
-  spot(min, max, maxK) {
+  // in the 90 degrees that the camera looks at, and nearer than far
+  inView(o, far = 55) {
+    const dx = o.x - this.p.x,
+      dz = o.z - this.p.z,
+      d = hyp(dx, dz);
+    return d < far && -dx * Math.sin(this.camYaw) - dz * Math.cos(this.camYaw) > 0.7071 * d;
+  },
+
+  spot(min, max, maxK, first) {
+    // a place on a road. Better one that you do not see, and never right in front of you, unless the street is being filled for the first time
+    const seen = (q, late) => !first && this.inView(q, late ? 18 : 55);
     if (max < 60) {
       for (let i = 0; i < 30; i++) {
         const a = R() * TAU,
@@ -85,8 +103,8 @@ export const Player = {
         if (
           e < min ||
           e > max ||
-          this.w.zone(n.x, n.z) !== "chitwan" ||
-          inField(n.x, n.z) ||
+          !openLand(this.w, n.x, n.z) ||
+          seen(n, i > 14) ||
           this.vehicles.some((v) => hyp(v.x - n.x, v.z - n.z) < 5)
         )
           continue;
@@ -110,8 +128,7 @@ export const Player = {
       const d = R() * r.len,
         q = this.w.along(r, d),
         D = this.dist(q);
-      if (D < min || D > max || this.w.zone(q.x, q.z) !== "chitwan" || (r.bridge && r.len > 100) || inField(q.x, q.z))
-        continue;
+      if (D < min || D > max || (r.bridge && r.len > 100) || !openLand(this.w, q.x, q.z) || seen(q, i > 11)) continue;
       if (this.vehicles.some((v) => hyp(v.x - q.x, v.z - q.z) < 9)) continue;
       return { r, d, q };
     }
@@ -218,8 +235,80 @@ export const Player = {
     if (v) this.enter(v);
   },
 
+  handsFree() {
+    const p = this.p;
+    return (
+      p.mode === "foot" && !(p.mount || p.down || p.up || p.pose || p.climb || p.swim || p.call || p.lens || p.atk)
+    );
+  },
+
+  // the knife is in the hand or in the sheath: never in both, never in neither
+  knife(out) {
+    this.khukuri.visible = out;
+    this.sheathM.userData.hilt.visible = !out;
+  },
+
+  selectWeapon(next) {
+    const p = this.p;
+    if (next === (p.draw?.target ?? p.weapon) || (next === 4 && !p.rifle)) return;
+    if (p.draw) {
+      p.draw.target = next;
+      this.endDraw();
+    } else if (this.handsFree() && (next === 1 || p.weapon === 1)) {
+      p.draw =
+        next === 1
+          ? { mode: "draw", t: 0, T: 0.48, target: 1, done: false }
+          : { mode: "sheath", t: 0, T: 0.44, target: next, done: false };
+      p.weapon = 1; // until the knife is back in its sheath
+    } else {
+      p.weapon = next;
+      this.knife(next === 1 && this.handsFree());
+      audio.play("soft", 0.35);
+    }
+  },
+
+  stepDraw(dt) {
+    const D = this.p.draw,
+      out = D.mode === "draw";
+    D.t += dt;
+    if (!D.done && D.t >= D.T * (out ? 0.45 : 0.55)) {
+      D.done = true;
+      audio.play(out ? "draw" : "soft", out ? 1 : 0.5);
+    }
+    if (D.t >= D.T) this.endDraw();
+  },
+
+  endDraw() {
+    // finished or interrupted: the result is the same
+    const p = this.p,
+      D = p.draw;
+    if (!D) return;
+    p.draw = null;
+    if (p.weapon === 1) p.weapon = D.target; // otherwise something else was picked up on the way
+    this.knife(p.weapon === 1);
+    this.gripKnife();
+  },
+
+  gripKnife() {
+    const p = this.p,
+      k = this.khukuri,
+      D = p.draw;
+    this.palm(k, p.mesh.userData.B);
+    k.rotation.set(p.atk ? 0.12 - 0.1 * Math.sin(p.atk.u * Math.PI) : 0.55, 0, 0);
+    if (!D || !k.visible) return;
+    const u = D.t / D.T,
+      out = D.mode === "draw",
+      slide = out ? 1 - S3(0.45, 0.6, u) : S3(0.4, 0.55, u),
+      turn = out ? 1 - S3(0.6, 0.92, u) : S3(0.08, 0.42, u);
+    p.mesh.updateMatrixWorld(true); // it slides between the sheath and the palm, and turns while it is clear of the body
+    M_.copy(k.parent.matrixWorld).invert().multiply(this.sheathM.matrixWorld).decompose(P_, Q_, S_);
+    k.position.lerp(P_, slide);
+    k.quaternion.slerp(Q_, turn);
+  },
+
   enter(v) {
     const p = this.p;
+    this.endDraw();
     p.emote = null;
     if (v.drv) {
       const jack = this.addPed(v.x + Math.cos(v.yaw) * 1.5, v.z - Math.sin(v.yaw) * 1.5, 1);
@@ -249,22 +338,28 @@ export const Player = {
     p.mesh.position.set(...v.s.seat);
     p.mesh.rotation.set(0, 0, 0);
     posePerson(p.mesh, v.s.two ? "ride" : "drive", 0, 0);
-    this.gunM.visible = this.rifleM.visible = this.r4M.visible = this.khukuri.visible = false;
+    this.gunM.visible = this.rifleM.visible = this.r4M.visible = false;
+    this.knife(false);
     {
       const H = (this.lid ||= helmet(p.who === "richa" ? 0xf0ede4 : 0xb5161c)),
         B = p.mesh.userData.B;
       if (B.head !== H.parent) B.head.add(H);
       H.visible = !!v.s.two && v.k !== "bmx" && !v.s.boat;
     }
-    audio.ride(!v.s.boat || v.k !== "canoe");
+    audio.ride(!!v.s.radio);
+    if (typeof document !== "undefined") {
+      document.body.classList.add("in-veh");
+      document.body.classList.toggle("has-radio", !!v.s.radio);
+    }
     if (!v.s.two && !v.s.boat) audio.play("close", 0.8);
     if (!v.s.ev && v.k !== "canoe" && Math.abs(v.v) < 1) audio.play("start", 0.7);
-    this.ui.toast(
-      audio.tuned() >= 0 && !this.radioTold
-        ? `${v.s.n}. Radio on: ${audio.stations[audio.tuned()].n}. Press R to change it.`
-        : v.s.n,
-    );
-    this.radioTold = 1;
+    const tell = v.s.radio && audio.tuned() >= 0 && !this.radioTold;
+    if (tell) this.radioTold = 1;
+    const radioHint =
+      typeof document !== "undefined" && document.body.classList.contains("touch")
+        ? "Tap Radio to change it."
+        : "Press R to change it.";
+    this.ui.toast(tell ? `${v.s.n}. Radio on: ${audio.stations[audio.tuned()].n}. ${radioHint}` : v.s.n);
     this.palIn(v);
     this.onEnter?.(v);
   },
@@ -296,6 +391,7 @@ export const Player = {
     p.sp = 0;
     audio.drive(null);
     audio.ride(false);
+    if (typeof document !== "undefined") document.body.classList.remove("in-veh", "has-radio");
     if (!thrown && !v.s.two && !v.s.boat) audio.play("close", 0.7);
     if (thrown && Math.abs(v.v) > 2.5) {
       const f = clamp(v.v, -22, 22) * 0.8;
@@ -306,6 +402,7 @@ export const Player = {
 
   mount(a) {
     const p = this.p;
+    this.endDraw();
     p.mount = a;
     a.ridden = 1;
     a.mad = 0;
@@ -347,6 +444,7 @@ export const Player = {
   stepPlayer(dt) {
     const p = this.p,
       { w, input: I } = this;
+    if (p.draw && (p.weapon !== 1 || !this.handsFree())) this.endDraw();
     p.cd -= dt;
     p.inv -= dt;
     p.sw = Math.max(0, p.sw - dt * 3.2);
@@ -464,7 +562,8 @@ export const Player = {
       }
       p.mesh.position.set(p.x, p.y, p.z);
       p.mesh.rotation.set(0, p.yaw, 0);
-      this.khukuri.visible = this.rifleM.visible = this.gunM.visible = false;
+      this.rifleM.visible = this.gunM.visible = false;
+      this.knife(false);
       return;
     }
     const a = p.mount,
@@ -665,6 +764,7 @@ export const Player = {
     p.mesh.userData.idle = "none";
     if (p.emote && (p.sp > 0.3 || swim || !p.gr || p.aim > 0 || p.talk || p.call || (p.emote.t += dt) > p.emote.T))
       p.emote = null;
+    if (p.draw) this.stepDraw(dt);
     posePerson(
       p.mesh,
       swim ? "swim" : !p.gr && Math.abs(p.vy) > 1.6 ? "fall" : p.sp > 0.3 ? "walk" : "idle",
@@ -687,6 +787,7 @@ export const Player = {
         hold: p.call ? 0 : [0, 1, 2, 1, 2][p.weapon],
         kick: p.kick,
         atk: p.atk,
+        draw: p.draw,
       },
     );
     motion.sl = null;
@@ -699,10 +800,9 @@ export const Player = {
       this.rifleM.rotation.set(Math.PI / 2 - 0.12, 0, 0);
       this.r4M.rotation.set(Math.PI / 2 - 0.12, 0, 0);
     }
-    this.sheathM.userData.hilt.visible = p.weapon !== 1;
     this.cell.visible = !!p.call && !p.lens;
-    this.khukuri.visible = p.weapon === 1 && !swim && !p.call;
-    this.khukuri.rotation.x = p.atk ? 0.12 - 0.1 * Math.sin(p.atk.u * Math.PI) : 0.55;
+    this.knife(p.draw ? (p.draw.mode === "draw") === p.draw.done : p.weapon === 1 && !swim && !p.call);
+    this.gripKnife();
     this.rifleM.visible = p.weapon === 2 && !p.call;
     this.r4M.visible = p.weapon === 4 && !p.call;
     this.gunM.visible = p.weapon === 3 && !p.call;
@@ -723,7 +823,7 @@ export const Player = {
       this.kick(o, (dx / l) * J, (dz / l) * J);
       this.hurtVehicle(o, s.dmg * (big ? 1.4 : 0.4));
       a.v *= 0.55;
-      this.shake = 0.3;
+      this.addShake(0.3);
       if (o.drv && o.drv !== "police") o.panic = 6;
       if (o.drv === "police" && a.ridden) this.wanted(1);
     } else {
@@ -782,7 +882,7 @@ export const Player = {
     if (p.mode === "dead" || p.god) return;
     p.hp -= d;
     this.ui.hurt(clamp(d / 40, 0.2, 1));
-    this.shake = Math.max(this.shake, clamp(d / 60, 0.08, 0.6));
+    this.addShake(clamp(d / 60, 0.08, 0.6));
     audio.play("punch", 1);
     if (this.t - (p.owT || -9) > 4 && p.hp > 0) {
       p.owT = this.t;
@@ -799,12 +899,16 @@ export const Player = {
       p.kz = (dz / l) * push;
       if (push > 4.5 && !p.mount) this.tumble((dx / l) * push * 0.75, push * 0.22, (dz / l) * push * 0.75);
     }
-    if (p.hp <= 0) this.die("WASTED");
+    if (p.hp <= 0) {
+      if (p.mode === "foot") this.bleed(p.x, p.y + 1.1, p.z, dx / l, dz / l, true, p.y + 0.3);
+      this.die("WASTED");
+    }
   },
 
   tumble(vx, vy, vz) {
     const p = this.p;
     if (p.down) return;
+    this.endDraw();
     p.atk = null;
     p.pose = null;
     p.mesh.position.set(p.x, p.y, p.z);

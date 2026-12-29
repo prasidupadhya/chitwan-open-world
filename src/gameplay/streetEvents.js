@@ -2,11 +2,13 @@
 import * as THREE from "three";
 import { audio } from "../audio/audio.js";
 import { LANDMARKS } from "./missions.js";
+import { P as PARK } from "./nationalPark.js";
+import { openLand } from "./player.js";
 import { makePerson } from "../people/cast.js";
 import { gait } from "../people/motion.js";
 import { posePerson } from "../people/poses.js";
 import { night, power } from "../render/sharedUniforms.js";
-
+import { inField } from "../world/landmarkSites.js";
 import { angDiff, clamp, hyp, lerp } from "../world/world.js";
 
 const R = Math.random,
@@ -149,20 +151,25 @@ export class Events {
     return !!c;
   }
   side(min, max, kind = 4) {
-    const { g } = this,
-      q = g.spot(min, max, kind);
-    if (!q) return null;
-    const f = q.r.w / 2 + 1,
-      o = { x: q.q.x - q.q.dz * f, z: q.q.z + q.q.dx * f, yaw: Math.atan2(q.q.dz, -q.q.dx) };
-    return g.w.buildingAt(o.x, o.z) || g.w.canalAt(o.x, o.z, 1) ? null : o;
+    const { g } = this;
+    for (let i = 0; i < 4; i++) {
+      const q = g.spot(min, max, kind);
+      if (!q) return null;
+      const f = q.r.w / 2 + 1,
+        o = { x: q.q.x - q.q.dz * f, z: q.q.z + q.q.dx * f, yaw: Math.atan2(q.q.dz, -q.q.dx) };
+      if (openLand(g.w, o.x, o.z) && !g.w.canalAt(o.x, o.z, 1) && !g.inView(o, 18)) return o;
+    }
+    return null;
   }
   // ---- a bag snatcher: chase him and stop him with a slap
   ev_thief() {
     const { g } = this,
       a = this.side(9, 24);
     if (!a) return;
+    const b = { x: a.x - Math.cos(a.yaw) * 1.4, z: a.z + Math.sin(a.yaw) * 1.4 }; // further along the road
+    if (!openLand(g.w, b.x, b.z) || g.inView(b, 18)) return;
     const v = g.addPed(a.x, a.z, 1),
-      t = g.addPed(a.x + 1.2, a.z + 0.8, 1);
+      t = g.addPed(b.x, b.z, 1);
     v.stay = 1;
     v.quest = t.quest = 1;
     t.thief = 1;
@@ -176,11 +183,11 @@ export class Events {
         v.stay = v.quest = t.quest = t.thief = 0;
       },
       step: () => {
-        t.fear = Math.max(t.fear, 5);
-        if (t.caught) {
+        if (!t.dead) t.fear = Math.max(t.fear, 5);
+        if (t.caught || t.dead) {
           t.caught = 0;
           t.fear = 0;
-          t.sleep = 6;
+          if (!t.dead) t.sleep = 6;
           audio.play("coin");
           this.end("You got the bag back. “Dhanyabad, bhai!”", 6000, "Reward");
         } else if (g.dist(t) > 95 || this.cur.t > 60) this.end("The thief got away into the lanes.");
@@ -264,16 +271,31 @@ export class Events {
     const { g } = this,
       p = g.p,
       w = g.w;
-    if (p.mode !== "veh") return;
+    if (p.mode !== "veh" || p.veh.s.boat || inField(p.x, p.z) || w.inPark(p.x, p.z)) return;
+    const road = w.nearestRoad(p.x, p.z, 2);
+    if (!road || road.d > road.r.w / 2 + 4 || road.r.dirt) return;
+    const v = p.veh,
+      S = Math.sin(v.yaw),
+      C_ = Math.cos(v.yaw),
+      at = [2.2, -2.2]
+        .map((s) => ({ x: v.x - S * 8 + C_ * s, z: v.z - C_ * 8 - S * s })) // behind you, so nobody sees the rider appear
+        .find(
+          (q) =>
+            openLand(w, q.x, q.z) &&
+            !w.canalAt(q.x, q.z, 1) &&
+            !w.deckAt(q.x, q.z) &&
+            !w.nearestRoad(q.x, q.z, 4)?.r.bridge &&
+            !g.vehicles.some((o) => o !== v && hyp(o.x - q.x, o.z - q.z) < 3),
+        );
+    if (!at) return;
     const to = LANDMARKS.map((l) => [l, hyp(l[1] - p.x, l[2] - p.z)]).filter((q) => q[1] > 650 && q[1] < 1900);
     if (!to.length) return;
     const [l] = pick(to),
       D = w.nearestRoad(l[1], l[2], 3, 2);
-    if (!D) return;
+    if (!D || inField(D.x, D.z)) return;
     const path = w.route(p.x, p.z, D.x, D.z).concat([D.x, D.z]),
-      v = p.veh,
-      side = 2.1,
-      b = g.addVehicle("duke", v.x + Math.cos(v.yaw) * side, v.z - Math.sin(v.yaw) * side, v.yaw, "npc");
+      b = g.addVehicle("duke", at.x, at.z, v.yaw, "npc");
+    b.v = p.sp;
     b.quest = b.keep = 1;
     b.path_ = path;
     b.pi = w.ahead(path, b.x, b.z);
@@ -290,7 +312,7 @@ export class Events {
       },
       step: () => {
         if (!C.on) {
-          b.pace = Math.max(3, p.sp);
+          b.pace = Math.max(3, p.sp + clamp((v.x - b.x) * Math.sin(v.yaw) + (v.z - b.z) * Math.cos(v.yaw), 0, 4)); // comes up beside you
           if (g.honked && g.t - g.honked < 0.5 && C.t > 0.4) {
             C.on = 1;
             b.pace = 0;
@@ -354,7 +376,7 @@ export class Events {
     if (!a) return;
     const to = pick(LANDMARKS),
       P = g.w.route(a.q.x, a.q.z, to[1], to[2], true);
-    if (P.length < 8) return;
+    if (P.length < 8 || !openLand(g.w, P[0], P[1]) || g.dist({ x: P[0], z: P[1] }) < 30) return; // they form up within 12 m of the first corner
     const L = [];
     for (let i = 0; i < 12; i++) {
       const o =
@@ -465,6 +487,11 @@ export class Events {
     const { g } = this,
       a = g.spot(38, 75, 3);
     if (!a) return;
+    const { x, z } = a.q,
+      late = g.time > 21 || g.time < 5,
+      wild = g.w.inPark(x, z) || hyp(x - PARK["Sauraha"][0], z - PARK["Sauraha"][1]) < 2500,
+      outer = hyp(x + 60, z + 423) > 2000; // from Lions Chowk, the middle of town
+    if (!wild && !(late && outer)) return;
     const r = g.addAnimal("rhino", 0, 0);
     Object.assign(r, { x: a.q.x, z: a.q.z, hx: a.q.x, hz: a.q.z, y: g.w.height(a.q.x, a.q.z), quest: 1, calm: 4 });
     r.on = 1;

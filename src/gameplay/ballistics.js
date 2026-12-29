@@ -272,7 +272,7 @@ export const Guns = {
     this.camPitch -= (g.kick / Math.sqrt(c)) * (this.sc?.h && c > 1 ? 0.7 : 1);
     this.camYaw += ((R() - 0.5) * g.kick * 0.5) / Math.sqrt(c);
     if (k === 4) {
-      this.shake = Math.max(this.shake, c > 1 ? 0.03 : 0.2);
+      this.addShake ? this.addShake(c > 1 ? 0.03 : 0.16) : (this.shake = Math.max(this.shake, c > 1 ? 0.03 : 0.2));
       setTimeout(() => audio.play("soft", 0.5), 430);
     }
   },
@@ -325,11 +325,15 @@ export const Guns = {
         } else if (b.s > b.g.len) end = 1;
       }
       const tp = this.tracer.geometry.attributes.position,
-        l = Math.min(1, 14 / (hyp(b.x - x0, b.z - z0) || 1));
-      tp.setXYZ(0, lerp(b.x, x0, l), lerp(b.y, y0, l), lerp(b.z, z0, l));
+        l = Math.min(1, 14 / (hyp(b.x - x0, b.z - z0) || 1)),
+        sx = lerp(b.x, x0, l),
+        sy = lerp(b.y, y0, l),
+        sz = lerp(b.z, z0, l);
+      tp.setXYZ(0, sx, sy, sz);
       tp.setXYZ(1, b.x, b.y, b.z);
       tp.needsUpdate = true;
       this.tracer.material.opacity = b.g.dart ? 0.35 : 0.8;
+      if (!b.g.dart && this.trace) this.trace(sx, sy, sz, b.x, b.y, b.z);
       if (end) L.splice(i, 1);
     }
   },
@@ -358,7 +362,8 @@ export const Guns = {
       8,
       { v: 4.2 * F, s: 0.045, L: 0.55, g: 9 },
     );
-    if (on === "wall") this.puff(x, y, z, [1, 0.75, 0.35], 3, { v: 3.5, s: 0.035, L: 0.16, g: 6 });
+    if (on === "wall" && this.impact) this.impact(x, y, z, -nx, -nz);
+    else if (on === "wall") this.puff(x, y, z, [1, 0.75, 0.35], 3, { v: 3.5, s: 0.035, L: 0.16, g: 6 });
     audio.play("thud", 0.3 * this.vol(b));
   },
   struck(b, e, zone) {

@@ -2,6 +2,7 @@
 
 import { audio } from "../audio/audio.js";
 import { LAZY } from "../gameplay/game.js";
+import { openLand } from "../gameplay/player.js";
 import { detail, retire } from "./bodies.js";
 import { TOWNSFOLK, makePed, makePerson } from "./cast.js";
 import { M as motion, gait } from "./motion.js";
@@ -13,7 +14,8 @@ import { TAU, angDiff, clamp, hyp } from "../world/world.js";
 
 const R = Math.random,
   pick = (a) => a[(R() * a.length) | 0],
-  approach = (a, b, d) => (a < b ? Math.min(a + d, b) : Math.max(a - d, b));
+  approach = (a, b, d) => (a < b ? Math.min(a + d, b) : Math.max(a - d, b)),
+  BODIES = 12; // dead people who may lie around at the same time
 
 export const Townspeople = {
   // ---------- wildlife ----------
@@ -33,6 +35,8 @@ export const Townspeople = {
       side: R() < 0.5 ? -1 : 1,
       fear: 0,
     };
+    o.m.position.set(x, o.y, z);
+    o.m.rotation.y = o.yaw;
     this.scene.add(o.m);
     this.peds.push(o);
     return o;
@@ -91,6 +95,10 @@ export const Townspeople = {
     const { w, p } = this;
     motion.sl = null;
     for (const o of this.peds) {
+      if (o.dead) {
+        this.fallen(o, dt);
+        continue;
+      }
       {
         const u = o.m.userData,
           d = this.dist(o),
@@ -231,14 +239,18 @@ export const Townspeople = {
       }
       if (o.fear > 0) {
         o.fear -= dt;
-        if (R() < dt * 0.25) this.talk.shout(o, R() < 0.5 ? "run" : "no1");
+        if (R() < dt * 0.25) {
+          const armed = p.weapon >= 1 && this.dist(o) < 16;
+          this.talk.shout(o, armed && R() < 0.5 ? "fear2" : R() < 0.5 ? "run" : "no1");
+        }
         this.walker(o, dt, 5.6, Math.atan2(o.x - p.x, o.z - p.z) + Math.sin(o.walk * 0.2 + o.sp * 9) * 0.5);
         posePerson(o.m, "walk", o.walk, o.v);
         o.ri = undefined;
         continue;
       }
       if (this.tick % 40 === ((o.sp * 1e4) | 0) % 40 && this.dist(o) < 5) {
-        if (p.mode === "veh" ? p.veh.s.two && p.sp < 6 : this.dist(o) < 1 && p.sp > 2.5)
+        if (p.mode === "veh" && p.sp > 5 && this.dist(o) < 4.5) this.talk.shout(o, "drv1", 0.35);
+        else if (p.mode === "veh" ? p.veh.s.two && p.sp < 6 : this.dist(o) < 1 && p.sp > 2.5)
           this.talk.shout(o, p.mode === "veh" ? "bike" : "bump", p.mode === "veh" ? 0.1 : 1);
         else if (p.mode === "foot" && /_(gym|swim)$/.test(p.mesh.userData.who) && !w.inPark(p.x, p.z) && this.riv < 0.3)
           this.talk.shout(o, "bare", 0.12);
@@ -321,7 +333,7 @@ export const Townspeople = {
         posePerson(o.m, "idle", this.t, 0, { talk: o.speak > 0.1 ? this.t : 0 });
         continue;
       }
-      if (s && d < 26 && p.seen < 3) this.talk.shout(o, s > 2 ? "cop2" : "cop1", dt * 0.5);
+      if (s && d < 26 && p.seen < 3) this.talk.shout(o, p.mode === "veh" ? "cop5" : s > 2 ? "cop2" : "cop1", dt * 0.5);
       if (!s) {
         o.ttl = (o.ttl ?? 8) - dt;
         this.walker(o, dt, 1.2, null);
@@ -375,9 +387,21 @@ export const Townspeople = {
         o.gk = 1;
         o.cd = 1 + R() * 0.7;
         audio.play("gun", this.vol(o) * 0.8);
+        const X = (p.x - o.x) / d,
+          Z = (p.z - o.z) / d,
+          from = [o.x + X * 0.6, o.y + 1.45, o.z + Z * 0.6];
         if (R() < 0.4 - p.sp * 0.012) {
           p.lastHit = this.t;
+          this.trace(...from, p.x, p.y + 1.1, p.z);
           p.mode === "veh" ? this.hurtVehicle(p.veh, 9) : this.hurtPlayer(7, o.x, o.z);
+        } else {
+          const past = 2 + R() * 3,
+            off = R() < 0.5 ? 0.7 : -0.7,
+            x = p.x + X * past + Z * off,
+            z = p.z + Z * past - X * off,
+            y = w.surface(x, z, p.y) + 0.05;
+          this.trace(...from, x, y, z);
+          this.impact(x, y, z, X, Z);
         }
       }
       if (d < 1.9 && p.mode === "foot" && Math.abs(o.y - p.y) < 1.5) {
@@ -420,7 +444,7 @@ export const Townspeople = {
     }
     let n = this.vehicles.filter((v) => v.drv && v.drv !== "police").length;
     for (let i = 0; i < (first ? NV : 2) && n < NV * rate; i++) {
-      const q = this.spot(first ? 18 : 95, 240, 4);
+      const q = this.spot(first ? 18 : 95, 240, 4, first);
       if (!q) break;
       const K = q.r.kind,
         k = R();
@@ -464,21 +488,38 @@ export const Townspeople = {
       Object.assign(v, { ri: q.r.i, fw, d, v: 4 });
       n++;
     }
+    const C = this.view.cam.position,
+      unseen = (o) => {
+        const dx = o.x - C.x,
+          dz = o.z - C.z;
+        return this.dist(o) > 45 || -dx * Math.sin(this.camYaw) - dz * Math.cos(this.camYaw) < -0.1 * hyp(dx, dz);
+      },
+      dead = [...this.peds, ...this.cops].filter((o) => o.dead),
+      extra = new Set(
+        dead
+          .filter((o) => o.lies && !o.quest)
+          .sort((a, b) => unseen(b) - unseen(a) || a.ttl - b.ttl)
+          .slice(0, Math.max(0, dead.length - BODIES)),
+      );
     for (const L of [this.peds, this.cops])
       for (let i = L.length; i--;) {
         const o = L[i];
         if (o.quest || o.talk) continue;
-        if (this.dist(o) > (L === this.cops ? 260 : p.mode === "foot" ? 112 : 150) || o.ttl < 0) {
+        if (
+          o.dead
+            ? extra.has(o) || (o.ttl < 0 && unseen(o))
+            : this.dist(o) > (L === this.cops ? 260 : p.mode === "foot" ? 112 : 150) || o.ttl < 0
+        ) {
           this.scene.remove(retire(o.m));
           L.splice(i, 1);
         }
       }
-    for (let i = 0; i < (first ? NP : 2) && this.peds.reduce((a, o) => a + !o.post, 0) < NP * rate; i++) {
-      const q = this.spot(first ? 8 : p.mode === "foot" ? 34 : 48, p.mode === "foot" ? 82 : 125, 4);
+    for (let i = 0; i < (first ? NP : 2) && this.peds.reduce((a, o) => a + !(o.post || o.dead), 0) < NP * rate; i++) {
+      const q = this.spot(first ? 8 : p.mode === "foot" ? 34 : 48, p.mode === "foot" ? 82 : 125, 4, first);
       if (!q) break;
       const f = q.r.w / 2 + 0.8,
         o = { x: q.q.x - q.q.dz * f, z: q.q.z + q.q.dx * f };
-      if (!this.w.buildingAt(o.x, o.z)) this.addPed(o.x, o.z);
+      if (openLand(this.w, o.x, o.z)) this.addPed(o.x, o.z);
     }
     if (!this.places.room) {
       // people who belong to a shop: its keeper at the door, customers, guests on the stools. From nine at night only a few
@@ -520,7 +561,7 @@ export const Townspeople = {
       }
       for (const P of this.w.posts_.values())
         for (const s of P)
-          if (s.used && (s.used.dead || !this.peds.includes(s.used) || s.used.post !== s)) s.used = null;
+          if (s.used && (!this.peds.includes(s.used) || (!s.used.dead && s.used.post !== s))) s.used = null; // nobody takes the place of a body that still lies there
     }
     const h = this.time,
       late = h > 20 || h < 5;
@@ -553,7 +594,10 @@ export const Townspeople = {
           return;
         }
         m.still =
-          !m.visible || dx * fx + dz * fz < -r - 3 || (o.idle > 1.5 && o !== this.p.veh && this.t - (m.seen || 0) < 4);
+          !m.visible ||
+          o.lies ||
+          dx * fx + dz * fz < -r - 3 ||
+          (o.idle > 1.5 && o !== this.p.veh && this.t - (m.seen || 0) < 4);
         if (!m.still) m.seen = this.t;
       };
     for (const o of this.peds) f(o, 6);

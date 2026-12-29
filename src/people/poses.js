@@ -1,10 +1,31 @@
 // One call for every way a person can stand, walk, sit, ride or work.
 
 import { clip } from "./gestures.js";
-import { aimAt, air, begin, dine, fingers, finish, footing, frame, hand, leg, stand, walk } from "./motion.js";
+import { aimAt, air, begin, dine, fingers, finish, footing, frame, hand, leg, stand, walk, Q4, S3 } from "./motion.js";
 import { strike } from "./strikes.js";
 import { FLOOR } from "../vehicles/wheels.js";
-import { TAU, clamp } from "../world/world.js";
+import { TAU, clamp, lerp } from "../world/world.js";
+
+const SHEATH = [-0.17, 1.05, -0.18], // the wrist, when the palm is on the knife handle at the back of the belt
+  WIDE = [-0.75, 1.2, -0.12], // the way between the two goes round the body, or the blade would cut your own hip
+  READY = [-0.22, 1.1, 0.3], // where every cut starts
+  arm0 = new Q4(),
+  fore0 = new Q4();
+
+function reachForKnife(B, { mode, t, T }) {
+  const u = clamp(t / T, 0, 1),
+    out = mode === "draw",
+    go = out ? S3(0.48, 1, u) : 1 - S3(0.05, 0.5, u), // from the belt to the ready blade
+    k = out ? S3(0, 0.4, u) : S3(0, 0.25, u) * (1 - S3(0.6, 1, u)), // out of the usual pose, and back into it
+    to = (i) => (1 - go) ** 2 * SHEATH[i] + 2 * go * (1 - go) * WIDE[i] + go * go * READY[i];
+  B.chest.rotation.y -= 0.3 * k * (1 - go);
+  frame(B);
+  arm0.copy(B.aR.quaternion);
+  fore0.copy(B.fR.quaternion);
+  hand(B, 0, to(0), to(1), to(2), 0.9, lerp(0.1, -0.5, go), lerp(-0.9, -0.4, go));
+  B.aR.quaternion.copy(arm0.slerp(B.aR.quaternion, k));
+  B.fR.quaternion.copy(fore0.slerp(B.fR.quaternion, k));
+}
 
 export function posePerson(o, st, t, sp, x = {}) {
   if (o.still && st !== "down") return; // st: idle walk ride drive swim fall sit down
@@ -22,6 +43,7 @@ export function posePerson(o, st, t, sp, x = {}) {
       x.atk ||
       x.carry ||
       x.lens ||
+      x.draw ||
       x.crouch > 0.05
     ),
     ck = !free
@@ -39,7 +61,7 @@ export function posePerson(o, st, t, sp, x = {}) {
           : st === "sit" && x.talk
             ? "sittalk"
             : null;
-  begin(o, st + (ck || "") + (x.aim ? "m" : "") + (x.fight ? "f" : "") + (x.hold > 1 ? "h" : ""));
+  begin(o, st + (ck || "") + (x.aim ? "m" : "") + (x.fight ? "f" : "") + (x.hold > 1 ? "h" : "") + (x.draw ? "d" : ""));
   const set = (b, a, c = 0, d = 0) => B[b].rotation.set(a, c, d, "XYZ");
   B.hip.position.copy(B.hip.userData.r);
   for (const b of ["hip", "chest", "head", "tL", "tR", "gL", "gR"]) set(b, 0);
@@ -284,6 +306,7 @@ export function posePerson(o, st, t, sp, x = {}) {
     set("aL", -0.1, 0, 0.08);
     B.head.rotation.x += 0.32;
   } // looking at the phone
+  if (x.draw) reachForKnife(B, x.draw);
   if (x.atk) strike(B, o, x, st === "walk");
   finish(o);
   const fist =
@@ -293,6 +316,7 @@ export function posePerson(o, st, t, sp, x = {}) {
   if (x.dine) void 0;
   else if (x.aim) fingers(o, x.hold === 2 ? 1.5 : 1.9, 1.9);
   else if (x.call) fingers(o, fist, 1.5);
+  else if (x.draw) fingers(o, fist, (x.draw.mode === "draw") === x.draw.done ? 1.8 : 0.5);
   else
     fingers(
       o,

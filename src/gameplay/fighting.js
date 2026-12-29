@@ -9,7 +9,8 @@ import { posePerson } from "../people/poses.js";
 import { strikeOf } from "../people/strikes.js";
 import { clamp, hyp } from "../world/world.js";
 
-const R = Math.random;
+const R = Math.random,
+  FALLING = 6; // bodies in the air or rolling at the same time
 
 export const Fighting = {
   target() {
@@ -85,13 +86,14 @@ export const Fighting = {
       this.floor = F.f || p.atk.n % 5 === 3;
       this.hurt(b, bl ? 46 : F.f ? 24 : 17, p.x, p.z, "player", bl ? 2.2 : F.f ? 4.2 : 2.6);
       p.atk.stop = bl ? 0.07 : 0.05;
-      this.shake = Math.max(this.shake, bl ? 0.1 : 0.08);
+      this.addShake(bl ? 0.1 : 0.08);
     }
   },
 
   attack() {
     const p = this.p;
     if (p.cd > 0 || p.down || p.up || p.mode === "dead" || p.mode === "veh") return;
+    this.endDraw();
     const a = p.mount;
     if (a && p.weapon < 2) {
       p.cd = 0.8;
@@ -155,7 +157,7 @@ export const Fighting = {
       }
     }
     if (!dart) {
-      this.shake = Math.max(this.shake, 0.12);
+      this.addShake(0.12);
       if (!this.licence) this.offence(1);
       for (const q of this.peds) if (this.dist(q) < (r4 ? 70 : 40) && !q.foe) q.fear = 8;
     }
@@ -182,32 +184,73 @@ export const Fighting = {
     v.v = v.bv = b.vf;
   },
 
+  roll(o, dt) {
+    // one step of a falling body. true once it lies still
+    const { w } = this,
+      { rag } = o.m.userData,
+      lies = ragStep(o.m, (x, z, y) => w.surface(x, z, y, 0.4), dt) || rag.t >= 5;
+    if (!o.landed && rag.p[0].y < o.m.position.y + 0.22) {
+      o.landed = 1;
+      audio.play("body", this.vol(o));
+    }
+    if (!lies) {
+      const q = { x: o.m.position.x, z: o.m.position.z },
+        px = q.x,
+        pz = q.z;
+      if (w.push(q, 0.22, o.m.position.y + 0.3))
+        for (const L of [rag.p, rag.q])
+          for (const a of L) {
+            a.x += q.x - px;
+            a.z += q.z - pz;
+          }
+      o.x = q.x;
+      o.z = q.z;
+      o.y = o.m.position.y;
+    }
+    return lies;
+  },
+
+  topple(o, ...push) {
+    // too many bodies falling at once: those that fell first come to rest now
+    const L = [...this.peds, ...this.cops]
+      .filter((q) => q !== o && q.m.userData.rag?.still < 0.5 && q.m.userData.rag.t < 5)
+      .sort((a, b) => b.m.userData.rag.t - a.m.userData.rag.t);
+    for (const q of L.slice(0, Math.max(0, L.length - FALLING + 1))) {
+      for (let i = 0; i < 60 && !this.roll(q, 1 / 30); i++);
+      q.m.userData.rag.still = 1;
+    }
+    o.lies = 0;
+    o.landed = 0;
+    o.m.still = false; // out of sight its bones were left behind
+    ragdoll(o.m, ...push);
+  },
+
+  perish(o) {
+    // for good: nothing may make this person stand, walk or talk again
+    o.dead = 1;
+    o.ttl = 35;
+    o.sleep = o.up = o.stun = o.foe = o.talk = o.speak = o.fear = 0;
+    o.post = null;
+    o.meal?.end(1);
+    o.meal = null;
+    audio.stopSpeech(o.m);
+  },
+
   fallen(o, dt) {
     // a body that is down, or getting up again. true while it is busy
     const u = o.m.userData,
       w = this.w;
     if (o.dead || o.sleep > 0) {
-      o.sleep -= dt;
-      o.ttl -= dt;
-      if (!u.rag) ragdoll(o.m, o.kx, 0.3, o.kz, { y: 1.2, x: (R() - 0.5) * 2, z: (R() - 0.5) * 2 });
-      const lies = ragStep(o.m, (x, z, y) => w.surface(x, z, y, 0.4), dt);
-      if (!o.landed && u.rag.p[0].y < o.m.position.y + 0.22) {
-        o.landed = 1;
-        audio.play("body", this.vol(o));
-      }
-      if (!lies) {
-        const q = { x: o.m.position.x, z: o.m.position.z },
-          px = q.x,
-          pz = q.z;
-        if (w.push(q, 0.22, o.m.position.y + 0.3))
-          for (const L of [u.rag.p, u.rag.q])
-            for (const a of L) {
-              a.x += q.x - px;
-              a.z += q.z - pz;
-            }
-        o.x = q.x;
-        o.z = q.z;
-        o.y = o.m.position.y;
+      if (o.ttl !== undefined) o.ttl -= dt;
+      if (o.lies) return true;
+      if (!o.dead) o.sleep -= dt;
+      if (!u.rag) this.topple(o, o.kx, 0.3, o.kz, { y: 1.2, x: (R() - 0.5) * 2, z: (R() - 0.5) * 2 });
+      if (this.roll(o, dt) && o.dead) {
+        // from here on this body costs nothing: see rest()
+        o.lies = 1;
+        o.m.still = false;
+        o.m.updateMatrixWorld(true);
+        this.stain(o.x, o.y + 0.3, o.z, 1.3);
       }
       o.kx = o.kz = 0;
       if (!o.dead && o.sleep <= 0) {
@@ -250,45 +293,62 @@ export const Fighting = {
       o.caught = 1;
       d = Math.min(d, 8);
     }
-    o.hp -= d;
+    o.hp = o.hp - d < 1 ? 0 : o.hp - d; // less than one point left is death, not a last breath
     const dx = o.x - x,
       dz = o.z - z,
       l = hyp(dx, dz) || 1,
-      hy = this.hitY || 1.35;
+      hy = this.hitY || 1.35,
+      dies = !o.hp,
+      down = o.sleep > 0;
     this.hitY = 0;
     o.kx = (dx / l) * push;
     o.kz = (dz / l) * push;
-    if (!o.s && !(o.sleep > 0)) {
+    if (!o.s && (dies || !down)) {
       const S = Math.sin(o.yaw),
         C = Math.cos(o.yaw),
         strong = push > 4.5;
       hitReact(o.m, (dx * C - dz * S) / l, (dx * S + dz * C) / l, clamp(push * 2.2, 3, 9), hy > 1.3);
       o.stun = 0.35 + push * 0.06;
-      if (o.hp <= 0 || strong || (this.how === "fist" && this.floor && R() < 0.7)) {
+      if (dies || strong || (this.how === "fist" && this.floor && R() < 0.7)) {
         const car = this.how === "car",
           f = car ? push * 0.72 : push * 0.5;
-        ragdoll(o.m, (dx / l) * f, car ? push * 0.2 : 0.6, (dz / l) * f, {
-          y: car ? 0.55 : hy,
+        this.topple(o, (dx / l) * f, car ? push * 0.2 : 0.6, (dz / l) * f, {
+          y: down ? 0.3 : car ? 0.55 : hy,
           x: (dx / l) * push * (car ? 0.35 : 1.5),
           z: (dz / l) * push * (car ? 0.35 : 1.5),
         });
         o.up = 0;
-        if (o.hp > 0) o.sleep = Math.max(o.sleep || 0, 1.3 + push * 0.12);
+        if (!dies) o.sleep = Math.max(o.sleep || 0, 1.3 + push * 0.12);
       }
     }
     this.floor = 0;
-    if (this.how !== "fist" || by !== "player")
-      this.puff(o.x, o.y + 1, o.z, [0.5, 0.04, 0.03], 5, { v: 2.4, s: 0.09, L: 0.4, g: 6 });
+    {
+      const y = o.y + (down ? 0.3 : o.s ? Math.min(hy, o.s.seat || 0.6) : hy),
+        X = dx / l,
+        Z = dz / l,
+        slap = this.how === "fist" && by === "player",
+        deep = this.how === "blade" || this.how === "gun" || (this.how === "car" && d >= 30);
+      if (slap || this.how === "blade")
+        this.puff(o.x - X * 0.2, y, o.z - Z * 0.2, [0.9, 0.84, 0.74], 5, {
+          v: 1.4,
+          s: 0.045,
+          L: 0.22,
+          g: 5,
+          dx: X * 2.5,
+          dz: Z * 2.5,
+        });
+      if (!slap || dies) this.bleed(o.x, y, o.z, X, Z, deep || dies, o.y + 0.3);
+    }
     {
       const v = this.vol(o);
       if (this.how === "blade") {
-        audio.play("slice", v);
-        audio.play("punch", v * 0.5);
-      } else if (this.how === "fist" && by === "player" && this.p.atk?.n % 5 === 0) audio.play("slapped", v);
+        audio.play("slice", v, o);
+        audio.play("punch", v * 0.5, o);
+      } else if (this.how === "fist" && by === "player" && this.p.atk?.n % 5 === 0) audio.play("slapped", v, o);
       else if (this.how === "car") {
-        audio.play("thud", v);
-        audio.play("body", v);
-      } else audio.play("punch", v);
+        audio.play("thud", v, o);
+        audio.play("body", v, o);
+      } else audio.play("punch", v, o);
     }
     if (o.s) {
       if (by === "player" && !o.s.tame) o.mad = 14;
@@ -305,11 +365,13 @@ export const Fighting = {
           }
         }
       }
-      if (R() < 0.5) audio.play(o.hp <= 0 || R() < 0.6 ? "gasp" : "scream", this.vol(o));
+      if (R() < 0.5) audio.play(dies || R() < 0.6 ? "gasp" : "scream", this.vol(o));
     }
-    if (o.hp <= 0) {
-      o.dead = 1;
-      o.ttl = 14;
+    if (dies) {
+      if (o.s) {
+        o.dead = 1;
+        o.ttl = 14;
+      } else this.perish(o);
       if (by === "player") {
         if (o.s) {
           this.onKill?.(o);

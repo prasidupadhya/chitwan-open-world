@@ -146,9 +146,9 @@ test("Surprises in the streets", async ({ game: { page: p, ok } }) => {
     (x) => /wallet/.test(x[0]) && x[1] > 9000,
   );
   await T(
-    "rhino on the road, and a sadhu's blessing",
+    "rhino on the road near Sauraha (not midday downtown), and a sadhu's blessing",
     async () => {
-      const a = await fire("rhino");
+      const a = await fire("rhino", 6494, 12148);
       if (G.events.cur) G.events.end();
       await tp(-141, -1289);
       sim(1);

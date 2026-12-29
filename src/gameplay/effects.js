@@ -7,7 +7,35 @@ import { night } from "../render/sharedUniforms.js";
 import { SPEC } from "../vehicles/physics.js";
 import { clamp, lerp } from "../world/world.js";
 
-const R = Math.random;
+const R = Math.random,
+  STAINS = 48,
+  TRACERS = 16,
+  UP = new THREE.Vector3(0, 1, 0),
+  N_ = new THREE.Vector3(),
+  M_ = new THREE.Matrix4(),
+  Q_ = new THREE.Quaternion(),
+  T_ = new THREE.Quaternion();
+
+// a pool with drops around it
+const stainMap = () => {
+  const c = document.createElement("canvas"),
+    g = c.getContext("2d");
+  c.width = c.height = 128;
+  g.fillStyle = "#2c0306";
+  const blot = (a, d, r) => {
+    g.beginPath();
+    g.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, r, 0, 7);
+    g.fill();
+  };
+  for (let i = 0; i < 16; i++) blot(i * 0.393, 10 + R() * 12, 9 + R() * 8);
+  for (let i = 0; i < 34; i++) {
+    const d = 34 + R() * 26;
+    blot(R() * 7, d, 0.6 + R() * (64 - d) * 0.13);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+};
 
 export const Effects = {
   // ---------- helpers ----------
@@ -37,6 +65,76 @@ export const Effects = {
     this.tracer = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: 0xffe7a0, transparent: true }));
     this.tracer.frustumCulled = false;
     this.scene.add(this.tracer);
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(TRACERS * 6), 3));
+    lg.setAttribute("color", new THREE.BufferAttribute(new Float32Array(TRACERS * 8).fill(1), 4));
+    this.tracers = new THREE.LineSegments(
+      lg,
+      new THREE.LineBasicMaterial({ color: 0xffe7a0, vertexColors: true, transparent: true, depthWrite: false }),
+    );
+    this.tracers.frustumCulled = this.tracers.visible = false;
+    this.trN = 0;
+    this.stains = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshLambertMaterial({
+        map: stainMap(),
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -5,
+        polygonOffsetUnits: -14,
+      }),
+      STAINS,
+    );
+    this.stains.count = this.stN = 0;
+    this.stains.frustumCulled = false;
+    this.stains.receiveShadow = true;
+    this.stains.renderOrder = 1;
+    this.scene.add(this.tracers, this.stains);
+  },
+
+  addShake(a) {
+    if (this.camShake !== false && !this.reducedMotion) this.shake = clamp(this.shake + a, 0, 1);
+  },
+
+  // blood flies on the way the blow went. A deep wound also marks the ground
+  bleed(x, y, z, dx, dz, deep, ground) {
+    if (this.blood === false) return;
+    const v = deep ? 2.8 : 1.4;
+    this.puff(x, y, z, [0.13, 0.004, 0.005], deep ? 14 : 6, { v: 1.7, s: 0.04, L: 0.5, g: 8, dx: dx * v, dz: dz * v });
+    const d = 0.3 + R() * 0.6;
+    if (deep) this.stain(x + dx * d, ground, z + dz * d, 0.5 + R() * 0.5);
+  },
+
+  stain(x, y, z, size) {
+    const { w } = this,
+      s = w.surface(x, z, y),
+      e = 0.3,
+      gx = w.surface(x - e, z, y) - w.surface(x + e, z, y),
+      gz = w.surface(x, z - e, y) - w.surface(x, z + e, y);
+    if (this.blood === false || w.waterLevel(x, z) > s) return;
+    N_.set(gx, 2 * e, gz).normalize();
+    if (N_.y < 0.85) N_.copy(UP); // a kerb or a step, not a slope
+    Q_.setFromUnitVectors(UP, N_).multiply(T_.setFromAxisAngle(UP, R() * 6.283));
+    this.stains.setMatrixAt(this.stN % STAINS, M_.compose(N_.set(x, s + 0.015, z), Q_, { x: size, y: 1, z: size }));
+    this.stains.count = Math.min(++this.stN, STAINS);
+    this.stains.instanceMatrix.needsUpdate = true;
+  },
+
+  trace(...ends) {
+    // x, y, z of both ends of one shot
+    const i = this.trN++ % TRACERS,
+      { position, color } = this.tracers.geometry.attributes;
+    position.array.set(ends, i * 6);
+    position.needsUpdate = true;
+    color.array[i * 8 + 3] = color.array[i * 8 + 7] = 0.8;
+    this.tracers.visible = true;
+  },
+
+  impact(x, y, z, dx, dz) {
+    // a bullet meets a hard surface: dust and sparks jump back the way it came
+    this.puff(x, y, z, [0.6, 0.54, 0.46], 5, { v: 1.6, s: 0.26, L: 0.9, g: -0.15, gr: 3, soft: 1, dx: -dx, dz: -dz });
+    this.puff(x, y, z, [1, 0.75, 0.35], 4, { v: 2.6, up: 1, s: 0.035, L: 0.2, g: 6, dx: -dx * 3, dz: -dz * 3 });
   },
 
   puff(x, y, z, col, n = 6, o = {}) {
@@ -47,9 +145,9 @@ export const Effects = {
         x,
         y,
         z,
-        vx: (R() - 0.5) * s,
+        vx: (R() - 0.5) * s + (o.dx || 0),
         vy: R() * s * (o.up ?? 0.6),
-        vz: (R() - 0.5) * s,
+        vz: (R() - 0.5) * s + (o.dz || 0),
         l: 0,
         L: (o.L ?? 0.7) * (0.6 + R() * 0.7),
         s: (o.s ?? 0.3) * (0.7 + R() * 0.6),
@@ -95,6 +193,15 @@ export const Effects = {
     }
     for (const k of ["position", "col", "sz"]) this.fxM.geometry.attributes[k].needsUpdate = true;
     this.tracer.material.opacity = Math.max(0, this.tracer.material.opacity - dt * 9);
+    if (this.tracers.visible) {
+      const a = this.tracers.geometry.attributes.color;
+      let lit = false;
+      for (let i = 3; i < a.array.length; i += 4) if ((a.array[i] = Math.max(0, a.array[i] - dt * 9))) lit = true;
+      a.needsUpdate = true;
+      this.tracers.visible = lit;
+    }
+    this.stains.visible = this.blood !== false;
+    this.shake = this.camShake === false || this.reducedMotion ? 0 : Math.min(1, this.shake);
   },
 
   lights() {
