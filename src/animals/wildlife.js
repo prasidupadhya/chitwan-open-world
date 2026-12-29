@@ -471,15 +471,11 @@ export const Fauna = {
       a.m.visible = a.on;
       a.hitT = Math.max(0, (a.hitT || 0) - dt);
       if (!a.on) {
-        if (d > 400 && !a.ridden && !a.quest) {
+        if (d > 400 && !a.ridden && !a.quest && !a.dead) {
           a.x = a.hx;
           a.z = a.hz;
           a.y = w.height(a.x, a.z);
           a.mad = 0;
-          if (a.dead) {
-            a.dead = 0;
-            a.hp = a.s.hp;
-          }
         }
         continue;
       }

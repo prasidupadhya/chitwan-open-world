@@ -10,8 +10,8 @@ const R = Math.random,
 // v: metres a second at the muzzle, k: drag per metre, zero: the distance the sights are set for, zoom: steps of the scope
 export const GUN = {
   2: { n: "Dart rifle", v: 78, k: 0.0022, zero: 25, zoom: [1, 2.5, 5], cd: 0.85, kick: 0.008, dart: 1, len: 110 },
-  3: { n: "Pistol", v: 350, k: 0.0016, zero: 25, zoom: [1], cd: 0.28, kick: 0.016, dmg: 38, len: 260 },
-  4: { n: "Ranger rifle", v: 790, k: 0.00055, zero: 100, zoom: [4, 7, 12], cd: 1.25, kick: 0.034, dmg: 78, len: 900 },
+  3: { n: "Pistol", v: 350, k: 0.0016, zero: 25, zoom: [1], cd: 0.28, kick: 0.016, dmg: 62, len: 260 },
+  4: { n: "Ranger rifle", v: 790, k: 0.00055, zero: 100, zoom: [4, 7, 12], cd: 1.25, kick: 0.034, dmg: 100, len: 900 },
 };
 const lift = (g, D) => {
   let t = 0,
@@ -165,22 +165,22 @@ export const Guns = {
     for (const T of [this.peds, this.cops])
       for (const e of T) {
         if (e.dead) continue;
-        const t = near(e, 0.5);
+        const t = near(e, 0.55);
         if (t < 0) continue;
         const s = e.m.scale.y,
           h = (y + dy * t - e.y) / s;
         if (e.sleep > 0) {
-          if (h < 0.5 && h > -0.1) take(e, t, "body");
+          if (h < 0.55 && h > -0.1) take(e, t, "body");
           continue;
         }
-        if (h > 1.47 && h < 1.82) {
-          const q = near(e, 0.17);
-          if (q >= 0) take(e, q, "head");
-        } else if (h > 0.84 && h <= 1.47) {
-          const q = near(e, 0.29);
-          if (q >= 0) take(e, q, "body");
-        } else if (h > 0 && h <= 0.84) {
+        if (h > 1.45 && h < 1.85) {
           const q = near(e, 0.22);
+          if (q >= 0) take(e, q, "head");
+        } else if (h > 0.82 && h <= 1.45) {
+          const q = near(e, 0.36);
+          if (q >= 0) take(e, q, "body");
+        } else if (h > -0.05 && h <= 0.82) {
+          const q = near(e, 0.28);
           if (q >= 0) take(e, q, "leg");
         }
       }
@@ -248,8 +248,8 @@ export const Guns = {
     const d = cam.getWorldDirection(new THREE.Vector3()),
       o = cam.position,
       back = this.scoped()
-        ? 0.4
-        : Math.max(0.5, (p.x - o.x) * d.x + (p.y + 1.4 - o.y) * d.y + (p.z - o.z) * d.z + 0.35),
+        ? 0.3
+        : Math.max(0.25, (p.x - o.x) * d.x + (p.y + 1.4 - o.y) * d.y + (p.z - o.z) * d.z - 0.15),
       up = g.up,
       spread = this.scoped() ? 0.0003 : k === 3 ? 0.004 + p.sp * 0.002 : 0.0025;
     d.x += (R() - 0.5) * spread;
@@ -401,9 +401,9 @@ export const Guns = {
       return;
     }
     this.how = "gun";
-    const m = zone === "head" ? 3.2 : zone === "leg" ? 0.42 : 1;
-    this.puff(b.x, b.y, b.z, [0.55, 0.5, 0.45], 4, { v: 1.2, s: 0.12, L: 0.35, soft: 1 });
-    this.hurt(e, g.dmg * m, b.x - b.vx, b.z - b.vz, "player", clamp(g.v / 260, 1, 3));
+    const m = zone === "head" ? 3.2 : zone === "leg" ? 0.55 : 1;
+    const push = zone === "head" ? 5.4 : clamp(g.v / 140, 2.6, 5);
+    this.hurt(e, g.dmg * m, b.x - b.vx, b.z - b.vz, "player", push);
     this.pip(zone, e.dead);
   },
   puncture(v, n = 1) {

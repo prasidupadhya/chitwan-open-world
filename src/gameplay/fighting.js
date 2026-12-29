@@ -84,7 +84,7 @@ export const Fighting = {
         F = strikeOf(p.atk);
       this.hitY = F.h;
       this.floor = F.f || p.atk.n % 5 === 3;
-      this.hurt(b, bl ? 46 : F.f ? 24 : 17, p.x, p.z, "player", bl ? 2.2 : F.f ? 4.2 : 2.6);
+      this.hurt(b, bl ? 62 : F.f ? 24 : 17, p.x, p.z, "player", bl ? 2.8 : F.f ? 4.2 : 2.6);
       p.atk.stop = bl ? 0.07 : 0.05;
       this.addShake(bl ? 0.1 : 0.08);
     }
@@ -144,7 +144,12 @@ export const Fighting = {
     audio.play(dart ? "dart" : "gun");
     {
       const g = dart ? this.rifleM : r4 ? this.r4M : this.gunM,
-        m = g.localToWorld(new THREE.Vector3(0, 0.04, g.userData.muzzle));
+        T = this.target();
+      p.yaw = Math.atan2(T[0] - p.x, T[2] - p.z);
+      p.mesh.rotation.y = p.yaw;
+      g.visible = true;
+      this.sight(p.mesh, g, T);
+      const m = g.localToWorld(new THREE.Vector3(0, 0.04, g.userData.muzzle));
       if (!dart) {
         this.puff(m.x, m.y, m.z, [1, 0.82, 0.45], 5, { v: 2.2, s: 0.14, L: 0.06 });
         this.puff(m.x, m.y, m.z, [0.6, 0.6, 0.6], 3, { v: 0.6, s: 0.1, L: 0.5, g: -0.4 });
@@ -258,6 +263,7 @@ export const Fighting = {
         o.up = 1;
         o.v = 0;
         o.landed = 0;
+        if (!o.cop && !o.foe) o.fear = Math.max(o.fear || 0, 10);
       }
       return true;
     }
@@ -306,10 +312,11 @@ export const Fighting = {
     if (!o.s && (dies || !down)) {
       const S = Math.sin(o.yaw),
         C = Math.cos(o.yaw),
-        strong = push > 4.5;
+        strong = push > 4.5,
+        punchDown = this.how === "fist" && !dies && (strong || (this.floor && R() < 0.7));
       hitReact(o.m, (dx * C - dz * S) / l, (dx * S + dz * C) / l, clamp(push * 2.2, 3, 9), hy > 1.3);
       o.stun = 0.35 + push * 0.06;
-      if (dies || strong || (this.how === "fist" && this.floor && R() < 0.7)) {
+      if (dies || punchDown) {
         const car = this.how === "car",
           f = car ? push * 0.72 : push * 0.5;
         this.topple(o, (dx / l) * f, car ? push * 0.2 : 0.6, (dz / l) * f, {
@@ -318,7 +325,7 @@ export const Fighting = {
           z: (dz / l) * push * (car ? 0.35 : 1.5),
         });
         o.up = 0;
-        if (!dies) o.sleep = Math.max(o.sleep || 0, 1.3 + push * 0.12);
+        if (!dies) o.sleep = Math.max(o.sleep || 0, 2.2 + push * 0.15);
       }
     }
     this.floor = 0;
@@ -345,7 +352,10 @@ export const Fighting = {
         audio.play("slice", v, o);
         audio.play("punch", v * 0.5, o);
       } else if (this.how === "fist" && by === "player" && this.p.atk?.n % 5 === 0) audio.play("slapped", v, o);
-      else if (this.how === "car") {
+      else if (this.how === "gun") {
+        audio.play("thud", v * 0.85, o);
+        audio.play("body", v * 0.45, o);
+      } else if (this.how === "car") {
         audio.play("thud", v, o);
         audio.play("body", v, o);
       } else audio.play("punch", v, o);

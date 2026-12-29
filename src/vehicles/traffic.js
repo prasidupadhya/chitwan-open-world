@@ -488,7 +488,7 @@ export const Traffic = {
         if (!o.dead && !o.hitT && hit(o, 0.25)) {
           o.hitT = 0.6;
           this.how = "car";
-          this.hurt(o, sp * 6.5, a.x, a.z, me.veh === a ? "player" : "npc", sp);
+          this.hurt(o, sp * 8.5, a.x, a.z, me.veh === a ? "player" : "npc", sp);
           this.setSpeed2(a, 0.97);
         }
       for (const o of this.animals)

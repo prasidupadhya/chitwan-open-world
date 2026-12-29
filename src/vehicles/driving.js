@@ -426,16 +426,24 @@ export const Drive = {
       v.drv = null;
       if (v.pl) {
         const q = this.addPed(v.x + 0.6, v.z + 0.4, 1);
-        q.sleep = 4;
-        q.ttl = 40;
         q.kx = Math.sin(v.yaw) * v.v * 0.4;
         q.kz = Math.cos(v.yaw) * v.v * 0.4;
+        if (sp > 13) this.perish(q);
+        else {
+          q.sleep = 3;
+          q.fear = 10;
+          q.ttl = 40;
+        }
       }
       const o = this.addPed(v.x, v.z, 1);
-      o.sleep = 6;
-      o.ttl = 40;
       o.kx = Math.sin(v.yaw) * v.v * 0.5;
       o.kz = Math.cos(v.yaw) * v.v * 0.5;
+      if (sp > 13) this.perish(o);
+      else {
+        o.sleep = 3.5;
+        o.fear = 10;
+        o.ttl = 40;
+      }
       v.ttl = 30;
     }
   },

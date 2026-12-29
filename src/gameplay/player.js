@@ -481,7 +481,8 @@ export const Player = {
       if (A.u >= 1) p.atk = null;
     }
     p.kick = Math.max(0, (p.kick || 0) - dt * 7);
-    for (const g of [this.gunM, this.rifleM]) g.userData.slide.position.z = -(g === this.gunM ? 0.034 : 0.05) * p.kick;
+    for (const g of [this.gunM, this.rifleM, this.r4M])
+      g.userData.slide.position.z = -(g === this.gunM ? 0.034 : 0.05) * p.kick;
     if (p.mode === "dead" || p.down) {
       p.deadT += dt;
       if (!p.down) this.tumble(p.kx, 0, p.kz);
