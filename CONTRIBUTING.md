@@ -29,6 +29,8 @@ Thank you for looking. You do not need to understand the whole project: every fi
 | `npm run test:e2e`                                          | Everything. It draws without a graphics card, so it takes about 10 minutes |
 | `npm run build`, then `npx playwright test --project=built` | After changes to loading, files or sound                                   |
 
+When you open a pull request, GitHub runs `npm run check` and plays the whole game. It is quicker to run your topic on your own computer first.
+
 A test moves the clock of the game itself, so results do not depend on the speed of your computer. `tests/e2e/support/game.js` explains the helpers. When you repair a bug, add a check to `tests/e2e/fixed-bugs.spec.js`.
 
 After a change to the picture, take the same photographs before and after: `npm run film -- places`.

@@ -1,0 +1,33 @@
+# Plays the whole game in a browser when somebody else than the owner opens a pull request. It takes long without a
+# graphics card, so the owner's own changes only get the quick check in ci.yml.
+name: Play the game
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    if: github.event.pull_request.user.login != github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npx playwright test --shard=${{ matrix.part }}/4
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: report-${{ matrix.part }}
+          path: playwright-report
