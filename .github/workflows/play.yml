@@ -1,17 +1,22 @@
-# Plays the whole game in a browser when somebody else than the owner opens a pull request. It takes long without a
-# graphics card, so the owner's own changes only get the quick check in ci.yml.
+# Plays the full browser test suite on pull requests and manual runs, with sharded execution and summary reporting for PR analysis.
 name: Play the game
 
-on: pull_request
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: play-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   play:
-    if: github.event.pull_request.user.login != github.repository_owner
+    name: E2E shard ${{ matrix.part }}/4
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -24,10 +29,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run build
-      - run: npx playwright test --shard=${{ matrix.part }}/4
+      - name: Run E2E shard ${{ matrix.part }}/4
+        run: npx playwright test --project=game --shard=${{ matrix.part }}/4
+      - name: Shard summary
+        if: always()
+        run: |
+          echo "### E2E Shard ${{ matrix.part }}/4 — ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v5
         if: failure()
         with:
-          name: report-${{ matrix.part }}
+          name: report-shard-${{ matrix.part }}
           path: playwright-report

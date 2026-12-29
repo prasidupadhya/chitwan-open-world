@@ -7,7 +7,7 @@ export default defineConfig({
     { name: "game", testDir: "tests/e2e" }, // the source, through the Vite server
     { name: "built", testDir: "tests/built" }, // the finished game in dist/: run "npm run build" first
   ],
-  timeout: 240_000, // the tests draw without a graphics card
+  timeout: process.env.CI ? 360_000 : 240_000, // the tests draw without a graphics card
   workers: process.env.CI ? 2 : 3,
   retries: process.env.CI ? 1 : 0, // the streets are different every time
   fullyParallel: false,

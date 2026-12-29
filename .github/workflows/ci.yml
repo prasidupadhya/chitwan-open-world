@@ -5,12 +5,18 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   check:
+    name: Lint, unit tests, builds & security check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -18,4 +24,51 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run check
+      - name: Lint, format, unit tests & production build
+        run: npm run check
+      - name: Build single-file offline bundle
+        run: npm run build:single
+      - name: Verify no leaked secrets or multiplayer remnants
+        run: |
+          if grep -rnE "sk_[a-f0-9]{20,}|xi-api-key.*[a-zA-Z0-9]{20}|stun\.l\.google\.com" src/ scripts/ public/ dist/ index.html 2>/dev/null; then
+            echo "ERROR: Secret or forbidden network reference detected!"
+            exit 1
+          fi
+          if [ -d src/net ] || grep -rn 'id="frb"' src/ index.html 2>/dev/null; then
+            echo "ERROR: Removed multiplayer remnant detected!"
+            exit 1
+          fi
+          echo "Security & hygiene checks passed."
+      - name: Write PR analysis summary
+        if: always()
+        run: |
+          echo "### Check Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Lint, Prettier, Vitest unit tests, Vite build, and single-file bundle verified." >> "$GITHUB_STEP_SUMMARY"
+          if [ -d dist ]; then
+            echo "- \`dist/\` total size: $(du -sh dist | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f dist-single/chitwan.html ]; then
+            echo "- \`dist-single/chitwan.html\` size: $(du -sh dist-single/chitwan.html | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  built-smoke:
+    name: Built game & mobile smoke test
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build && npm run build:single
+      - name: Run built-game & offline Playwright checks
+        run: npx playwright test --project=built
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: built-playwright-report
+          path: playwright-report

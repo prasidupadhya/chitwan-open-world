@@ -1,0 +1,200 @@
+// Mobile Android & iOS web layout and touch controls verification on the built game across 6 phone viewports, both on foot and driving on an active job.
+import { expect, test } from "@playwright/test";
+import { serveDist } from "./support/server.js";
+
+const VIEWPORTS = [
+  { name: "Android small portrait", width: 360, height: 640 },
+  { name: "iPhone SE portrait", width: 375, height: 667 },
+  { name: "iPhone 15 Pro portrait", width: 390, height: 844 },
+  { name: "iPhone 15 Pro Max portrait", width: 430, height: 932 },
+  { name: "iPhone SE landscape", width: 667, height: 375 },
+  { name: "iPhone 15 landscape", width: 844, height: 390 },
+];
+
+test("mobile viewports render cleanly with zero HUD collision on foot and while driving a job", async ({ browser }) => {
+  const server = await serveDist();
+  const errors = [];
+  try {
+    for (const vp of VIEWPORTS) {
+      const context = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        hasTouch: true,
+        isMobile: true,
+        serviceWorkers: "block",
+      });
+      const page = await context.newPage();
+      page.on("pageerror", (e) => errors.push(`${vp.name}: ${e.message}`));
+      page.on("console", (m) => {
+        if (m.type() === "error" && !/favicon|ERR_/.test(m.text())) errors.push(`${vp.name}: ${m.text()}`);
+      });
+      await page.addInitScript(() => {
+        localStorage.setItem("narayanghat-save-v1-gfx", "eco");
+        localStorage.setItem("narayanghat-save-v1-v", "11");
+      });
+      await page.goto(server.url);
+      await page.waitForFunction(() => window.G && !document.getElementById("go").hidden, null, { timeout: 60_000 });
+
+      const titleCheck = await page.evaluate(() => ({
+        overflowX: document.documentElement.scrollWidth - window.innerWidth,
+        playVisible: !document.getElementById("next").hidden,
+      }));
+      expect(titleCheck.overflowX, `${vp.name} title horizontal overflow`).toBeLessThanOrEqual(2);
+      expect(titleCheck.playVisible).toBe(true);
+
+      await page.evaluate(() => {
+        VIEW.renderer.render = () => {};
+        document.getElementById("play").click();
+      });
+      await page.waitForTimeout(250);
+
+      // Verify on-foot touch HUD, 44px touch targets, and bounds
+      const foot = await page.evaluate(() => {
+        const box = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const st = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          if (
+            st.display === "none" ||
+            st.visibility === "hidden" ||
+            parseFloat(st.opacity) === 0 ||
+            r.width < 1 ||
+            r.height < 1
+          )
+            return null;
+          return { sel, x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height };
+        };
+        const buttons = ["#bA", "#bJ", "#bE", "#bW", "#bAim", "#bM", "#bV", "#bC", "#bP", "#bPause"]
+          .map(box)
+          .filter(Boolean);
+        const smallBtns = buttons
+          .filter((b) => b.w < 43.5 || b.h < 43.5)
+          .map((b) => `${b.sel}(${b.w.toFixed(0)}x${b.h.toFixed(0)})`);
+        const outOfBounds = buttons
+          .concat([box("#stick"), box(".bl"), box(".tr")].filter(Boolean))
+          .filter((b) => b.x < -1 || b.y < -1 || b.r > window.innerWidth + 1 || b.b > window.innerHeight + 1)
+          .map((b) => b.sel);
+        return {
+          touchClass: document.body.classList.contains("touch"),
+          smallBtns,
+          outOfBounds,
+          radioHidden: !box("#bRadio"),
+          wepHidden: !box("#wep"),
+        };
+      });
+      expect(foot.touchClass, `${vp.name} touch mode active`).toBe(true);
+      expect(foot.smallBtns, `${vp.name} all touch buttons >= 44px`).toEqual([]);
+      expect(foot.outOfBounds, `${vp.name} HUD stays in viewport`).toEqual([]);
+      expect(foot.radioHidden, `${vp.name} radio hidden on foot`).toBe(true);
+      expect(foot.wepHidden, `${vp.name} redundant weapon text hidden on touch`).toBe(true);
+
+      // Pause button works on touch
+      await page.locator("#bPause").dispatchEvent("pointerdown", { pointerId: 1 });
+      await page.locator("#bPause").dispatchEvent("pointerup", { pointerId: 1 });
+      await expect(page.locator("#pausep")).toHaveClass(/on/);
+      await page.locator("#resume").click();
+
+      // Worst-case stress state: driving a car + active job + active nav + active toast + active subtitle
+      const driveStress = await page.evaluate(async () => {
+        const waitFrame = () => new Promise((r) => setTimeout(r, 120));
+        const car = G.addVehicle("sedan", G.p.x + 2, G.p.z, 0);
+        G.enter(car);
+        // Activate job, nav, toast, and subtitle simultaneously
+        const job = document.getElementById("job");
+        document.getElementById("jobn").textContent = "RIVER RUN";
+        document.getElementById("jobt").textContent = "Deliver supplies to Chaubiskothi";
+        document.getElementById("jobc").textContent = "1:24";
+        job.classList.add("on");
+
+        const nav = document.getElementById("nav");
+        document.getElementById("navd").textContent = "240 m";
+        document.getElementById("navt").textContent = "East-West Highway";
+        nav.classList.add("on");
+
+        const toasts = document.getElementById("toasts");
+        toasts.innerHTML = "<div>Radio: Narayanghat FM — Tap Radio to change it.</div>";
+
+        const say = document.getElementById("say");
+        say.innerHTML = "<b>Driver:</b> बाटो खाली छ, अगाडि बढ्नुहोस्!<small>Road is clear, head straight ahead!</small>";
+        say.hidden = false;
+
+        const veh = document.getElementById("veh");
+        document.getElementById("spd").textContent = "84 km/h";
+        veh.classList.add("on");
+
+        await waitFrame();
+
+        const ids = [
+          ".bl",
+          ".tr",
+          ".br",
+          "#job",
+          "#toasts",
+          "#say",
+          "#stick",
+          "#bA",
+          "#bJ",
+          "#bE",
+          "#bAim",
+          "#bRadio",
+          "#bM",
+          "#bV",
+          "#bC",
+          "#bP",
+          "#bPause",
+        ];
+        const boxes = [];
+        for (const sel of ids) {
+          const el = document.querySelector(sel);
+          if (!el) continue;
+          const st = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          if (
+            st.display === "none" ||
+            st.visibility === "hidden" ||
+            parseFloat(st.opacity) === 0 ||
+            r.width < 1 ||
+            r.height < 1
+          )
+            continue;
+          boxes.push({ sel, x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height });
+        }
+        const collisions = [];
+        for (let i = 0; i < boxes.length; i++) {
+          for (let j = i + 1; j < boxes.length; j++) {
+            const a = boxes[i],
+              b = boxes[j];
+            const ox = Math.min(a.r, b.r) - Math.max(a.x, b.x);
+            const oy = Math.min(a.b, b.b) - Math.max(a.y, b.y);
+            if (ox > 1 && oy > 1) collisions.push(`${a.sel} x ${b.sel} (${ox.toFixed(0)}x${oy.toFixed(0)}px)`);
+          }
+        }
+        const radioInCar = boxes.some((b) => b.sel === "#bRadio");
+        const radioSize = boxes.find((b) => b.sel === "#bRadio");
+        G.exit();
+        const bike = G.addVehicle("bike", G.p.x + 2, G.p.z + 2, 0);
+        G.enter(bike);
+        await waitFrame();
+        const radioOnBike = getComputedStyle(document.getElementById("bRadio")).display !== "none";
+        G.exit();
+        return {
+          collisions,
+          radioInCar,
+          radioOkSize: !!radioSize && radioSize.w >= 43.5 && radioSize.h >= 43.5,
+          radioOnBike,
+        };
+      });
+      expect(driveStress.collisions, `${vp.name} zero HUD overlap while driving with job+nav+toast+subtitle`).toEqual(
+        [],
+      );
+      expect(driveStress.radioInCar, `${vp.name} radio button visible in car`).toBe(true);
+      expect(driveStress.radioOkSize, `${vp.name} radio button >= 44px`).toBe(true);
+      expect(driveStress.radioOnBike, `${vp.name} radio button hidden on bike`).toBe(false);
+
+      await context.close();
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    server.close();
+  }
+});
