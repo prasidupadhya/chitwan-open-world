@@ -10,6 +10,7 @@ export const LANDMARKS = [
   ["Narayani Bridge", -560, -1105, "The 1981 bridge to Gaindakot, about 420 m long."],
   ["Pulchowk", -444, -941, "Where Narayanghat meets the bridge."],
   ["Narayani River Park", -358, -1294, "The riverside promenade."],
+  ["Narayani Buddha Statue", -222, -1365, "Golden Lord Buddha on Lokman Chautari overlooking the Narayani."],
   ["Harihar Temple", -141, -1289, "Temple near the river."],
   ["Ganeshsthan Mandir", -145, -1112, "Ganesh temple in the old bazaar."],
   ["Lions Chowk", -60, -423, "Busy junction on the six-lane road."],

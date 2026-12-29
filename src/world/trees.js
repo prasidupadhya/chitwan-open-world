@@ -262,7 +262,7 @@ const uvC = (k) => {
 };
 
 // ---------- tree builder, one unit tall ----------
-class Plant {
+export class Plant {
   constructor() {
     this.p = [];
     this.n = [];

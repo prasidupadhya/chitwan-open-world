@@ -1,5 +1,6 @@
 // Where the two hand-built places are, for the map as well as for the models (no three.js here: the map also runs in tests).
 export const CHOWK = { x: 389, z: 706 };
+export const BUDDHA = { x: -223.5, z: -1367.2, yaw: 0.533 };
 export const FIELD = [
   [-162, 668],
   [-161, 736],
@@ -46,9 +47,14 @@ const YARD = [
     [279, 1198],
   ];
 export const mown = (x, z) => inField(x, z) || inside(YARD, x, z);
-export const noPole = (x, z) => inField(x, z) || Math.hypot(x - CHOWK.x, z - CHOWK.z) < 19.5 || inside(YARD, x, z);
+export const noPole = (x, z) =>
+  inField(x, z) ||
+  Math.hypot(x - CHOWK.x, z - CHOWK.z) < 19.5 ||
+  Math.hypot(x - BUDDHA.x, z - BUDDHA.z) < 20 ||
+  inside(YARD, x, z);
 export const noTree = (x, z) =>
   Math.hypot(x - CHOWK.x, z - CHOWK.z) < 26 ||
+  Math.hypot(x - BUDDHA.x, z - BUDDHA.z) < 22 ||
   inside(APRON, x, z) ||
   inside(
     [
@@ -91,6 +97,7 @@ export const PAVED = [
     [352, 1060],
   ],
   ring(389, 706, 18.2),
+  ring(BUDDHA.x, BUDDHA.z, 18),
   [
     [363, 1054],
     [380, 1043],
