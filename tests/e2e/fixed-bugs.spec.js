@@ -134,6 +134,7 @@ test("Every bug that was fixed stays fixed", async ({ game: { page: p, ok } }) =
       ]) {
         await tp(x, z);
         await live(50);
+        for (let i = 0; i < 10 && !VIEW.settled(); i++) await live(50); // a slow computer needs longer to build
         const m = [...G.w.regions].filter(
           ([k, r]) => r.ras && G.w.regD(k, x, z) < 4000 && !VIEW.terrain.lay.has(k),
         ).length;

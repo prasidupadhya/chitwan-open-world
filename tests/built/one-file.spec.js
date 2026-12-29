@@ -18,6 +18,9 @@ test("the one-file game plays from disk without a network", async ({ browser }) 
   });
   await page.goto(pathToFileURL(FILE).href);
   await page.waitForFunction("window.G", null, { timeout: 90_000 });
+  await page.evaluate(() => {
+    VIEW.renderer.render = () => {}; // drawing without a graphics card would slow down everything else
+  });
   await page.click('[data-who="richa"]');
   await page.click("#next");
   await page.click("#play");

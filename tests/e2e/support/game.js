@@ -3,7 +3,7 @@
 //
 // In the page a test can use:
 //   G, VIEW, MS     the game, the picture and the jobs
-//   FRAME(ms)       one full frame
+//   FRAME(ms)       one full frame, without drawing it
 //   sim(s, until)   s seconds of play without drawing; stops when until() is true
 //   tp(x, z)        go somewhere on foot, healthy and with empty hands
 //   near(kind)      an animal of this kind
@@ -54,12 +54,12 @@ export const test = base.extend({
 
 // Runs in the page.
 function helpers() {
-  // The tests check rules, not pictures, so FRAME draws one picture in ten. VIEW.render() in a test always draws.
+  // The tests check rules, and drawing without a graphics card takes seconds, so FRAME does everything but draw.
+  // VIEW.render() in a test does draw: see picture.spec.js.
   const frame = FRAME;
-  let frames = 0;
   window.FRAME = (ms) => {
     const draw = VIEW.render;
-    if (frames++ % 10) VIEW.render = () => {};
+    VIEW.render = () => {};
     frame(ms);
     VIEW.render = draw;
   };

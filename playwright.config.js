@@ -8,7 +8,7 @@ export default defineConfig({
     { name: "built", testDir: "tests/built" }, // the finished game in dist/: run "npm run build" first
   ],
   timeout: 240_000, // the tests draw without a graphics card
-  workers: 3,
+  workers: process.env.CI ? 2 : 3,
   retries: process.env.CI ? 1 : 0, // the streets are different every time
   fullyParallel: false,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",

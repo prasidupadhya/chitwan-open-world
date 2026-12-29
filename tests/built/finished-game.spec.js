@@ -39,7 +39,10 @@ test("old saves, sound and the offline start", async ({ context }) => {
     await page.evaluate((save) => localStorage.setItem("narayanghat-save-v1", JSON.stringify(save)), SAVED);
     await page.goto(server.url);
     await ready(page);
-    await page.evaluate(() => document.getElementById("again").click());
+    await page.evaluate(() => {
+      VIEW.renderer.render = () => {}; // drawing without a graphics card would slow down everything else
+      document.getElementById("again").click();
+    });
     await page.waitForTimeout(4000);
     expect(
       await page.evaluate(() => ({
