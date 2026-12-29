@@ -200,7 +200,7 @@ test("Every bug that was fixed stays fixed", async ({ game: { page: p, ok } }) =
         UIX.closeMap();
       }
     },
-    (routes) => routes.every(([name, point]) => name === "Sauraha" && point?.[0] === 6494 && point[1] === 12148),
+    (routes) => routes.every(([name, point]) => name === "Sauraha" && point?.[0] === 6477 && point[1] === 12404),
   );
   await T(
     "no errors on the page",

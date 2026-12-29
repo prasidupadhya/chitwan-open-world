@@ -12,6 +12,8 @@ test.each([
   ["पुलचोक", "Pulchowk"],
   ["Pul Chowk", "Pulchowk"],
   ["नारायणी पुल", "Narayani Bridge"],
+  ["बुद्ध मूर्ति", "Narayani Buddha Statue"],
+  ["चित्रसारी गेट", "Chitrasari Park Gate"],
   ["भरतपुर विमानस्थल", "Bharatpur Airport"],
   ["टाँडी", "Ratnanagar Tandi"],
 ])("%s finds the original %s waypoint", (query, name) => {
