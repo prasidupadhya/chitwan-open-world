@@ -1,0 +1,57 @@
+// The real map, loaded without a browser.
+import { beforeAll, expect, test } from "vitest";
+import { hyp } from "../../src/world/world.js";
+import { world } from "./support/district.js";
+
+let w;
+beforeAll(async () => {
+  w = world();
+  await w.ensure(-444, -941);
+  await w.ensure(389, 706);
+}, 60_000);
+
+test("the far end of the bridge is Gaindakot, Pulchowk is Chitwan", () => {
+  expect(w.zone(w.bridge.p.at(-2), w.bridge.p.at(-1))).toBe("gaindakot");
+  expect(w.zone(-444, -941)).toBe("chitwan");
+});
+
+test("the bridge is well above the water", () => {
+  const middle = w.along(w.bridge, w.bridge.len / 2);
+  expect(w.surface(middle.x, middle.z, 1e4) - w.waterLevel(middle.x, middle.z)).toBeGreaterThan(5);
+});
+
+test("a route follows the roads from Pulchowk to Chaubiskothi", () => {
+  const route = w.route(-444, -941, 389, 706);
+  let length = 0;
+  for (let i = 2; i < route.length; i += 2) length += hyp(route[i] - route[i - 2], route[i + 1] - route[i - 1]);
+  expect(length).toBeGreaterThan(1846); // as the crow flies
+  expect(length).toBeLessThan(4000);
+});
+
+test("nearly every drivable road can be reached from Pulchowk", () => {
+  const seen = new Set([w.nearestNode(-444, -941)]);
+  const open = [...seen];
+  while (open.length)
+    for (const [road, , next] of w.nodes[open.pop()].e)
+      if (w.roads[road].kind < 5 && !seen.has(next)) {
+        seen.add(next);
+        open.push(next);
+      }
+  const drivable = new Set(w.roads.filter((r) => r.kind < 5).flatMap((r) => [r.a, r.b]));
+  expect([...drivable].filter((n) => seen.has(n)).length / drivable.size).toBeGreaterThan(0.95);
+});
+
+test("houses do not stand on main roads", () => {
+  let blocked = 0;
+  let checked = 0;
+  for (const road of w.roads) {
+    if (road.kind > 2 || road.bridge || hyp(road.mx - 0, road.mz - 0) > 900) continue;
+    for (let d = 2; d < road.len; d += 10) {
+      const p = w.along(road, d);
+      checked++;
+      if (w.buildingAt(p.x, p.z)) blocked++;
+    }
+  }
+  expect(checked).toBeGreaterThan(300);
+  expect(blocked / checked).toBeLessThan(0.01);
+});
