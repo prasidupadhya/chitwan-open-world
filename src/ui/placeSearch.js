@@ -1,0 +1,62 @@
+// The map and Khoj share search terms. Keep the original names for routes, jobs and saved discoveries.
+import { LANDMARKS } from "../gameplay/missions.js";
+
+const localNames = {
+  "Narayani Bridge": ["नारायणी पुल"],
+  Pulchowk: ["पुलचोक", "Pul Chok"],
+  "Narayani River Park": ["नारायणी किनार", "नारायणी रिभर पार्क"],
+  "Narayani Buddha Statue": ["नारायणी बुद्ध मूर्ति", "बुद्ध मूर्ति", "लोकमान चौतारी", "Lokman Chautari"],
+  "Harihar Temple": ["हरिहर मन्दिर"],
+  "Ganeshsthan Mandir": ["गणेशस्थान मन्दिर"],
+  "Lions Chowk": ["लायन्स चोक", "Lions Chok"],
+  "KL Mall": ["केएल मल"],
+  "CG Landmark": ["सीजी ल्यान्डमार्क", "सिजी ल्यान्डमार्क"],
+  "Birendra Multiple Campus": ["वीरेन्द्र बहुमुखी क्याम्पस", "वीरेन्द्र क्याम्पस"],
+  Chaubiskothi: ["चौबिसकोठी", "चौबीसकोठी", "२४ कोठी", "24 Kothi"],
+  "Bharatpur Airport": ["भरतपुर विमानस्थल", "भरतपुर एयरपोर्ट"],
+  "Bharatpur Hospital": ["भरतपुर अस्पताल"],
+  "College of Medical Sciences": ["कलेज अफ मेडिकल साइन्सेस", "पुरानो मेडिकल कलेज"],
+  "Hakim Chowk": ["हाकिम चोक", "Hakim Chok"],
+  "Central Bus Terminal": ["केन्द्रीय बस टर्मिनल", "भरतपुर बसपार्क"],
+  "BP Koirala Cancer Hospital": ["बीपी कोइराला क्यान्सर अस्पताल"],
+  "Pokhara Bus Park": ["पोखरा बसपार्क"],
+  "Chitrasari Park Gate": ["चित्रसारी गेट", "चितवन राष्ट्रिय निकुञ्ज प्रवेशद्वार", "Chitrasari Gate"],
+  Sauraha: ["सौराहा"],
+  "Park Gate, Sauraha": ["सौराहा निकुञ्ज प्रवेशद्वार", "सौराहा गेट"],
+  "Elephant Breeding Centre": ["हात्ती प्रजनन केन्द्र"],
+  "Tharu Cultural Museum": ["थारू सांस्कृतिक संग्रहालय", "थारु सांस्कृतिक संग्रहालय"],
+  "Sauraha Watchtower": ["सौराहा मचान", "सौराहा भ्यू टावर"],
+  "Ratnanagar Tandi": ["रत्ननगर टाँडी", "टाँडी", "टांडी", "Tandi"],
+};
+
+// Accept Pul Chowk and चौबिस कोठी without matching "spa" across the words in "Bus Park".
+const compact = (text) => text.replace(/\s+/g, "");
+const terms = new Map();
+for (const [name] of LANDMARKS) {
+  const names = [name, ...(localNames[name] || [])].map((s) => s.normalize().toLowerCase());
+  terms.set(name, { names, keys: names.map(compact) });
+}
+
+export function searchPlaces(spots, query, player, limit) {
+  const text = query.trim().normalize().toLowerCase();
+  if (!text) return [];
+  const key = compact(text);
+  const matches = [];
+  for (const spot of spots) {
+    const [name, x, z, description] = spot;
+    const label = name.toLowerCase();
+    const landmark = terms.get(name);
+    // Enter selects the first result. Even beside the park gate, "Sauraha" means the village.
+    let rank;
+    if (label === text || landmark?.keys.includes(key)) rank = 0;
+    else if (landmark && (landmark.names.some((s) => s.includes(text)) || landmark.keys.some((s) => s.startsWith(key))))
+      rank = 1;
+    else if (label.startsWith(text)) rank = 2;
+    else if (label.includes(text)) rank = 3;
+    else if (description.toLowerCase().includes(text)) rank = 4;
+    else continue;
+    matches.push({ spot, rank, distance: Math.hypot(x - player.x, z - player.z) });
+  }
+  matches.sort((a, b) => a.rank - b.rank || a.distance - b.distance);
+  return matches.slice(0, limit).map((match) => match.spot);
+}
