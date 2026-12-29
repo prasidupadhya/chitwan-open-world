@@ -1,6 +1,6 @@
 // Size, seats, speed and price of every vehicle.
 
-// ---------- vehicles (face +z). spec: physics + look ----------
+// ---------- vehicles (face +z). spec: physics + look. radio: only cars, jeeps, buses and trucks have one ----------
 export const VEH = {
   bike: {
     n: "Pulsar motorbike",
@@ -65,6 +65,7 @@ export const VEH = {
     W: 1.74,
     seat: [-0.38, -0.4, 0],
     hp: 125,
+    radio: 1,
   },
   ev: {
     n: "Atto electric SUV",
@@ -77,6 +78,7 @@ export const VEH = {
     W: 1.86,
     seat: [-0.42, -0.22, 0.05],
     hp: 150,
+    radio: 1,
     ev: 1,
   },
   hatch: {
@@ -90,6 +92,7 @@ export const VEH = {
     W: 1.6,
     seat: [-0.35, -0.42, 0],
     hp: 100,
+    radio: 1,
   },
   suv: {
     n: "Scorpio jeep",
@@ -102,6 +105,7 @@ export const VEH = {
     W: 1.85,
     seat: [-0.4, -0.1, 0.1],
     hp: 150,
+    radio: 1,
   },
   safari: {
     n: "City Safari e-rickshaw",
@@ -126,8 +130,21 @@ export const VEH = {
     W: 1.85,
     seat: [-0.34, 0.1, 1.08],
     hp: 150,
+    radio: 1,
   },
-  bus: { n: "Night bus", max: 26, acc: 5, turn: 1.1, m: 5, r: 1.35, L: 10.4, W: 2.5, seat: [-0.75, 0.5, 4.3], hp: 300 },
+  bus: {
+    n: "Night bus",
+    max: 26,
+    acc: 5,
+    turn: 1.1,
+    m: 5,
+    r: 1.35,
+    L: 10.4,
+    W: 2.5,
+    seat: [-0.75, 0.5, 4.3],
+    hp: 300,
+    radio: 1,
+  },
   truck: {
     n: "Tata truck",
     max: 23,
@@ -139,6 +156,7 @@ export const VEH = {
     W: 2.4,
     seat: [-0.65, 0.7, 2.7],
     hp: 320,
+    radio: 1,
   },
   tractor: { n: "Tractor", max: 11, acc: 4, turn: 1.7, m: 2.4, r: 1, L: 3.3, W: 1.7, seat: [0, 0.5, -0.55], hp: 200 },
   police: {
@@ -152,6 +170,7 @@ export const VEH = {
     W: 1.85,
     seat: [-0.4, -0.05, 0.5],
     hp: 190,
+    radio: 1,
   },
   gypsy: {
     n: "Safari jeep",
@@ -164,6 +183,7 @@ export const VEH = {
     W: 1.6,
     seat: [-0.36, 0.06, 0.1],
     hp: 170,
+    radio: 1,
   },
   canoe: {
     n: "Dugout canoe",

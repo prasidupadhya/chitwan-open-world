@@ -217,10 +217,13 @@ export const Sky = {
       ? SUN * clamp(dir.y * 6.5 + 0.05, 0.04, 1) ** 0.8 * (1 - mist * 0.4) * (1 - ov * ov * 0.93)
       : 0.8;
     this.sunDir = up ? dir.clone() : new THREE.Vector3(-0.35, 0.72, 0.45).normalize();
-    this.hemi.intensity = lerp(1.35, 1.5, d);
-    this.hemi.color.copy(C("#5c74a6")).lerp(C("#e2ecf6"), d);
-    this.hemi.groundColor.copy(C("#22222c")).lerp(C("#8f8266"), d);
-    if (look.pbr) this.hemi.intensity *= 0.34;
+    this.hemi.intensity = lerp(look.pbr ? 1.35 : 1.55, 1.5, d);
+    this.hemi.color.copy(C(look.pbr ? "#6d88be" : "#88a4d6")).lerp(C("#e2ecf6"), d);
+    this.hemi.groundColor.copy(C(look.pbr ? "#343646" : "#4a5064")).lerp(C("#8f8266"), d);
+    if (look.pbr) {
+      this.hemi.intensity *= lerp(0.62, 0.34, d);
+      S.environmentIntensity = lerp(0.85, 0.68, d);
+    } /* by day the sky picture gives most of the soft light; at night people between two lamps need more of it */
     wetU.uSkT.value.copy(this.skyU.top.value);
     wetU.uSkH.value.copy(this.skyU.hor.value);
     this.bgSun.color.copy(this.sun.color);
@@ -256,7 +259,6 @@ export const Sky = {
       this.env = this.pm.fromScene(E, 0.02, 10, 300000);
       this.skyU.uClOn.value = cl;
       S.environment = this.env.texture;
-      S.environmentIntensity = 0.68;
       o?.dispose();
     }
   },

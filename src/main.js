@@ -15,6 +15,7 @@ import { finer } from "./render/filmLook.js";
 import { Lens } from "./render/mediumPipeline.js";
 
 import { UI } from "./ui/hud.js";
+import { polish } from "./vehicles/carBodies.js";
 import { fonts } from "./world/bazaar.js";
 import { Scene3D } from "./world/scene.js";
 import { Weather } from "./world/weather.js";
@@ -24,7 +25,8 @@ import * as THREE from "three";
 
 const $ = (i) => document.getElementById(i),
   KEY = "narayanghat-save-v1",
-  touch = matchMedia("(pointer:coarse)").matches;
+  touch = matchMedia("(pointer:coarse)").matches || (navigator.maxTouchPoints > 0 && innerWidth < 1100),
+  STEP = 1 / 60; // the game always moves in steps of this length, whatever the screen does
 let g,
   view,
   ui,
@@ -38,7 +40,12 @@ let g,
   dpr,
   dprMax = 1,
   due = 0,
-  fn = 0;
+  fn = 0,
+  level = "",
+  acc = 0,
+  stale = true,
+  lost = false,
+  debug = null;
 const die = (e) => {
   console.error(e);
   $("lt").textContent = "Could not start: " + (e.message || e);
@@ -113,18 +120,18 @@ const snap = () =>
         playing: state === "play",
       }
     : {};
-// Pick settings that keep an ordinary laptop cool: built-in graphics get Medium, real graphics cards High.
+// Pick settings that keep an ordinary laptop cool: Medium. Phones and very weak graphics chips get Eco, tablets and old ones Low.
 function guess() {
   try {
     const g = document.createElement("canvas").getContext("webgl2"),
       e = g.getExtension("WEBGL_debug_renderer_info"),
       n = g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER);
     g.getExtension("WEBGL_lose_context")?.loseContext();
-    return /swiftshader|llvmpipe|basic render|mali|adreno|powervr|HD Graphics [2-6]\d{2,3}\b/i.test(n)
-      ? "low"
-      : "medium";
+    if (/swiftshader|llvmpipe|basic render|mali-[gt]?[4-6]\d|adreno \(tm\) [3-6]|powervr/i.test(n)) return "eco";
+    if (touch) return Math.min(screen.width, screen.height) < 600 ? "eco" : "low";
+    return /mali|adreno|HD Graphics [2-6]\d{2,3}\b/i.test(n) ? "low" : "medium";
   } /* High is there to be chosen: it makes any laptop hot */ catch {
-    return "medium";
+    return touch ? "eco" : "medium";
   }
 }
 let battery = false;
@@ -140,7 +147,7 @@ const cap = () => {
               !(g.p.sp > 0.1) && !(Math.abs(g.p.veh?.v) > 0.3) && !g.talk.o && !g.places.meal && !g.p.pose,
             )) ||
           0;
-  return r ? Math.min(r, +c || 99) : c === "max" ? 0 : +c || cool?.fps || 30;
+  return r ? Math.min(r, +c || 99) : c === "max" ? 0 : +c || (level === "eco" ? 30 : cool?.fps) || 30;
 };
 try {
   navigator
@@ -157,72 +164,138 @@ try {
     })
     .catch(() => {});
 } catch {} // some browsers and embedded pages do not allow this
+// shR: metres of shadow around you. bare: only people, vehicles, trees and houses throw shadows. trim: window sills and balconies, roads: road surfaces, carFar: full car bodies, all up to so many metres. thin: coarser far ground, and landmarks without parts smaller than so many metres
+const QUALITY = {
+  eco: {
+    dpr: 1,
+    shadow: 1024,
+    shR: 25,
+    bare: 1,
+    near: 40,
+    trim: 0,
+    roads: 165,
+    carFar: 10,
+    thin: 0.25,
+    leaf: 0.45,
+    grass: 900,
+    trees: 110,
+    treeR: 38,
+    treeF: 220,
+    far: 1450,
+    cars: 8,
+    peds: 8,
+    sat: 512,
+    mat: 256,
+    cell: 160,
+    paint: 512,
+  },
+  low: {
+    dpr: 1,
+    shadow: 1024,
+    shR: 38,
+    near: 94,
+    trim: 16,
+    roads: 330,
+    carFar: 20,
+    thin: 0.22,
+    leaf: 0.55,
+    grass: 2800,
+    trees: 210,
+    treeR: 56,
+    treeF: 300,
+    far: 2600,
+    cars: 12,
+    peds: 12,
+    sat: 768,
+    mat: 512,
+    cell: 192,
+    paint: 512,
+  },
+  medium: {
+    pbr: 1,
+    dpr: 1.25,
+    shadow: 2048,
+    shR: 58,
+    near: 148,
+    trim: 40,
+    roads: 780,
+    carFar: 32,
+    thin: 0.12,
+    leaf: 0.78,
+    grass: 8000,
+    trees: 450,
+    treeR: 80,
+    treeF: 370,
+    far: 4400,
+    cars: 18,
+    peds: 20,
+    sat: 768,
+    mat: 512,
+    cell: 224,
+    paint: 768,
+  },
+  high: {
+    pbr: 1,
+    post: 1,
+    dpr: 1.5,
+    shadow: 2048,
+    shR: 68,
+    near: 210,
+    trim: 120,
+    roads: 1400,
+    carFar: 44,
+    leaf: 1,
+    grass: 13000,
+    trees: 680,
+    treeR: 96,
+    treeF: 440,
+    far: 6400,
+    cars: 24,
+    peds: 26,
+    sat: 1024,
+    mat: 512,
+    cell: 256,
+    paint: 1024,
+  },
+  ultra: {
+    pbr: 1,
+    post: 1,
+    dpr: 2,
+    shadow: 3072,
+    shR: 95,
+    near: 290,
+    trim: 260,
+    roads: 3000,
+    carFar: 60,
+    leaf: 1,
+    grass: 24000,
+    trees: 1000,
+    treeR: 120,
+    treeF: 520,
+    far: 9000,
+    cars: 30,
+    peds: 32,
+    sat: 1024,
+    mat: 512,
+    cell: 256,
+    paint: 1024,
+  },
+};
 async function boot(hot) {
   if (cfg("v") !== "11") {
     cfg("v", "11");
     if (gfx() === "high") gfx("");
     if (cfg("fps") !== "30") cfg("fps", "");
   }
-  /* once: back to the cool settings; High can be chosen again */ const save = hot?.money !== undefined ? hot : read(),
-    level = gfx() || (touch ? "low" : guess());
-  const Q = {
-    low: {
-      shadow: 1024,
-      near: 150,
-      leaf: 0.6,
-      grass: 3600,
-      trees: 260,
-      treeR: 62,
-      treeF: 300,
-      far: 2600,
-      cars: 12,
-      peds: 12,
-      sat: 512,
-      mat: 256,
-      cell: 160,
-      paint: 512,
-    },
-    medium: {
-      pbr: 1,
-      shadow: 2048,
-      near: 210,
-      leaf: 0.8,
-      grass: 10000,
-      trees: 520,
-      treeR: 84,
-      treeF: 380,
-      far: 4800,
-      cars: 20,
-      peds: 22,
-      sat: 768,
-      mat: 512,
-      cell: 224,
-      paint: 768,
-    },
-    high: {
-      pbr: 1,
-      post: 1,
-      shadow: 3072,
-      near: 270,
-      leaf: 1,
-      grass: 19000,
-      trees: 800,
-      treeR: 105,
-      treeF: 460,
-      far: 7000,
-      cars: 26,
-      peds: 28,
-      sat: 1024,
-      mat: 512,
-      cell: 256,
-      paint: 1024,
-    },
-  }[level];
+  /* once: back to the cool settings; High can be chosen again */ const save = hot?.money !== undefined ? hot : read();
+  level = gfx() || guess();
+  if (!(level in QUALITY)) level = "medium";
+  const Q = QUALITY[level];
   try {
     R = new THREE.WebGLRenderer({
       canvas: $("c"),
       antialias: level === "low" && !touch,
-      powerPreference: gfx() === "high" ? "high-performance" : "default",
+      powerPreference: Q.post ? "high-performance" : "default",
     });
   } catch {
     return die(
@@ -230,13 +303,13 @@ async function boot(hot) {
     );
   }
   if (level === "medium") finer(0.68);
-  if (level !== "low") shadeAll();
+  if (Q.pbr) shadeAll();
   R.debug.checkShaderErrors = !!navigator.webdriver;
   /* three questions to the graphics chip for every new shader, each of which waits for it: only the tests need the answers */ R.shadowMap.enabled = true;
   R.shadowMap.type = THREE.PCFShadowMap;
   R.toneMapping = THREE.CustomToneMapping;
   R.toneMappingExposure = 1.2;
-  dprMax = Math.min(devicePixelRatio, { low: 0.9, medium: 1, high: 1.25 }[level]);
+  dprMax = Math.min(devicePixelRatio, Q.dpr);
   dpr = dprMax;
   R.shadowMap.autoUpdate = false;
   cool = new Cool(R, dprMax);
@@ -262,7 +335,8 @@ async function boot(hot) {
     view.post = new Lens(R, view);
     size();
   }
-  if (level !== "low") view.clouds = new Clouds(view);
+  if (Q.pbr) view.clouds = new Clouds(view);
+  polish();
   ui = new UI(w, assets.map);
   view.garage = save.garage;
   view.wardrobe = save.wardrobe;
@@ -297,9 +371,20 @@ async function boot(hot) {
     if (on) document.exitPointerLock?.();
     else if (!touch) lock();
   };
-  addEventListener("resize", size);
+  const fit = () => (innerWidth !== wide || innerHeight !== tall) && size();
+  addEventListener("resize", fit);
+  window.visualViewport?.addEventListener("resize", fit);
+  addEventListener("orientationchange", () => setTimeout(fit, 250)); // iPhones give the old size at first
   size();
   controls();
+  $("c").addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    lost = true;
+    store(snap());
+    audio.sleep(true);
+    ui.toast("The graphics chip stopped. The game is saved and comes back in a moment.");
+  });
+  $("c").addEventListener("webglcontextrestored", () => location.reload()); // what was uploaded is gone, and the game keeps no second copy of it
   setInterval(() => state === "play" && store(snap()), 8000);
   window.claude?.hot?.snapshot?.(snap);
   if (R.extensions.has("KHR_parallel_shader_compile"))
@@ -354,18 +439,23 @@ async function boot(hot) {
   Object.assign(window, { THREE_: THREE, G: g, MS: ms, VIEW: view, UIX: ui, STEP: tick });
   document.addEventListener("visibilitychange", () => {
     last = performance.now();
+    acc = 0;
     audio.sleep(document.hidden || state !== "play");
     if (document.hidden) store(snap());
   });
   requestAnimationFrame(loop);
   if (hot?.playing) play();
 }
+let wide, tall;
 function size() {
+  wide = innerWidth;
+  tall = innerHeight;
+  stale = true;
   const L = view.post?.keep;
   if (L) view.post.scale = Math.min(1, dpr / dprMax);
   R.setPixelRatio(L ? dprMax : dpr);
-  R.setSize(innerWidth, innerHeight, false);
-  view.resize(innerWidth, innerHeight);
+  R.setSize(wide, tall, false);
+  view.resize(wide, tall);
   if (view.post) {
     const s = R.getDrawingBufferSize(new THREE.Vector2());
     view.post.size(s.x, s.y);
@@ -394,16 +484,9 @@ function lock() {
     r?.catch?.(() => {});
   } catch {}
 }
-let friend = null;
-const together = async () => {
-  friend ||= new (await import("./net/friend.js")).Friend(g, ui);
-  if (navigator.webdriver) window.FRIEND = friend;
-  friend.open();
-};
 function tick(dt) {
   if (!w_ok(dt)) return;
   g.step(dt);
-  friend?.step(dt);
   ms.update(dt);
   view.setTime(g.time);
   g.camera(dt);
@@ -456,53 +539,69 @@ function w_ok(dt) {
   held = 0;
   return true;
 }
-let fly = 0,
-  pace = 1 / 60; // even steps: jitter in frame timing is not passed on to the ride
+function advance(raw) {
+  // the game moves in even steps; what is left of the time waits for the next picture
+  if (!w_ok(raw)) return void (acc = view.nMoved = 0);
+  acc = Math.min(acc + raw, 0.1);
+  for (let n = 0; n < 4 && acc >= STEP; n++) {
+    acc -= STEP;
+    view.nMoved = 0;
+    view.track(view.cam);
+    view.track(g.p.mesh);
+    view.track(g.head);
+    view.track(g.head.target);
+    for (const v of g.vehicles) view.track(v.m);
+    for (const o of g.peds) view.track(o.m);
+    for (const o of g.cops) view.track(o.m);
+    for (const a of g.animals) view.track(a.m);
+    g.step(STEP);
+    ms.update(STEP);
+    g.camera(STEP);
+  }
+  view.setTime(g.time);
+  view.update(g.p.x, g.p.z, raw);
+  audio.ear(view.cam);
+  ui.frame(g, ms, raw);
+}
+let fly = 0;
 function loop(t) {
   requestAnimationFrame(loop);
+  if (document.hidden || lost) return void (last = t);
   cool.tick(t);
+  if (!battery && level !== "eco") cool.i = 0; // plugged in, it stays at the full rate and only gets less sharp
   const C = cap();
   if (C) {
     if (t < due - 1.5) return;
     due = Math.max(t, due + 1000 / C);
     if (due - t > 1000 / C) due = t + 1000 / C;
   }
-  const raw = Math.min(0.25, (t - last) / 1000);
+  const raw = clamp((t - last) / 1000, 0, 0.25);
   last = t;
   const c0 = performance.now();
-  pace += (clamp(raw, 0.004, 0.05) - pace) * 0.18;
-  const dt = raw > 0.06 ? 0.05 : pace;
-  inp.frame(dt);
-  if (state === "play") {
-    const n = raw > 0.034 ? 2 : 1;
-    for (let i = 1; i < n && w_ok(dt); i++) g.step(dt / n);
-    if (n > 1) {
-      if (!w_ok(dt)) return;
-      g.step(dt / n);
-      friend?.step(dt);
-      ms.update(dt);
-      view.setTime(g.time);
-      g.camera(dt);
-      view.update(g.p.x, g.p.z, dt);
-      ui.frame(g, ms, dt);
-    } else tick(dt);
-  } else if (state === "title") {
-    fly += dt * 0.035;
+  inp.frame(raw);
+  if (state === "play") advance(raw);
+  else if (state === "title") {
+    fly += Math.min(raw, 0.05) * 0.035;
     const x = -470 + Math.sin(fly + 2.2) * 330,
       z = -1010 + Math.cos(fly + 2.2) * 330;
     view.setTime(16.1);
     const gy = g.w.ground(-470, -1000);
     view.cam.position.set(x, gy + 62, z);
     view.cam.lookAt(-560, gy + 6, -1090);
-    view.update(-470, -1000, dt);
-  } else return;
+    view.update(-470, -1000, raw);
+  } else if (!stale) return; // a menu is open: the last picture stays
+  stale = false;
   if (!(++fn & 1) || (C && C < 40) || !R.shadowMap.ready) {
     R.shadowMap.needsUpdate = true;
     R.shadowMap.ready = 1;
   }
   cool.begin();
-  view.render(dt);
+  if (debug) R.info.reset();
+  view.between(state === "play" ? Math.min(acc / STEP, 1) : 1);
+  view.render(Math.max(raw, 0.001));
+  view.back();
   cool.end(performance.now() - c0);
+  if (debug) report(raw);
   if (state === "play" && !view.busy && cool.judge(raw, battery)) {
     dpr = dprMax * cool.scale;
     size();
@@ -517,6 +616,7 @@ function loop(t) {
       if (f < Math.min(27, (C || 60) * 0.8) && view.post && !view.post.keep) {
         if (dpr > 1) dpr = 1;
         else {
+          view.post.dispose();
           view.post = null;
           ui.toast("Effects off to keep it smooth. Change graphics on the start screen.");
         }
@@ -542,7 +642,6 @@ function pause(m) {
     $("pausep").classList.toggle("on", o);
     $("load_").textContent = o ? cool.text : "";
     inp.pausedAt = performance.now();
-    audio.keep = friend?.on;
     audio.sleep(o);
     if (o) {
       document.exitPointerLock?.();
@@ -556,16 +655,43 @@ function pause(m) {
   if (m === "map") {
     const o = ui.toggleMap(g, ms);
     state = o ? "map" : "play";
-    audio.keep = friend?.on;
     audio.sleep(o);
     if (!o && !touch) lock();
   }
+}
+// F3 or ?debug=1: what the game is doing right now
+function toggleDebug() {
+  R.info.autoReset = !!debug;
+  if (debug) {
+    debug.el.remove();
+    debug = null;
+    return;
+  }
+  const el = document.createElement("pre");
+  el.id = "debug";
+  el.style.cssText =
+    "position:fixed;left:8px;top:8px;z-index:99;margin:0;padding:6px 9px;background:#000a;color:#bfe;font:12px/1.35 monospace;pointer-events:none";
+  document.body.append(el);
+  debug = { el, n: 0, t: 0 };
+}
+function report(raw) {
+  debug.n++;
+  if ((debug.t += raw) < 0.5) return;
+  const { calls, triangles } = R.info.render,
+    p = g.p;
+  debug.el.textContent = [
+    `${Math.round(debug.n / debug.t)} fps  ${((debug.t / debug.n) * 1000).toFixed(1)} ms  ${level}  x${R.getPixelRatio().toFixed(2)}`,
+    `${calls} draw calls  ${Math.round(triangles / 1000)}K triangles`,
+    `${g.vehicles.length} vehicles  ${g.peds.length} people  ${g.cops.length} police  ${g.animals.length} animals`,
+    `${state}  ${p.mode}${p.veh ? ` ${p.veh.k} ${(p.veh.v * 3.6).toFixed(0)} km/h` : ""}  ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}  ${g.time.toFixed(2)} h`,
+  ].join("\n");
+  debug.n = debug.t = 0;
 }
 function controls() {
   inp = new Input({ g, ui, touch, cfg, lock, state: () => state, pause });
   $("play").onclick = play;
   {
-    const m = +(cfg("music") || 80),
+    const m = cfg("music") !== "" ? +cfg("music") : 25,
       s = +(cfg("sound") || 100),
       set = () => audio.volume(+$("vm").value / 100, +$("vs").value / 100);
     $("vm").value = m;
@@ -616,7 +742,30 @@ function controls() {
     g.weather.set(e.target.value);
   };
   $("resume").onclick = () => pause("pause");
-  $("frb").onclick = together;
+  // switches that are on or off, kept under their own keys
+  const flag = (id, normal, set) => {
+    const box = $(id),
+      kept = cfg(id),
+      on = kept === "" ? normal : kept === "1";
+    set(on);
+    if (!box) return;
+    box.checked = on;
+    box.onchange = () => {
+      cfg(id, box.checked ? "1" : "0");
+      set(box.checked);
+    };
+  };
+  flag("blood", true, (on) => (g.blood = on));
+  flag("shake", true, (on) => (g.camShake = on));
+  flag("rmotion", matchMedia("(prefers-reduced-motion: reduce)").matches, (on) => {
+    g.reducedMotion = view.reducedMotion = on;
+  });
+  addEventListener("keydown", (e) => {
+    if (e.code !== "F3") return;
+    e.preventDefault();
+    toggleDebug();
+  });
+  if (new URLSearchParams(location.search).get("debug") === "1") toggleDebug();
   $("pmap").onclick = () => {
     pause("pause");
     pause("map");

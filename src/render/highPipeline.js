@@ -255,6 +255,11 @@ export class Post {
     this.w = w;
     this.h = h;
   } // contact shadows at half size: a quarter of the work
+  dispose() {
+    for (const p of this.c.passes) p.dispose?.();
+    this.c.dispose();
+    this.eye.dispose();
+  }
   render(dt, dark) {
     const v = this.view,
       c = v.cam,
@@ -272,7 +277,7 @@ export class Post {
     this.last.copy(VP);
     if (p) {
       const o = p.veh || p,
-        q = p.veh?.m.position || p.mesh.position,
+        q = v.whoAt(),
         r = p.veh ? p.veh.s.L * 0.56 + 0.25 : 1;
       if (this.lp && this.lp.o === o)
         this.move.set(
@@ -300,7 +305,8 @@ export class Post {
       0.0011 *
       day *
       (0.35 + 2.4 * v.skyU.uMist.value + 1.5 * Math.exp(-(((v.sunDir?.y || 0) / 0.2) ** 2)) + (v.haze || 0));
-    this.blur.enabled = this.shut > 0 && this.move.lengthSq() - this.move.w ** 2 > 0.004;
+    this.blur.enabled =
+      !v.reducedMotion && !v.noBlur && this.shut > 0 && this.move.lengthSq() - this.move.w ** 2 > 0.004;
     this.bloom.strength = ind ? 0.05 : 0.14 + dark * 0.16;
     this.bloom.threshold = ind ? 1.3 : 1.05 - dark * 0.2;
     const ex = this.R.toneMappingExposure;

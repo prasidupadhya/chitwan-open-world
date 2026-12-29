@@ -151,12 +151,13 @@ export class Blobs {
         const pt = -(v.pitch || 0) * 1,
           s = Math.sin(v.yaw),
           c = Math.cos(v.yaw);
+        const sy = Math.max(v.y, w.surface(v.x, v.z, v.y + 0.5));
         if (v.s.two) {
-          this.put(v.x, v.y, v.z, 0.75, v.s.L * 1.12, v.yaw, 0.5, pt);
+          this.put(v.x, sy, v.z, 0.75, v.s.L * 1.12, v.yaw, 0.55, pt);
           if (d < 26)
             for (const q of [0.32, -0.32])
-              this.put(v.x + s * v.s.L * q, v.y, v.z + c * v.s.L * q, 0.24, 0.5, v.yaw, 0.8, pt);
-        } else this.put(v.x, v.y, v.z, v.s.W * 1.32, v.s.L * 1.16, v.yaw, 0.82, pt);
+              this.put(v.x + s * v.s.L * q, sy, v.z + c * v.s.L * q, 0.24, 0.5, v.yaw, 0.84, pt);
+        } else this.put(v.x, sy, v.z, v.s.W * 1.32, v.s.L * 1.16, v.yaw, 0.9, pt);
       }
       for (const o of g.peds) if (!o.dead && g.dist(o) < 45) foot(o, o.m);
     }

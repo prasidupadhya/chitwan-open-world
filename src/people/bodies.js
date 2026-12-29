@@ -119,8 +119,15 @@ function geo(id, far) {
 }
 function skinM(id) {
   if (TX.has(id)) return TX.get(id);
-  const m = new THREE.MeshStandardMaterial({ color: 0xb08a68, roughness: 0.74, side: THREE.DoubleSide });
+  const m = new THREE.MeshStandardMaterial({ color: 0xb08a68, roughness: 0.85, side: THREE.DoubleSide });
   m.shadowSide = THREE.FrontSide;
+  // skin, hair and clothes share one picture: skin is told by its colour and shines a little, cloth and hair hardly
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      "#include <roughnessmap_fragment>",
+      "vec3 sk=diffuseColor.rgb; float rg=sk.r/max(sk.g,.004), roughnessFactor=mix(roughness,.71,smoothstep(.03,.1,sk.r-sk.b)*smoothstep(1.05,1.2,rg)*(1.-smoothstep(2.1,2.8,rg)));",
+    );
+  };
   TX.set(id, m);
   m.visible = false;
   /* nobody appears before their clothes have loaded */ const show = setTimeout(() => (m.visible = true), 6000);

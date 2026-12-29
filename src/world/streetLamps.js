@@ -9,7 +9,7 @@ export const lampU = {
 const C = THREE.ShaderChunk;
 C.lights_pars_begin += "\nuniform sampler2D uLamp; uniform vec4 uLampP; uniform float uLampS;";
 C.lights_fragment_end += `
-if(uLampS>.002){ vec3 lwp=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz; vec2 lu=(lwp.xz-uLampP.xy)/uLampP.z; float le=max(abs(lu.x),abs(lu.y)); if(le<.5){ vec3 lc=texture2D(uLamp,lu+.5).rgb; float lh=lwp.y-uLampP.w, ny=(vec4(normal,0.)*viewMatrix).y; reflectedLight.indirectDiffuse+=diffuseColor.rgb*lc*(.3+.7*lc)*uLampS*smoothstep(.5,.42,le)*(1.-smoothstep(5.,12.,lh))*(.62+.38*ny); } }`;
+if(uLampS>.002){ vec3 lwp=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz; vec2 lu=(lwp.xz-uLampP.xy)/uLampP.z; float le=max(abs(lu.x),abs(lu.y)); float ny=(vec4(normal,0.)*viewMatrix).y; if(le<.5){ vec3 lc=texture2D(uLamp,lu+.5).rgb; float lh=lwp.y-uLampP.w; reflectedLight.indirectDiffuse+=diffuseColor.rgb*lc*(.52+.48*lc)*uLampS*smoothstep(.5,.42,le)*(1.-smoothstep(5.,12.,lh))*(.72+.28*ny+.14*(1.-abs(ny))); } reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.07,.085,.12)*uLampS*(1.-abs(ny))*(1.-smoothstep(2.5,5.,lwp.y-uLampP.w)); }`; // street lamps plus gentle night fill so upright figures read cleanly between poles
 // every material gets the shared uniforms, whatever else its own patch does
 const P = THREE.Material.prototype,
   own = P.onBeforeCompile;
@@ -50,8 +50,8 @@ export class LampMap {
       const g = s.getContext("2d"),
         q = g.createRadialGradient(32, 32, 0, 32, 32, 32);
       q.addColorStop(0, a);
-      q.addColorStop(0.3, b);
-      q.addColorStop(0.62, d);
+      q.addColorStop(0.34, b);
+      q.addColorStop(0.68, d);
       q.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = q;
       g.fillRect(0, 0, 64, 64);
@@ -75,7 +75,7 @@ export class LampMap {
         q = r * k;
       if (a > -q && b > -q && a < n + q && b < n + q) g.drawImage(s, a - q, b - q, q * 2, q * 2);
     };
-    for (const l of view.lamps) put(l.k ? this.led : this.road, l.lx ?? l.x, l.lz ?? l.z, l.k ? 19 : 23);
+    for (const l of view.lamps) put(l.k ? this.led : this.road, l.lx ?? l.x, l.lz ?? l.z, l.k ? 22 : 27);
     for (const T of view.w.tiles.values())
       for (const L of T.chunks.values()) {
         if (Math.abs(L[0].cx - x) > 640 || Math.abs(L[0].cz - z) > 640) continue;
@@ -100,6 +100,8 @@ export class LampMap {
     lampU.uLampP.value.set(x, z, S, lampU.uLampP.value.w);
   }
 }
+const WHITE = [1, 0.93, 0.78],
+  RED = [0.8, 0.05, 0.03];
 export class Beams {
   // headlights and tail lights of traffic: two draw calls for all of it
   constructor(scene) {
@@ -153,6 +155,8 @@ export class Beams {
     this.M = new THREE.Matrix4();
     this.E = new THREE.Euler(0, 0, 0, "YXZ");
     this.Q = new THREE.Quaternion();
+    this.V1 = new THREE.Vector3();
+    this.V2 = new THREE.Vector3();
   }
   step(list, me, on, x, z) {
     const v = on > 0.15;
@@ -171,20 +175,17 @@ export class Beams {
         W = o.s.two || o.s.L < 3 ? 0.02 : o.s.W * 0.36,
         y = o.y + (o.s.L > 6 ? 1.1 : 0.85);
       this.M.compose(
-        new THREE.Vector3(o.x + s * L * 0.9, o.y + 0.1, o.z + c * L * 0.9),
+        this.V1.set(o.x + s * L * 0.9, o.y + 0.1, o.z + c * L * 0.9),
         this.Q.setFromEuler(this.E.set(o.pitch || 0, o.yaw, 0)),
-        new THREE.Vector3(o.s.two ? 0.6 : 1, 1, 1),
+        this.V2.set(o.s.two ? 0.6 : 1, 1, 1),
       );
       this.m.setMatrixAt(n++, this.M);
-      for (const [f, col] of [
-        [1, [1, 0.93, 0.78]],
-        [-1, [0.8, 0.05, 0.03]],
-      ])
-        for (const q of [W, -W]) {
-          this.p.set([o.x + s * L * f + c * q - S.position.x, y, o.z + c * L * f - s * q - S.position.z], k * 3);
-          this.c.set(col, k * 3);
-          k++;
-        }
+      for (let i = 0; i < 4; i++) {
+        const f = i < 2 ? 1 : -1,
+          q = i & 1 ? -W : W;
+        this.pa.setXYZ(k, o.x + s * L * f + c * q - S.position.x, y, o.z + c * L * f - s * q - S.position.z);
+        this.ca.setXYZ(k++, ...(f > 0 ? WHITE : RED));
+      }
     }
     this.m.count = n;
     this.m.instanceMatrix.needsUpdate = true;

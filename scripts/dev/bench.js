@@ -49,6 +49,8 @@ const gpu = () =>
           for (const k in G.attributes) {
             const a = G.attributes[k],
               q = a.data || a;
+            if (seen.has(q)) continue;
+            seen.add(q);
             geo +=
               (q.count || 0) *
               (q.stride || q.itemSize) *
@@ -63,7 +65,10 @@ const gpu = () =>
                         ? 2
                         : 4));
           }
-          geo += (G.index?.count || 0) * 2;
+          if (G.index && !seen.has(G.index)) {
+            seen.add(G.index);
+            geo += (G.index.count || 0) * (G.index.array instanceof Uint32Array ? 4 : 2);
+          }
         }
         if (o.instanceMatrix) geo += o.instanceMatrix.array.byteLength;
         for (const m of [].concat(o.material || [])) for (const k in m) T(m[k]);

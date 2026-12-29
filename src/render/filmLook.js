@@ -85,6 +85,13 @@ export class Mirror {
     });
     this.cam = new THREE.PerspectiveCamera();
     this.bgCam = new THREE.PerspectiveCamera();
+    this.P = new THREE.Vector3();
+    this.F = new THREE.Vector3();
+    this.U = new THREE.Vector3();
+    this.Q = new THREE.Quaternion();
+    this.pl = new THREE.Plane();
+    this.k = new THREE.Vector4();
+    this.q = new THREE.Vector4();
     wetU.uMir.value = this.rt.texture;
     this.n = 0;
   }
@@ -93,10 +100,9 @@ export class Mirror {
       c = v.cam,
       m = this.cam,
       R = v.renderer,
-      X = new THREE.Vector3(),
-      P = new THREE.Vector3().setFromMatrixPosition(c.matrixWorld),
-      F = c.getWorldDirection(X.clone()),
-      U = new THREE.Vector3(0, 1, 0).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion()));
+      P = this.P.setFromMatrixPosition(c.matrixWorld),
+      F = c.getWorldDirection(this.F),
+      U = this.U.set(0, 1, 0).applyQuaternion(c.getWorldQuaternion(this.Q));
     if (P.y - y < 0.15) return void (wetU.uMirY.value.y = 0);
     m.position.set(P.x, 2 * y - P.y, P.z);
     m.up.set(U.x, -U.y, U.z);
@@ -122,10 +128,10 @@ export class Mirror {
     b.quaternion.copy(m.quaternion);
     b.updateMatrixWorld(true);
     {
-      const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y - 0.02).applyMatrix4(m.matrixWorldInverse),
-        k = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant),
+      const pl = this.pl.setComponents(0, 1, 0, -y - 0.02).applyMatrix4(m.matrixWorldInverse),
+        k = this.k.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant),
         e = m.projectionMatrix.elements,
-        q = new THREE.Vector4((Math.sign(k.x) + e[8]) / e[0], (Math.sign(k.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
+        q = this.q.set((Math.sign(k.x) + e[8]) / e[0], (Math.sign(k.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
       k.multiplyScalar(2 / k.dot(q));
       e[2] = k.x;
       e[6] = k.y;
@@ -197,7 +203,7 @@ ${
 if(vRu.y<20.&&vRu.y>2.2){ // what a driver sees: wheel tracks, oil between them, repairs with a sealed rim, tar joints, iron covers
  float hw=vRu.y,al=vRu.x,ac=vEd*hw,nl=max(1.,floor(hw*2./3.3+.5)),lp=(ac+hw)/(2.*hw)*nl,ln=floor(lp),q=lp-ln,lw=2.*hw/nl,px=max(fwidth(al)+fwidth(ac),.004),nw=wn(vec2(al*.6,ln*7.))-.5,vis=1.-smoothstep(.25,1.4,px);
  float tr=exp(-pow((abs(q-.5)-.235+nw*.03)*lw/.27,2.)),oil=exp(-pow((q-.5+nw*.05)*lw/.24,2.))*(.4+.8*wn(vec2(al*.16,ln+3.))); polish=tr*(1.-smoothstep(.8,.95,ed)); diffuseColor.rgb*=1.+.13*polish-.2*oil*(1.-smoothstep(.75,.9,ed));
- float c1=floor(al/9.),h1=wh(vec2(c1,ln+floor(hw*9.))),h2=wh(vec2(c1+31.,ln)),h3=wh(vec2(c1,ln+57.)); if(h1>.72){ vec2 c=vec2((c1+.5)*9.+(h2-.5)*4.,.5*lw+(h3-.5)*lw*.35),hs=vec2(.6+1.7*h3,lw*(.18+.26*h2)),dd=abs(vec2(al,q*lw)-c)-hs; float dst=max(dd.x,dd.y)+(wn(vRw.xz*3.)-.5)*.03; float ins=smoothstep(px,-px,dst),rim=(1.-smoothstep(.03,.03+px*1.5,abs(dst)))*vis; diffuseColor.rgb*=mix(1.,h2>.45?.66:1.16,ins); diffuseColor.rgb*=1.-.55*rim; polish*=1.-ins; }
+ float c1=floor(al/9.),h1=wh(vec2(c1,ln+floor(hw*9.))),h2=wh(vec2(c1+31.,ln)),h3=wh(vec2(c1,ln+57.)); if(h1>.72){ vec2 c=vec2((c1+.5)*9.+(h2-.5)*4.,.5*lw+(h3-.5)*lw*.35),hs=vec2(.6+1.7*h3,lw*(.18+.26*h2)),dd=abs(vec2(al,q*lw)-c)-hs; float dst=max(dd.x,dd.y)+(wn(vRw.xz*3.)-.5)*.06+(wn(vRw.xz*17.)-.5)*.035; float ins=smoothstep(px+.015,-px-.015,dst),rim=(1.-smoothstep(.0,.05+px*1.5,abs(dst)))*(.55+.9*wn(vRw.xz*5.+3.))*vis; diffuseColor.rgb*=mix(1.,h2>.45?.78:1.12,ins); diffuseColor.rgb*=1.-.22*rim; polish*=1.-ins; }
  float c2=floor(al/17.),jx=(c2+.5)*17.+(wh(vec2(c2,hw))-.5)*9.; float jd=abs(al-jx+(wn(vec2(ac*1.3,c2))-.5)*.35); diffuseColor.rgb*=1.-.5*(1.-smoothstep(.022,.022+px*1.6,jd))*min(1.,.05/px)*step(.35,wh(vec2(c2,5.)));
  float sd=abs(q-floor(q+.5))*lw; if(nl>1.5&&ed<.8) diffuseColor.rgb*=1.-.35*(1.-smoothstep(.02,.02+px*1.5,sd+(wn(vec2(al*1.1,ln))-.5)*.06))*min(1.,.045/px)*step(.42,wn(vec2(al*.12,ln+9.)));
  float c3=floor(al/43.); if(wh(vec2(c3,ln+71.))>.8){ vec2 m=vec2(al-(c3+.3+.4*wh(vec2(c3,2.)))*43.,(q-.5)*lw-.2); float r=length(m),lid=1.-smoothstep(.33,.33+px,r),ring=1.-smoothstep(.02,.02+px,abs(r-.35)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.072,.07)*(.8+.5*step(.5,fract(m.x*11.))*step(.5,fract(m.y*11.))*vis),lid*.9); diffuseColor.rgb*=1.-.5*ring; polish=max(polish,lid); } }`

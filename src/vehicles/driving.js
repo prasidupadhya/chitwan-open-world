@@ -4,6 +4,7 @@ import { audio } from "../audio/audio.js";
 import { posePerson } from "../people/poses.js";
 import { ride } from "../people/riding.js";
 import { wetU } from "../render/filmLook.js";
+import { simpler } from "./carBodies.js";
 import { lodOf } from "./distantVehicles.js";
 import { Bike, Car, SPEC, SURF, wetSurf } from "./physics.js";
 import { under } from "../world/roadMarks.js";
@@ -26,9 +27,11 @@ const SPORT = {
   safari: 1.1,
 }; // grip of the player's own tyres against ordinary ones
 
+const plain = new Map(); // vehicles at a distance, without the small parts nobody can see from there
+
 export const Drive = {
   detail(v, d) {
-    const far = d > 45 && v !== this.p.veh;
+    const far = d > this.view.q.carFar && v !== this.p.veh;
     if (v.far === far) return;
     v.far = far;
     const m = v.m;
@@ -36,6 +39,8 @@ export const Drive = {
       if (this.lodT === this.tick) return void (v.far = undefined);
       this.lodT = this.tick;
       v.lod = lodOf(m);
+      const g = v.lod.geometry;
+      v.lod.geometry = plain.get(g) || plain.set(g, simpler(g, 0.05)).get(g);
     }
     for (const c of m.children) if (c !== v.lod && !c.userData.B) c.visible = !far;
     if (v.lod) {

@@ -75,6 +75,11 @@ export class Eye {
     this.cut = 0;
     return (this.gain += (this.want - this.gain) * k);
   }
+  dispose() {
+    this.rt.dispose();
+    this.q.material.dispose();
+    this.q.dispose();
+  }
 }
 export class Lens {
   constructor(R, view) {
@@ -220,6 +225,16 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
     this.R1.set(w, h);
     this.cut = 1;
   }
+  dispose() {
+    for (const t of [this.world.rt, this.arr, ...this.hist, ...this.copy, this.halo]) t.dispose();
+    for (const q of [this.a, this.g, this.c, this.h, this.f]) {
+      q.material.dispose();
+      q.dispose();
+    }
+    this.eye.dispose();
+    wetU.uLast.value = null;
+    wetU.uLastOn.value = 0;
+  }
   fit() {
     const s = this.share * this.scale,
       a = Math.max(8, Math.ceil(this.w * s)),
@@ -255,7 +270,7 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
     this.last.copy(VP); // everything is measured from the eye: far from the origin the numbers get coarse
     if (p) {
       const o = p.veh || p,
-        q = p.veh?.m.position || p.mesh.position,
+        q = v.whoAt(),
         r = p.veh ? p.veh.s.L * 0.56 + 0.25 : 1;
       if (this.lp && this.lp.o === o)
         this.move.set(

@@ -8,14 +8,13 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 export async function openGame({ graphics = "medium", width = 640, height = 360, args = [] } = {}) {
   const server = await createServer({ root: ROOT, server: { port: 0, hmr: false }, logLevel: "error" });
   await server.listen();
+  const realGpu = process.env.REAL_GPU === "1";
+  const glArgs = realGpu
+    ? ["--use-gl=angle", "--use-angle=metal", "--ignore-gpu-blocklist"]
+    : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
   const browser = await chromium.launch({
-    args: [
-      "--use-gl=angle",
-      "--use-angle=swiftshader",
-      "--enable-unsafe-swiftshader",
-      "--ignore-gpu-blocklist",
-      ...args,
-    ],
+    headless: true,
+    args: [...glArgs, ...args],
   });
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = new Set();

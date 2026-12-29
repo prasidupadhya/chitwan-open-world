@@ -1,6 +1,8 @@
 // Detailed bodies for the vehicles you use most. Parts are merged per material, so a car is still only a handful of draw calls.
 import * as THREE from "three";
 import { bin } from "../engine/assets.js";
+import { look, night } from "../render/sharedUniforms.js";
+import { CARC, glass, headM, paints, tintM } from "./vehicleParts.js";
 const cache = new Map();
 export class Kit {
   constructor() {
@@ -574,6 +576,30 @@ function relax(P, N, ix, y0) {
     for (let a = 0; a < 3; a++) N[i * 4 + a] = Math.round(r[a] * 127);
   }
 }
+// The same shape for a distance: corners closer together than a cell that face the same way become one, and triangles that shrink to nothing go
+export function simpler(g, cell) {
+  const { position: P, normal: N } = g.attributes,
+    n = P.count,
+    ix = g.index,
+    seen = new Map(),
+    to = new Uint32Array(n),
+    out = [];
+  for (let i = 0; i < n; i++) {
+    const at = (v) => Math.round(v / cell) + 4096,
+      face = (Math.round(N.getX(i)) + 1) * 9 + (Math.round(N.getY(i)) + 1) * 3 + Math.round(N.getZ(i)) + 1,
+      key = ((at(P.getX(i)) * 8192 + at(P.getY(i))) * 8192 + at(P.getZ(i))) * 27 + face,
+      first = seen.get(key);
+    if (first === undefined) seen.set(key, i);
+    to[i] = first ?? i;
+  }
+  for (let t = 0, m = ix ? ix.count : n; t < m; t += 3) {
+    const [a, b, c] = [t, t + 1, t + 2].map((i) => to[ix ? ix.getX(i) : i]);
+    if (a !== b && b !== c && c !== a) out.push(a, b, c);
+  }
+  const o = g.clone();
+  o.setIndex(out);
+  return o;
+}
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 function modelled(k) {
   const o = {};
@@ -609,3 +635,37 @@ export const isModel = (k) => as(k) in VH,
     k = as(k) + lo;
     return cache.get(k) || cache.set(k, k in VH ? modelled(k) : makers[k]()).get(k);
   };
+
+// Before the first vehicle is built: lamps with a reflector behind the lens, and on the better settings car paint under clear lacquer.
+const COATED = [...CARC, 0x15171a, 0x1d4fa0, 0x9aa0a5, 0x1d3f7d, 0x4a5b32];
+export function polish() {
+  headM.onBeforeCompile = (s) => {
+    s.uniforms.uNight = night;
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLn,vLe,vLp;")
+      .replace(
+        "#include <project_vertex>",
+        "#include <project_vertex>\nvLn=normalMatrix*normal; vLe=-mvPosition.xyz; vLp=position;",
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uNight; varying vec3 vLn,vLe,vLp;")
+      .replace(
+        "#include <color_fragment>",
+        "{ float f=abs(dot(normalize(vLn),normalize(vLe))),rib=.5+.5*sin(vLp.x*170.); vec3 cup=mix(vec3(.12,.14,.16),vec3(.6,.64,.68),smoothstep(.3,1.,f)*(.7+.3*rib)); cup+=vec3(.45,.58,.72)*pow(1.-f,3.)+diffuseColor.rgb*.14; diffuseColor.rgb=mix(cup,diffuseColor.rgb*1.2,uNight); }",
+      );
+  };
+  if (!look.pbr) return;
+  for (const color of COATED)
+    paints.set(
+      color,
+      new THREE.MeshPhysicalMaterial({
+        color,
+        metalness: 0.22,
+        roughness: 0.34,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.16,
+      }),
+    );
+  glass.setValues({ color: 0x0f191e, roughness: 0.04, metalness: 0.6, envMapIntensity: 1.3 });
+  tintM.setValues({ color: 0x0a1519, roughness: 0.03, metalness: 0.45, envMapIntensity: 1.3 });
+}

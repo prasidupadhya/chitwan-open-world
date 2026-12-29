@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { FILE } from "../engine/assets.js";
 import { Mirror, wetU } from "../render/filmLook.js";
 import { clock, look, night, power } from "../render/sharedUniforms.js";
+import { simpler } from "../vehicles/carBodies.js";
 import { facadeAtlas, litPatch, mat4, mats, usePhotos } from "./facadeTextures.js";
 import { Houses } from "./houses.js";
 import { NOP, canvas, dayU, deep, roomU, surf, tex } from "./materials.js";
@@ -15,9 +16,67 @@ import { LampMap, haloMat, lampU } from "./streetLamps.js";
 import { StreetObjects } from "./streetObjects.js";
 import { Terrain } from "./terrain.js";
 import { Nature } from "./vegetation.js";
-import { CHUNK, clamp, hyp, lerp } from "./world.js";
+import { CHUNK, TL, clamp, hyp, lerp } from "./world.js";
 
 const EXPO = 1.42;
+const V = new THREE.Vector3(),
+  Q = new THREE.Quaternion();
+// how far it is to the nearest edge of a square of the map
+const gap = (a, b, size, x, z) =>
+    hyp(Math.max(a * size - x, 0, x - a * size - size), Math.max(b * size - z, 0, z - b * size - size)),
+  gapOf = (key, x, z) => {
+    const i = key.indexOf("_");
+    return gap(+key.slice(0, i), +key.slice(i + 1), CHUNK, x, z);
+  };
+// the ground grid with every second line left out: a quarter of the triangles. The first and last line are the skirt
+const thinner = (geometry) => {
+  const n = Math.sqrt(geometry.attributes.position.count),
+    lines = [0, ...Array.from({ length: (n - 1) / 2 }, (_, i) => i * 2 + 1), n - 1],
+    ix = [];
+  for (let j = 1; j < lines.length; j++)
+    for (let i = 1; i < lines.length; i++) {
+      const a = lines[j - 1] * n + lines[i - 1],
+        b = lines[j - 1] * n + lines[i],
+        c = lines[j] * n + lines[i - 1],
+        d = lines[j] * n + lines[i];
+      ix.push(a, c, b, b, c, d);
+    }
+  geometry.setIndex(ix);
+};
+// One big mesh as several, a square of the map each, so that only those in the picture or in the shadows are drawn
+const split = (m, size) => {
+  const g = m.geometry,
+    P = g.attributes.position,
+    ix = g.index.array,
+    k = m.scale.x,
+    squares = new Map();
+  if (ix.length < 9000) return;
+  for (let t = 0; t < ix.length; t += 3) {
+    const at = Math.floor((P.getX(ix[t]) * k) / size) + "_" + Math.floor((P.getZ(ix[t]) * k) / size);
+    let l = squares.get(at);
+    if (!l) squares.set(at, (l = []));
+    l.push(ix[t], ix[t + 1], ix[t + 2]);
+  }
+  for (const l of squares.values()) {
+    const part = new THREE.BufferGeometry(),
+      box = new THREE.Box3();
+    part.attributes = g.attributes;
+    part.setIndex(l);
+    for (const i of l) box.expandByPoint(V.fromBufferAttribute(P, i));
+    part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const o = new THREE.Mesh(part, m.material);
+    o.position.copy(m.position);
+    o.scale.copy(m.scale);
+    o.matrixAutoUpdate = false;
+    o.matrix.copy(m.matrix);
+    o.castShadow = m.castShadow;
+    o.receiveShadow = m.receiveShadow;
+    m.parent.add(o);
+    o.updateMatrixWorld(true);
+    o.userData.at = part.boundingSphere.clone().applyMatrix4(o.matrix);
+  }
+  m.removeFromParent();
+};
 
 export class Scene3D {
   constructor(renderer, w, assets, q) {
@@ -30,6 +89,10 @@ export class Scene3D {
         true,
       );
     look.pbr = !!q.pbr;
+    this.moved = [];
+    this.nMoved = 0;
+    this.camP = new THREE.Vector3();
+    this.camQ = new THREE.Quaternion();
     const S = (this.scene = new THREE.Scene());
     this.bg = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(62, 1, 0.22, 4200);
@@ -40,7 +103,7 @@ export class Scene3D {
     this.sun.castShadow = q.shadow > 0;
     const sh = this.sun.shadow;
     sh.mapSize.set(q.shadow || 512, q.shadow || 512);
-    const R = (this.shR = q.shadow > 2048 ? 95 : q.shadow > 1024 ? 72 : 48);
+    const R = (this.shR = q.shR);
     Object.assign(sh.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 460 });
     sh.bias = -0.0004;
     sh.normalBias = 0.06;
@@ -108,6 +171,7 @@ export class Scene3D {
       ),
     );
     this.makeMats();
+    this.cube.setIndex([...this.cube.index.array].filter((_, i) => i < 18 || i > 23)); // nobody sees the underside of a house
     this.tilesOn = new Map();
     this.cells ||= [];
     this.nearC = new Map();
@@ -122,6 +186,14 @@ export class Scene3D {
     this.haloCool.color.set(0xdfeaff);
     this.makeSky();
     this.terrain = new Terrain(this, q);
+    for (const m of [this.terrain.water, this.terrain.waterBg]) thinner(m.geometry); // flat between its measured heights, so it looks the same
+    if (q.thin) {
+      thinner(this.terrain.bg.geometry);
+      const m = (this.mid = this.terrain.inst(this.terrain.mat));
+      thinner(m.geometry);
+      m.renderOrder = this.terrain.main.renderOrder;
+      S.add(m);
+    }
     this.nature = new Nature(this, q);
     this.canalMat = this.makeCanalMat();
     this.makeLampBits();
@@ -143,6 +215,7 @@ export class Scene3D {
     yield;
     yield* this.roadTile(T, g);
     yield* this.canalTile(T, g);
+    if (this.q.thin) for (const m of [...g.children]) if (m.material === this.asphalt) split(m, 128);
     yield* this.thingsTile(T, g);
     g.traverse((o) => {
       if (!o.isMesh || o.isInstancedMesh) o.updateMatrixWorld();
@@ -200,11 +273,7 @@ export class Scene3D {
           this.jobs.push([T, this.tileJob(T)]);
         }
         for (const [k, L] of T.chunks) {
-          const [a, b] = k.split("_").map(Number),
-            d = hyp(
-              Math.max(a * CHUNK - x, 0, x - a * CHUNK - CHUNK),
-              Math.max(b * CHUNK - z, 0, z - b * CHUNK - CHUNK),
-            );
+          const d = gapOf(k, x, z);
           if (d < q.near) W.push([d, k, L, T]);
           if (T.lines) T.lines.visible = hyp(T.lines.position.x - x, T.lines.position.z - z) < 900;
         }
@@ -218,14 +287,7 @@ export class Scene3D {
         } else m.set(e[1], e);
       }
       this.want = [...m.values()].sort((a, b) => a[0] - b[0]);
-      for (const k of [...this.nearC.keys()]) {
-        const [a, b] = k.split("_").map(Number);
-        if (
-          hyp(Math.max(a * CHUNK - x, 0, x - a * CHUNK - CHUNK), Math.max(b * CHUNK - z, 0, z - b * CHUNK - CHUNK)) >
-          q.near + 90
-        )
-          this.dropNear(k);
-      }
+      for (const k of [...this.nearC.keys()]) if (gapOf(k, x, z) > q.near + 90) this.dropNear(k);
       for (const [k, o] of this.lum)
         if (hyp(-2048 + (o.i + 0.5) * 512 - x, -2560 + (o.j + 0.5) * 512 - z) > 1300) {
           o.t?.dispose();
@@ -237,6 +299,20 @@ export class Scene3D {
         const d = hyp(p.x - x, p.z - z);
         if (d < p.r && !p.o && w.ready(p.x, p.z) | (d < p.r * 0.4)) {
           p.o = p.build();
+          if (q.thin)
+            p.o.traverse((o) => {
+              const g = o.geometry;
+              if (q.bare) o.castShadow = false;
+              if (
+                !o.isMesh ||
+                !g.attributes.normal ||
+                (g.index || g.attributes.position).count * (o.isInstancedMesh ? o.count : 1) < 9000
+              )
+                return;
+              const thin = simpler(g, q.thin);
+              if (!p.keep) g.dispose();
+              o.geometry = thin;
+            }); // landmarks are single dense shapes
           this.scene.add(p.o);
           p.on?.(p.o);
           break;
@@ -261,6 +337,9 @@ export class Scene3D {
       }
       while (performance.now() - t0 < ms)
         if (this.job.next().done) {
+          if (q.thin)
+            for (const m of [...this.nearC.get(n[1]).children])
+              if (m.material === this.wallMat || m.material === this.paveMat) split(m, q.bare ? 86 : 64);
           this.jobK = null;
           break;
         }
@@ -271,18 +350,9 @@ export class Scene3D {
         if (T.off || T.dead || j.next().done) this.jobs.shift();
       }
     }
-    if (this.tick % 9 === 0)
-      for (const g of this.nearC.values()) {
-        const m = g.userData.trim;
-        if (m) m.visible = hyp(m.userData.c[0] - x, m.userData.c[1] - z) < 215;
-      }
     if (this.tick % 9 === 0) {
+      this.thinOut(x, z);
       this.parkStep?.(x, z);
-      for (let i = this.cells.length; i--;) {
-        const c = this.cells[i];
-        if (!c.m.parent) this.cells.splice(i, 1);
-        else c.m.visible = hyp(c.x - x, c.z - z) < c.r;
-      }
     }
     this.busy = !!n || this.jobs.length > 0 || w.jobs.length > 0;
     const sy = w.height(x, z);
@@ -369,10 +439,126 @@ export class Scene3D {
     this.nature.update(x, z, dt);
     this.cam.updateMatrixWorld();
     this.terrain.update(this.cam, dt);
+    if (this.mid) this.splitGround();
+  }
+  splitGround() {
+    // ground patches further off than 450 m go to the coarser grid
+    const from = this.terrain.main,
+      to = this.mid,
+      { x, z } = this.cam.position,
+      A = from.geometry.attributes,
+      B = to.geometry.attributes;
+    let near = 0,
+      far = 0;
+    to.position.copy(from.position);
+    for (let i = 0; i < from.geometry.instanceCount; i++) {
+      const s = A.iO.getZ(i),
+        half = s / 2,
+        d = hyp(
+          Math.max(Math.abs(A.iO.getX(i) + half + from.position.x - x) - half, 0),
+          Math.max(Math.abs(A.iO.getY(i) + half + from.position.z - z) - half, 0),
+        ),
+        [T, k] = d > 450 ? [B, far++] : [A, near++];
+      for (const n of ["iO", "iL"]) T[n].setXYZ(k, A[n].getX(i), A[n].getY(i), A[n].getZ(i));
+    }
+    from.geometry.instanceCount = near;
+    to.geometry.instanceCount = far;
+    to.visible = far > 0;
+    B.iO.needsUpdate = B.iL.needsUpdate = true;
+  }
+  thinOut(x, z) {
+    // small house parts, shadows and road surfaces only as far as they can be seen
+    const { q } = this,
+      at = this.sun.target.position,
+      s = this.sunDir,
+      cast = this.shR + Math.min(45, (10 * hyp(s.x, s.z)) / Math.max(s.y, 0.1)), // the lower the sun, the longer the shadows
+      shade = (g, on) => {
+        for (const o of g.children) o.castShadow = (o.userData.cast ??= o.castShadow) && on;
+      };
+    for (const [k, g] of this.nearC) {
+      const d = gapOf(k, x, z),
+        m = g.userData.trim;
+      if (m) m.visible = d < q.trim;
+      shade(g, gapOf(k, at.x, at.z) < cast);
+    }
+    for (const T of this.tilesOn.values()) {
+      if (!T.g) continue;
+      const d = gap(T.a, -T.b - 1, TL, x, z);
+      shade(T.g, !q.bare && gap(T.a, -T.b - 1, TL, at.x, at.z) < cast);
+      for (const m of T.g.children) {
+        const u = m.material,
+          { at } = m.userData;
+        if (u === this.farMat) m.visible = d < q.roads * 2;
+        else if (
+          u === this.asphalt ||
+          u === this.dirtMat ||
+          u === this.markMat ||
+          u === this.solid ||
+          u === this.wallMat
+        )
+          m.visible = (at ? hyp(at.center.x - x, at.center.z - z) - at.radius : d) < q.roads;
+      }
+    }
+    for (let i = this.cells.length; i--;) {
+      const c = this.cells[i],
+        d = hyp(c.x - x, c.z - z);
+      if (!c.m.parent) this.cells.splice(i, 1);
+      else {
+        c.m.visible = d < Math.min(c.r, q.roads);
+        c.m.castShadow = c.m.userData.cast && d < cast + 120;
+      }
+    }
+  }
+  // ---------- between two steps ----------
+  // The game moves in even steps, the screen has its own pace: what moves is drawn between its last two places.
+  track(o) {
+    const e = (this.moved[this.nMoved++] ||= { p: new THREE.Vector3(), q: new THREE.Quaternion() });
+    e.o = o;
+    e.p.copy(o.position);
+    e.q.copy(o.quaternion);
+  }
+  between(k) {
+    const { cam } = this;
+    this.camP.copy(cam.position);
+    this.camQ.copy(cam.quaternion);
+    for (let i = 0; i < this.nMoved; i++) {
+      const { o, p, q } = this.moved[i];
+      if (p.distanceToSquared(o.position) > 9 || (p.equals(o.position) && q.equals(o.quaternion))) continue; // a jump is a jump
+      V.lerpVectors(p, o.position, k);
+      Q.slerpQuaternions(q, o.quaternion, k);
+      if (o === cam) {
+        cam.position.copy(V);
+        cam.quaternion.copy(Q);
+      } else {
+        this.moved[i].on = 1;
+        o.matrixAutoUpdate = false;
+        o.matrix.compose(V, Q, o.scale);
+        o.matrixWorldNeedsUpdate = true;
+      }
+    }
+  }
+  back() {
+    this.cam.position.copy(this.camP);
+    this.cam.quaternion.copy(this.camQ);
+    for (let i = 0; i < this.nMoved; i++) {
+      const e = this.moved[i];
+      if (e.on) e.o.matrixAutoUpdate = true;
+      e.on = 0;
+    }
+  }
+  // where the player, or their vehicle, is drawn in this picture
+  whoAt() {
+    const o = this.who.veh?.m || this.who.mesh;
+    return o.matrixAutoUpdate ? o.position : V.setFromMatrixPosition(o.matrix);
   }
   mirrorHide(off) {
     if (this.mirW == null) off(this.terrain.main);
     off(this.terrain.water);
+    off(this.mid);
+    off(this.terrain.bg);
+    off(this.terrain.waterBg);
+    for (const m of this.nature.grass) off(m);
+    for (const g of this.nearC.values()) off(g.userData.trim); // too small to see in a puddle
     for (const g of this.tilesOn.values())
       for (const m of g.g?.children || [])
         if (m.material === this.asphalt || m.material === this.dirtMat || m.material === this.markMat) off(m);

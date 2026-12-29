@@ -219,7 +219,7 @@ export const SPEC = {
     R: 0.24,
     f: 1.9,
     mu: 0.85,
-    lat: 0.6,
+    lat: 0.64,
     two: 1,
     cvt: 1,
   },
@@ -236,7 +236,7 @@ export const SPEC = {
     R: 0.31,
     f: 1.9,
     mu: 0.95,
-    lat: 0.66,
+    lat: 0.72,
     two: 1,
   },
   bmx: {
@@ -270,7 +270,7 @@ export const SPEC = {
     R: 0.31,
     f: 2,
     mu: 1.05,
-    lat: 0.8,
+    lat: 0.84,
     two: 1,
   },
 };
@@ -424,6 +424,7 @@ export class Car {
     this.air = 0;
     this.vf = 0;
     this.skid = 0;
+    this.drift = 0;
     this.surf = SURF.road;
     this.axes();
   }
@@ -463,7 +464,8 @@ export class Car {
         sf[0] *
         (sport
           ? Math.max(1, Math.min(env.sport, (0.9 * s.t) / (2 * s.h) / s.mu))
-          : 1); /* a tall car never gets more grip than it can stand on */
+          : 1) /* a tall car never gets more grip than it can stand on */,
+      nimble = clamp((0.8 - s.h) / 0.28, 0, 1); /* 1 for low cars, near 0 for tall and heavy ones */
     this.axes();
     const oy = this.p[1] - s.h * this.Y[1];
     for (const w of this.wheels) {
@@ -481,7 +483,14 @@ export class Car {
         vf = v[0] * Z[0] + v[1] * Z[1] + v[2] * Z[2],
         av = Math.abs(vf);
       this.vf = vf;
-      const dm = Math.min(0.62, Math.atan((s.L * mu * G * 0.92) / Math.max(vf * vf, 0.1)) + 0.01),
+      // full lock: the angle of the tightest bend the tyres can hold, plus extra front slip for as long as the car turns less than the grip allows
+      const fast = clamp(av / 30, 0, 1),
+        lag = clamp(1.25 - (Math.abs(om[1]) * av) / (mu * G * 0.7), 0, 1),
+        dm = Math.min(
+          0.62,
+          Math.atan((s.L * mu * G * (sport ? 1 : 0.92)) / Math.max(vf * vf, 0.1)) +
+            (sport ? 0.012 + (0.03 + 0.02 * nimble) * fast * lag : 0.01),
+        ),
         sl = sport && vf > 5 ? Math.atan2(v[0] * X[0] + v[1] * X[1] + v[2] * X[2], vf) : 0,
         catch_ = Math.abs(sl) > 0.09 ? clamp(sl - sgn(sl) * 0.09, -0.5, 0.5) * (c.hb ? 0.35 : 1.05) : 0,
         tgt = clamp(c.st * dm + catch_, -0.62, 0.62),
@@ -489,9 +498,11 @@ export class Car {
           (h * Math.max(dm, Math.abs(catch_))) /
             (!c.st || c.st * this.st < 0
               ? sport
-                ? 0.12
+                ? 0.09
                 : 0.16
-              : (sport ? 0.17 : 0.26) + clamp(av / 30, 0, 1) * (sport ? 0.08 : 0.12)) +
+              : sport
+                ? 0.17 - 0.05 * nimble + 0.02 * fast
+                : 0.26 + 0.12 * fast) +
           h * 0.02;
       this.st += clamp(tgt - this.st, -rt, rt); // hands turn the wheel; they do not teleport it
       let brake = c.br || 0,
@@ -516,11 +527,20 @@ export class Car {
           om[2] += Y[2] * t;
         }
       } /* the brakes on single wheels that every modern car uses against spinning */
+      // handbrake: the tail lets go at once and grips again within a third of a second; the further it is out, the harder further turning is held back
+      this.drift = c.hb ? 1 : Math.max(0, this.drift - h * 3);
+      if (sport && this.drift && this.on > 2 && sl * om[1] < 0) {
+        const t = -om[1] * Math.min(1, h * 9 * clamp((Math.abs(sl) - 0.25) / 0.35, 0, 1));
+        om[0] += Y[0] * t;
+        om[1] += Y[1] * t;
+        om[2] += Y[2] * t;
+      }
       let fx = 0,
         fy = -s.m * G,
         fz = 0;
       const T = [0, 0, 0],
         W = this.wheels,
+        tip = sport && this.on < 4 ? 1 - clamp((Math.abs(X[1]) - 0.08) / 0.12, 0, 0.75) : 1, // a wheel is up and the car leans: less side grip lets it slide, not roll over
         sp = hyp(v[0], v[1], v[2]),
         dr = 0.5 * 1.2 * s.cda * sp;
       fx -= v[0] * dr;
@@ -602,14 +622,17 @@ export class Car {
         }
         if (c.hb && !w.st) {
           lock = 1;
-          lng = -sgn(wf) * Math.min(D * 0.72, ((Math.abs(wf) * me) / h) * 0.7);
+          lng = -sgn(wf) * Math.min(D * (sport ? 0.5 : 0.72), ((Math.abs(wf) * me) / h) * 0.7);
         }
         lng -= sgn(wf) * Math.min(sf[1] * F, ((Math.abs(wf) * me) / h) * 0.4);
         const spin = Math.abs(lng) > D * (sport ? 1.35 : 1);
         lng = clamp(lng, -D * 0.97, D * 0.97);
         let lat = tyre(wf, ws, F, mu, lock ? 2.2 : w.st ? 9.5 : 11.5);
         lat = clamp(lat, ((-Math.abs(ws) * me) / h) * 0.55, ((Math.abs(ws) * me) / h) * 0.55);
-        const mx = Math.sqrt(Math.max(0, D * D - lng * lng)) * (lock ? 0.55 : 1);
+        const mx =
+          Math.sqrt(Math.max(0, D * D - lng * lng)) *
+          tip *
+          (w.st ? 1 : sport ? 1 - 0.45 * this.drift : lock ? 0.55 : 1);
         lat = clamp(lat, -mx, mx);
         w.slip = clamp((Math.abs(ws) - 0.9) / 5, 0, 1) + (spin && av < 18 ? 0.4 : 0) + (lock && av > 2 ? 0.6 : 0);
         skid = Math.max(skid, w.slip);
@@ -840,13 +863,13 @@ export class Bike {
         am = Math.min((v * v) / (2 + 0.55 * av), s.lat * G * Math.min(1, mu / s.mu + 0.12), mu * G * 0.8),
         st = c.st,
         back = !st || st * this.sm < 0,
-        rate = back ? 7.5 : 6.2 - clamp(av / 28, 0, 1) * 2.6;
+        rate = back ? 9.5 : 7.4 - clamp(av / 28, 0, 1) * 1.2;
       this.sm += clamp(st - this.sm, -rate * h, rate * h);
       const ask = this.sm * Math.sqrt(Math.abs(this.sm)) * am;
       if (on) {
         const aim = Math.atan(ask / G),
-          wn = 11;
-        this.dφ = clamp(this.dφ + (wn * wn * (aim - this.φ) - 2 * wn * this.dφ) * h, -2.4, 2.4);
+          wn = 13;
+        this.dφ = clamp(this.dφ + (wn * wn * (aim - this.φ) - 2 * wn * this.dφ) * h, -3.2, 3.2);
         let ay = G * Math.tan(this.φ) * w + ask * (1 - w);
         const slip = Math.abs(ay) - Math.max(cap2, 1.2);
         if (slip > 0) ay -= sgn(ay) * slip;
