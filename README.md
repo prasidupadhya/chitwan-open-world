@@ -5,11 +5,11 @@ An open-world 3D game on the **real map** of Bharatpur, Sauraha and the nearest 
 ![A street in Bharatpur after rain](docs/images/street-after-rain.jpg)
 
 - 76 km² of real streets, rivers and 56,720 building outlines, with the Himalaya on the horizon
-- Two characters, 1,780 lines of spoken Nepali with English underneath, and people who answer
-- Cars, motorbikes, buses, boats and jet skis with real weights, engines and tyres
+- Two characters, over 1,900 lines of spoken Nepali with English underneath, and people who answer
+- Cars, jeeps, motorbikes, buses, boats and jet skis with real weights, engines, speed-sensitive steering and tyres
 - 74 rhinos, tigers, elephants and 18 more kinds of animal
-- Wet roads that mirror the town, rooms behind the windows, clouds with depth
-- Play with a friend: two browsers connect directly, without a server
+- Wet roads that mirror the town, rooms behind the windows, clouds with depth, and readable night lighting
+- Five graphics presets (Eco, Low, Medium, High, Ultra) plus full Android and iOS mobile touch support
 
 It is written for ordinary laptops. There is no game engine and no framework in it: plain JavaScript modules, [three.js](https://threejs.org) for drawing and [Vite](https://vite.dev) for building.
 
@@ -53,10 +53,9 @@ src/
   animals/        bodies, gaits, behaviour
   vehicles/       physics, driving, traffic, models
   gameplay/       you, police, jobs, restaurants, shops
-  audio/          sound effects, engines, music
-  ui/             signs on the screen, map, phone
-  net/            playing with a friend
-  html/  styles/  the page around the 3D picture
+  audio/          3D positional sound effects, engines, car radio and music
+  ui/             signs on the screen, map, phone, mobile touch HUD
+  html/  styles/  the page and responsive mobile/desktop styles around the 3D picture
 public/           map, models, textures, sounds: loaded while you play
 tests/            unit/ (Vitest), e2e/ and built/ (Playwright)
 scripts/          build/, dev/ tools, and the scripts that made the people, vehicles, voices and music

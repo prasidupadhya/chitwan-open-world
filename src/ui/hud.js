@@ -553,7 +553,6 @@ export class UI {
       c.fill();
       c.stroke();
     };
-    if (g.mate) dot(g.mate.x, g.mate.z, "#b07bff", big ? 9 : 6);
     if (big || (!ms.cur && !tg))
       for (const d of ms.defs)
         if (big || g.dist({ x: d.at[0], z: d.at[1] }) < 900)

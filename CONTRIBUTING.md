@@ -14,10 +14,9 @@ Thank you for looking. You do not need to understand the whole project: every fi
 
 1. **People who know the place:** wrong names, missing landmarks, streets that look different today
 2. **Nepali speakers:** listen to the voices. Software checked the words, not the tone
-3. **Real laptops:** frames per second, heat and fan noise on Medium, with the model of the computer
-4. **Two homes:** try "Play with a friend" between different networks and browsers
-5. **Readable code:** this project grew fast, with short names. Clear names and comments in the file you work on are a real contribution
-6. **New things:** hands that grip what they hold, clothes that move, traffic that changes lanes, a smaller first download
+3. **Real laptops & phones:** frames per second, heat and fan noise on Eco/Low/Medium/High across laptops, Android and iOS devices
+4. **Readable code:** this project grew fast, with short names. Clear names and comments in the file you work on are a real contribution
+5. **New things:** hands that grip what they hold, clothes that move, traffic that changes lanes, a smaller first download
 
 ## Tests
 
