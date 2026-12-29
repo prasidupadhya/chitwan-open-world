@@ -1,0 +1,14 @@
+name: Something is broken
+description: The game does something wrong
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      { label: What happened?, description: What did you do, what did you expect, what came instead? A picture helps. }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Where in the game?, placeholder: "Lions Chowk, in the evening, on the motorbike" }
+  - type: input
+    attributes:
+      { label: Computer and browser, placeholder: "Lenovo ThinkPad E14, Windows 11, Chrome 145, graphics Medium" }
+    validations: { required: true }

@@ -1,0 +1,17 @@
+name: How it runs on my computer
+description: Frames per second, heat, noise. This has never been measured
+labels: [performance]
+body:
+  - type: input
+    attributes: { label: Computer, placeholder: "Dell Inspiron 15, Intel i5-1235U, 8 GB, no graphics card" }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Browser and graphics setting, placeholder: "Edge 145, Auto" }
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      {
+        label: How does it run?,
+        description: "Smooth or not, frames per second if you know them, fan, heat, after how many minutes",
+      }
+    validations: { required: true }

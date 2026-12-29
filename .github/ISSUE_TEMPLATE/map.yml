@@ -1,0 +1,16 @@
+name: The map is wrong
+description: A name, street, building or landmark is not as it is in reality
+labels: [map]
+body:
+  - type: markdown
+    attributes: { value: "Please do not post where anybody lives." }
+  - type: input
+    attributes: { label: Which place?, placeholder: "Pulchowk, north side of the road" }
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      {
+        label: What is it like in reality?,
+        description: "Your own photo helps. Streets and names can also be corrected at openstreetmap.org, for everybody.",
+      }
+    validations: { required: true }
