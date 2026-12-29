@@ -48,6 +48,14 @@ SERVE, COPS = (
 )  # who waits tables or keeps a shop, and who is police: as POOL in talk.js
 
 
+def _stab_for(k):
+    if re.match(r"^(cop|no\d|run|help|fear|drv|ow|bump)", k):
+        return (0.30, 0.42, 0.55)
+    if re.match(r"^(hi|jk|ty)", k):
+        return (0.38, 0.50, 0.62)
+    return (0.45, 0.58, 0.70)
+
+
 def job(a):
     v, k, t, en = a
     f = f"{W}{v}_{k}.mp3"
@@ -55,9 +63,10 @@ def job(a):
     if os.path.exists(m) and json.load(open(m))["t"] == t:
         return v, k, json.load(open(m))["e"], 0
     best = None
+    stabs = _stab_for(k)
     for n in range(3):
         g = f"{f}.{n}"
-        e = tts(CAST[v], t, "eleven_v4", g, st=(0.4, 0.55, 0.7)[n], lang="en" if en else "ne")
+        e = tts(CAST[v], t, "eleven_v4", g, st=stabs[n], lang="en" if en else "ne")
         if e:
             return v, k, None, e + open(g, errors="replace").read()[:200]
         h = stt(g, "eng" if en else "nep")
@@ -79,7 +88,13 @@ NP = [v for v in CAST if v not in ("saurav", "richa")]
 
 def some(ks, n, i):
     ks = list(ks)
-    return [ks[(i * 3 + j * (2 if len(ks) % 2 else 1)) % len(ks)] for j in range(min(n, len(ks)))]
+    L_ = len(ks)
+    if not L_:
+        return []
+    # Preserve existing assignments for non-3 groups; fix gcd(3,3) bug so hi2 & ab2 are covered
+    step = 1 if L_ == 3 else 3
+    stride = 1 if L_ == 3 else (2 if L_ % 2 else 1)
+    return [ks[(i * step + j * stride) % L_] for j in range(min(n, L_))]
 
 
 for v in CAST:
@@ -95,11 +110,12 @@ for v in CAST:
     ks = (
         grp("hi[123]", 2)
         + ["hi4"]
+        + grp("hi(8|9|10|11|12|13|14)", 4)
         + grp("ok[1-5]", 3)
         + grp("nw[1-6]", 3)
         + grp("ab[1-3]", 2)
         + grp("jk[12]", 1)
-        + "te1 te2 wa1 fd wk wy ty1 ty2 ty3 ad no1 no2 by1 by2 bump ow run bare bike help hold saved".split()
+        + "te1 te2 wa1 fd wk wy ty1 ty2 ty3 ad no1 no2 by1 by2 bump ow run bare bike help hold saved fear2 drv1".split()
     )
     ks += (
         ["hi5", "ok6", "nw7", "ab6", "jk3", "jk16"]

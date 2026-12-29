@@ -9,19 +9,26 @@ from concurrent.futures import ThreadPoolExecutor
 D = os.path.dirname(os.path.abspath(__file__)) + "/"
 
 
+def _auth_headers():
+    key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+    return ["-H", f"xi-api-key: {key}"] if key else []
+
+
 def tts(voice, text, model, out, st=0.45, style=0.35, spd=1.0, lang="ne"):
+    vs = {
+        "stability": st,
+        "similarity_boost": 0.8,
+        "use_speaker_boost": True,
+    }
+    if model != "eleven_v4" and model != "eleven_v3":
+        vs["style"] = style
+        vs["speed"] = spd
     b = json.dumps(
         {
             "text": text,
             "model_id": model,
             "language_code": lang,
-            "voice_settings": {
-                "stability": st,
-                "similarity_boost": 0.8,
-                "style": style,
-                "use_speaker_boost": True,
-                "speed": spd,
-            },
+            "voice_settings": vs,
         }
     )
     r = subprocess.run(
@@ -36,6 +43,7 @@ def tts(voice, text, model, out, st=0.45, style=0.35, spd=1.0, lang="ne"):
             out,
             "-H",
             "Content-Type: application/json",
+            *_auth_headers(),
             "--data-binary",
             "@-",
             f"https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_128",
@@ -54,6 +62,7 @@ def stt(f, lang="nep"):
             "-s",
             "-m",
             "60",
+            *_auth_headers(),
             "-F",
             "model_id=scribe_v2",
             "-F",

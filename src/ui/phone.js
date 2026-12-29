@@ -729,9 +729,14 @@ export class Phone {
     return [this.bar("Tuk Tuk"), h("p", { class: "pad" }, "A driver is two minutes away. Where to?"), ...B];
   }
   a_radio() {
+    const inCar = audio.inCar?.();
     return [
       this.bar("Radio"),
-      h("p", { class: "pad" }, "Plays wherever you are."),
+      h(
+        "p",
+        { class: "pad" },
+        inCar ? "Now playing inside your vehicle." : "Pick a preset station. Plays inside cars and jeeps.",
+      ),
       ...audio.stations.map((s, i) =>
         h(
           "button",

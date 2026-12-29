@@ -36,12 +36,14 @@ const any = (a) => a[(Math.random() * a.length) | 0],
       .map((x) => x[1]);
 
 const ALL = {
-  hi: ["hi1", "hi2", "hi3"],
+  hi: ["hi8", "hi9", "hi10", "hi14", "hi4", "hi1", "hi2"],
   ok: ["ok1", "ok2", "ok3", "ok4", "ok5"],
   nw: ["nw1", "nw2", "nw3", "nw4", "nw5", "nw6"],
   ab: ["ab1", "ab2", "ab3"],
   jk: ["jk1", "jk2", "jk4", "jk6", "jk7", "jk8", "jk13", "jk14", "jk16"],
 };
+
+const NAMASTE_KEYS = new Set(["hi1", "hi2", "hi3", "hi5", "hi6", "hi7"]);
 
 const FIT = {
   tourist: { hi: ["hi5"], ok: ["ok6"], nw: ["nw7"], ab: ["ab6"], jk: ["jk3", "jk16"] },
@@ -151,7 +153,23 @@ export class Talk {
       has = (L_) => L_.filter((q) => audio.has(vc, q)),
       fresh = (L_) => L_.filter((q) => !said.includes(q));
     let P = fresh(has(F));
-    if (!P.length || Math.random() < 0.25) P = fresh(has(A));
+    if (t === "hi") {
+      // Context-aware greeting: strict clock & pre-rain check, keep "namaste" occasional (~15%)
+      const hr = this.g.time ?? 12,
+        rain = this.g.weather?.rain || 0,
+        overcast = this.g.view?.overcast || 0,
+        preRain = overcast > 0.45 && rain < 0.15,
+        ctx = preRain
+          ? ["hi13", "hi8", "hi10"]
+          : hr >= 5 && hr < 10
+            ? ["hi11", "hi8", "hi14"]
+            : hr >= 17.5 && hr < 21.5
+              ? ["hi12", "hi10", "hi9"]
+              : ["hi8", "hi9", "hi10", "hi14"];
+      const nonNamaste = fresh(has([...ctx, ...A.filter((q) => !NAMASTE_KEYS.has(q))]));
+      if (nonNamaste.length && Math.random() < 0.85) P = nonNamaste;
+      else if (!P.length) P = fresh(has(A));
+    } else if (!P.length || Math.random() < 0.25) P = fresh(has(A));
     if (!P.length) P = has(A);
     const q = P.length ? P[(Math.random() * P.length) | 0] : A[0];
     said.push(q);
@@ -230,15 +248,18 @@ export class Talk {
     }
     return b && this.wrap(b, b.role);
   }
-  // one spoken line; o = null is you. Returns its length in seconds
-  line(o, W, k) {
+  // one spoken line; o = null is you. Returns its length in seconds. prio: 3=conversation/player, 2=urgent/police/danger, 1=ambient
+  line(o, W, k, prio = 3) {
     const g = this.g,
-      you = !o,
-      v = you ? g.p.who : this.person(o).vc,
+      you = !o;
+    if (o?.dead) return ["", "", 0];
+    const v = you ? g.p.who : this.person(o).vc,
       [np, en] = v[0] === "t" ? [W[1], ""] : W,
       far = k === "help" ? 70 : 34,
       d = you || g.places.room ? 1 : loud(g.dist(o), far),
-      T = audio.say(v, k, d, you ? g.p.mesh : o.m, you ? 0 : far) || clamp(np.length * 0.075, 1.1, 4.5),
+      rawT = audio.say(v, k, d, you ? g.p.mesh : o.m, you ? 0 : far, prio);
+    if (rawT < 0) return ["", "", 0]; // refused by central speech manager: no silent subtitle or lip movement
+    const T = rawT || clamp(np.length * 0.075, 1.1, 4.5),
       s = o || g.p;
     s.speak = T;
     this.spk.add(s);
@@ -255,16 +276,20 @@ export class Talk {
   }
   shout(o, k, chance = 1) {
     const g = this.g;
+    if (!o || o.dead || !L[k]) return;
+    const urgent = /^(cop|no\d|run|help|ow|fear|drv)/.test(k);
+    const prio = urgent ? 2 : 1;
     if (
       Math.random() > chance ||
-      g.t - (o.shoutT || -9) < 5 ||
-      g.t - (this.shT || -9) < 1.2 ||
-      g.dist(o) > (k === "help" ? 60 : 16)
+      g.t - (o.shoutT || -9) < 6 ||
+      g.t - (this.shT || -9) < (urgent ? 1.8 : 2.6) ||
+      g.dist(o) > (k === "help" ? 60 : 18) ||
+      (audio.speechActive() && prio <= 1)
     )
       return;
     o.shoutT = this.shT = g.t;
-    const [np, en] = this.line(o, L[k], k);
-    if (g.dist(o) < (k === "help" ? 60 : 9) && !this.o) g.ui.say(this.who(o), np, en);
+    const [np, en] = this.line(o, L[k], k, prio);
+    if (np && g.dist(o) < (k === "help" ? 60 : 10) && !this.o) g.ui.say(this.who(o), np, en);
   }
   mine(k) {
     const [np, en] = this.line(null, Y[k], "y_" + k);
@@ -293,11 +318,15 @@ export class Talk {
         this.chT = 6 + Math.random() * 12;
         return;
       }
-      const o = c.i % 2 ? c.b : c.a,
-        [np, en, T] = this.line(o, L[s], s);
+      const o = c.i % 2 ? c.b : c.a;
+      if (audio.speechActive()) {
+        c.t = 0.4;
+        return;
+      }
+      const [np, en, T] = this.line(o, L[s], s, 1);
       c.i++;
-      c.t = T + 0.35 + Math.random() * 0.5;
-      if (g.dist(o) < 7 && g.p.mode === "foot") g.ui.say(this.who(o), np, en, T + 0.4);
+      c.t = T + 0.45 + Math.random() * 0.6;
+      if (np && g.dist(o) < 7 && g.p.mode === "foot") g.ui.say(this.who(o), np, en, T + 0.4);
       return;
     }
     if ((this.chT = (this.chT ?? 5) - dt) > 0) return;
@@ -337,11 +366,11 @@ export class Talk {
       nw = ["nw1", "nw2", "nw3", "nw4", "nw5", "nw6"],
       jk = ["jk1", "jk2", "jk4", "jk6", "jk7", "jk8", "jk13", "jk14", "jk16"],
       ok = ["ok1", "ok2", "ok3", "ok4", "ok5"];
-    const well = pick(va, "hi2"),
+    const greet = pick(va, "hi8", "hi9", "hi10", "hi14", "hi4", "hi2"),
       L_ = (
-        well
-          ? [well, pick(vb, ...ok), pick(va, ...nw), pick(vb, ...jk)]
-          : [pick(va, "hi1", "hi4"), pick(vb, ...nw), pick(va, ...jk), pick(vb, "jk6", "jk13", "jk14")]
+        greet
+          ? [greet, pick(vb, ...ok), pick(va, ...nw), pick(vb, ...jk)]
+          : [pick(va, "hi4", "hi1"), pick(vb, ...nw), pick(va, ...jk), pick(vb, "jk6", "jk13", "jk14")]
       )
         .concat(pick(va, "by1", "by2"), pick(vb, "by2", "by1"))
         .filter(Boolean);

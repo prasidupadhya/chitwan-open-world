@@ -74,7 +74,10 @@ const live = new Set();
 let vb = null,
   vi = {},
   talk_ = null,
-  pod = false;
+  talkOwner = null,
+  talkPrio = 0,
+  talkEnd = 0,
+  activeSfx = 0;
 
 let br_ = null,
   dkS,
@@ -154,7 +157,7 @@ let me_,
   inCar = false,
   evT = 3,
   janT = 0,
-  vol = { m: 0.8, s: 1 },
+  vol = { m: 0.25, s: 1 },
   lastSong = "";
 
 const url = (id) => songs[id] || null,
@@ -348,9 +351,28 @@ export const audio = {
   }, // how loud somebody is speaking right now, for the mouth
   // every voice comes from the mouth it belongs to: full within four metres, then weaker as in the open air, duller through the distance, a moment late, from the right side. (The figures follow voice.js of Open City Streets, MIT.)
   ear(cam) {
-    if (!A || !live.size) return;
+    if (!A) return;
     const e = cam.matrixWorld.elements,
       T = A.currentTime;
+    // Keep Web Audio 3D listener synced with camera for true positional SFX
+    const lis = A.listener;
+    if (lis) {
+      if (lis.positionX) {
+        lis.positionX.setTargetAtTime(e[12], T, 0.03);
+        lis.positionY.setTargetAtTime(e[13], T, 0.03);
+        lis.positionZ.setTargetAtTime(e[14], T, 0.03);
+        lis.forwardX.setTargetAtTime(-e[8], T, 0.03);
+        lis.forwardY.setTargetAtTime(-e[9], T, 0.03);
+        lis.forwardZ.setTargetAtTime(-e[10], T, 0.03);
+        lis.upX.setTargetAtTime(e[4], T, 0.03);
+        lis.upY.setTargetAtTime(e[5], T, 0.03);
+        lis.upZ.setTargetAtTime(e[6], T, 0.03);
+      } else if (lis.setPosition) {
+        lis.setPosition(e[12], e[13], e[14]);
+        lis.setOrientation(-e[8], -e[9], -e[10], e[4], e[5], e[6]);
+      }
+    }
+    if (!live.size) return;
     for (const o of live) {
       o.m.getWorldPosition(o.p);
       const x = o.p.x - e[12],
@@ -369,67 +391,38 @@ export const audio = {
       o.first = 0;
     }
   },
-  // the voice of a real friend (friend.js): from their mouth when near, like a phone call when far
-  friend(stream, m) {
-    if (!A) return null;
-    const tag = new Audio();
-    tag.srcObject = stream;
-    tag.muted = true;
-    tag.play?.().catch(() => {});
-    /* some browsers only start the stream for an audio element */ const s = A.createMediaStreamSource(stream),
-      pan = new PannerNode(A, { panningModel: "HRTF", rolloffFactor: 0, positionZ: -1 }),
-      air = A.createBiquadFilter(),
-      lag = A.createDelay(0.3),
-      vol = A.createGain(),
-      hp = A.createBiquadFilter(),
-      lp_ = A.createBiquadFilter(),
-      ph = A.createGain(),
-      all = A.createGain(),
-      an = A.createAnalyser(),
-      b = new Float32Array(512);
-    air.type = "lowpass";
-    hp.type = "highpass";
-    hp.frequency.value = 380;
-    lp_.type = "lowpass";
-    lp_.frequency.value = 3200;
-    an.fftSize = 512;
-    vol.gain.value = ph.gain.value = 0;
-    s.connect(an);
-    s.connect(lag).connect(air).connect(pan).connect(vol).connect(all);
-    s.connect(hp).connect(lp_).connect(ph).connect(all);
-    all.connect(voG);
-    const o = { m, pan, air, lag, vol, far: 60, first: 1, p: m.position.clone() };
-    live.add(o);
-    let off = 0;
-    return {
-      level: () => {
-        an.getFloatTimeDomainData(b);
-        let q = 0;
-        for (const x of b) q += x * x;
-        return Math.min(1, Math.sqrt(q / 512) * 7);
-      },
-      mute(x) {
-        off = x ? 1 : 0;
-        all.gain.setTargetAtTime(off ? 0 : 1, A.currentTime, 0.03);
-      },
-      place: (far) => {
-        const d = far ?? Math.hypot(m.position.x - L.x, m.position.z - L.z);
-        o.far = far ? 0.001 : 60;
-        ph.gain.setTargetAtTime(Math.max(0, Math.min(1, (d - 30) / 25)) * 0.55, A.currentTime, 0.15);
-      },
-      stop() {
-        live.delete(o);
-        tag.srcObject = null;
-        for (const n of [s, an, lag, air, pan, vol, hp, lp_, ph, all]) n.disconnect();
-      },
-      probe: () => ({ near: vol.gain.value, phone: ph.gain.value }),
-    };
+  // Central speech manager: strictly one active voice at a time (no overlap). Higher priority cleanly interrupts lower.
+  speechActive() {
+    return !!(talk_ && A && A.currentTime < talkEnd);
   },
-  say(who, key, v = 1, m = null, far = 0) {
+  stopSpeech(m = null) {
+    if (talk_ && (!m || talkOwner === m)) {
+      try {
+        talk_.stop();
+      } catch {}
+      talk_ = null;
+      talkOwner = null;
+      talkPrio = 0;
+      talkEnd = 0;
+    }
+  },
+  say(who, key, v = 1, m = null, far = 0, prio = 1) {
     const q = vi[who]?.[key];
     if (!q || !vb) return 0;
+    const now = A ? A.currentTime : 0;
+    if (talk_ && now < talkEnd) {
+      if (prio < talkPrio) return -1;
+      if (prio === talkPrio && prio < 3) return -1;
+    }
     const k = who + key,
       go = (b) => {
+        const tNow = A.currentTime;
+        if (talk_ && tNow < talkEnd) {
+          if (prio < talkPrio || (prio === talkPrio && prio < 3)) return;
+          try {
+            talk_.stop();
+          } catch {}
+        }
         const s = A.createBufferSource(),
           g = A.createGain();
         s.buffer = b;
@@ -448,11 +441,27 @@ export const audio = {
           live.add(o);
           s.addEventListener("ended", () => {
             live.delete(o);
+            if (talk_ === s) {
+              talk_ = null;
+              talkOwner = null;
+              talkPrio = 0;
+              talkEnd = 0;
+            }
             setTimeout(() => {
               for (const n of [dl, air, pan, g]) n.disconnect();
             }, 400);
           });
-        } else s.connect(g).connect(dl).connect(voG);
+        } else {
+          s.connect(g).connect(dl).connect(voG);
+          s.addEventListener("ended", () => {
+            if (talk_ === s) {
+              talk_ = null;
+              talkOwner = null;
+              talkPrio = 0;
+              talkEnd = 0;
+            }
+          });
+        }
         if (v > 0.5) duck(b.duration);
         if (m) {
           const an = A.createAnalyser(),
@@ -470,11 +479,11 @@ export const audio = {
             if (lv.get(m)?.a === an) lv.delete(m);
           };
         }
+        talk_ = s;
+        talkOwner = m;
+        talkPrio = prio;
+        talkEnd = tNow + b.duration + 0.08;
         s.start();
-        try {
-          talk_?.stop?.();
-        } catch {}
-        talk_ = v > 0.85 ? s : null;
       };
     if (A && v > 0.03 && A.state === "running") {
       if (vc.has(k)) go(vc.get(k));
@@ -493,42 +502,68 @@ export const audio = {
   },
   tuneTo(i) {
     station = i;
-    pod = i >= 0;
+    if (!inCar) return;
     mode = "";
-    cur?.stop(0.3);
+    cur?.stop(0.2);
     cur = null;
     if (i >= 0) {
       mode = "radio";
       this.tune();
     }
   },
-  shot(k, v, rate = 1, pan = 0, room = 0, dull = 0) {
+  shot(k, v, rate = 1, pan = 0, room = 0, dull = 0, pos = null) {
+    if (activeSfx >= 24) return false;
     const b = get(k);
     if (!b) return false;
+    activeSfx++;
     const s = A.createBufferSource(),
-      g = A.createGain(),
-      p = A.createStereoPanner();
+      g = A.createGain();
     s.buffer = b;
     s.playbackRate.value = rate;
     g.gain.value = v;
-    p.pan.value = pan;
+    let tail = g;
     if (dull) {
       const f = A.createBiquadFilter();
       f.type = "lowpass";
       f.frequency.value = dull;
       s.connect(f).connect(g);
     } else s.connect(g);
-    g.connect(p).connect(fxG);
+    if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.z)) {
+      // rolloffFactor: 0 because game.vol(o) already applies distance attenuation (avoids double falloff)
+      const p3 = new PannerNode(A, {
+        panningModel: "equalpower",
+        distanceModel: "inverse",
+        refDistance: 4,
+        maxDistance: 110,
+        rolloffFactor: 0,
+        positionX: pos.x,
+        positionY: pos.y ?? 1.2,
+        positionZ: pos.z,
+      });
+      g.connect(p3).connect(fxG);
+      tail = p3;
+    } else {
+      const p = A.createStereoPanner();
+      p.pan.value = pan;
+      g.connect(p).connect(fxG);
+      tail = p;
+    }
     if (room) {
       const w = A.createGain();
       w.gain.value = room;
       g.connect(w).connect(wet);
     }
+    s.onended = () => {
+      activeSfx = Math.max(0, activeSfx - 1);
+      try {
+        tail.disconnect();
+      } catch {}
+    };
     s.start();
     return true;
   },
-  play(n, v = 1) {
-    const h = hint;
+  play(n, v = 1, src = null) {
+    const h = src || hint;
     hint = null;
     const q = S[n];
     if (!A || v <= 0.02 || !q || A.state !== "running") return;
@@ -546,6 +581,7 @@ export const audio = {
       h ? this.panOf(h) : 0,
       q[5] * (0.6 + far),
       h && far > 0.4 ? 7000 - far * 5200 : 0,
+      h && Number.isFinite(h.x) ? h : null,
     );
   },
   breath(lv, rate, t) {
@@ -753,8 +789,8 @@ export const audio = {
     this.score(o, dt);
   },
   score(o, dt) {
-    // what plays when: the chase, then the car radio, then the place, with long pauses for the world itself
-    const want = o.chase ? "chase" : inCar || pod ? (station < 0 ? "none" : "radio") : o.busy ? "none" : "place";
+    // Radio plays ONLY while inside a radio-equipped car or jeep (inCar === true). Never on foot or on a bike.
+    const want = o.chase ? "chase" : inCar ? (station < 0 ? "none" : "radio") : o.busy ? "none" : "place";
     if (want !== mode) {
       const was = mode;
       mode = want;
@@ -763,14 +799,14 @@ export const audio = {
         return;
       }
       if (want === "none") {
-        cur?.stop(0.8);
+        cur?.stop(0.2);
         cur = null;
         return;
       }
       if (want === "place" && (was === "chase" || was === "radio")) {
-        cur?.stop(1);
+        cur?.stop(was === "radio" ? 0.08 : 0.9);
         cur = null;
-        quiet = 14 + R() * 14;
+        quiet = 18 + R() * 16;
       }
       if (want === "radio") quiet = 0;
     }
@@ -790,11 +826,13 @@ export const audio = {
             : o.hour > 16.5
               ? "sanjh"
               : pickOf(["bazaar", "selo", "sanjh"]);
-      start(id, url(id), o.park ? 0.5 : 0.34);
+      const amb = Math.max(0.55, vol.m * 2.2);
+      start(id, url(id), (o.park ? 0.45 : 0.32) * (amb / Math.max(vol.m, 0.05)));
       quiet = 40;
     }
   },
   tune() {
+    if (!inCar) return;
     const s = STATIONS[station];
     if (!s) return;
     if (s.mine) {
@@ -806,30 +844,44 @@ export const audio = {
     start(id, url(id), 1);
   },
   ride(on) {
-    inCar = on;
-  },
-  title() {
-    if (tapes && (!cur || cur.over)) start("sanjh", url("sanjh"), 0.6);
-  },
-  radio() {
-    if (!A) return "";
-    station = station >= STATIONS.length - 1 ? -1 : station + 1;
-    if (station < 0) {
-      mode = "";
-      cur?.stop(0.4);
-      cur = null;
-      return "Radio off";
+    const next = !!on;
+    if (inCar && !next) {
+      // Stop car radio immediately when exiting the vehicle
+      if (mode === "radio") {
+        cur?.stop(0.04);
+        if (cur) cur.e.pause();
+        cur = null;
+        mode = "";
+      }
     }
-    if (inCar) {
+    inCar = next;
+    if (inCar && station >= 0) {
       mode = "radio";
       this.tune();
     }
-    return `${STATIONS[station].n}${inCar && lastSong ? `: ${lastSong.startsWith("m:") ? lastSong.slice(2) : SONGS[lastSong]}` : ""}`;
+  },
+  inCar: () => inCar,
+  title() {
+    if (tapes && (!cur || cur.over)) start("sanjh", url("sanjh"), 0.5);
+  },
+  radio() {
+    if (!A) return "";
+    if (!inCar) return "Radio works inside cars and jeeps.";
+    station = station >= STATIONS.length - 1 ? -1 : station + 1;
+    if (station < 0) {
+      mode = "";
+      cur?.stop(0.15);
+      cur = null;
+      return "Radio off";
+    }
+    mode = "radio";
+    this.tune();
+    return `${STATIONS[station].n}${lastSong ? `: ${lastSong.startsWith("m:") ? lastSong.slice(2) : SONGS[lastSong]}` : ""}`;
   },
   sting(good) {
     if (A) {
       cur?.vol(0.12, 0.05);
-      setTimeout(() => cur?.vol(mode === "place" ? 0.34 : 0.8, 0.8), 3200);
+      setTimeout(() => cur?.vol(mode === "place" ? 0.3 : 0.8, 0.8), 3200);
       this.shot(good ? "M_win" : "M_lose", 1.5);
     }
   },
@@ -842,13 +894,12 @@ export const audio = {
   sleep(on) {
     if (!A) return;
     if (on) {
-      if (!this.keep) A.suspend(); /* keep: a friend may be talking */
-      else fxG.gain.setTargetAtTime(0, A.currentTime, 0.1);
+      A.suspend();
       for (const t of tapes || []) t.e.pause();
     } else {
       A.resume();
       fxG.gain.setTargetAtTime(vol.s, A.currentTime, 0.1);
-      if (cur?.id) cur.e.play()?.catch?.(() => {});
+      if (cur?.id && (mode !== "radio" || inCar)) cur.e.play()?.catch?.(() => {});
     }
   },
   bytes() {

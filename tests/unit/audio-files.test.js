@@ -4,8 +4,8 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { L } from "../../src/people/lines.js";
 
-// Written but not recorded yet. The game only offers lines that a voice has.
-const NOT_RECORDED = ["hi2", "ab2"];
+// Every line in lines.js is now recorded and verified.
+const NOT_RECORDED = [];
 
 const AUDIO = path.resolve(import.meta.dirname, "../../public/audio");
 const table = (name) => JSON.parse(fs.readFileSync(path.join(AUDIO, `${name}.json`), "utf8"));
