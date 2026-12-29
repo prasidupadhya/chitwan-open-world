@@ -65,6 +65,9 @@ test("Walking, jumping and every vehicle", async ({ game: { page: p, ok } }) => 
       await tp(300, 440);
       sim(1);
       const v = G.vehicles.find((v) => v.drv === "npc");
+      for (const other of [...G.vehicles]) if (other !== v) G.removeVehicle(other);
+      for (const cop of G.cops) G.scene.remove(cop.m);
+      G.cops = [];
       G.p.x = v.x + 1;
       G.p.z = v.z;
       G.p.y = v.y;

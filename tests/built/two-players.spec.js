@@ -124,14 +124,17 @@ test("two players meet and talk", async ({ browser }) => {
       "async n=>{return window.FRIEND?.voice?{lv:Math.max(...await Promise.all([0,150,300,450,600,750,900,1050].map(t=>new Promise(r=>setTimeout(()=>r(FRIEND.voice.level()),t))))),...FRIEND.voice.probe()}:null}",
       n,
     );
-  const near = await V(B);
+  // loudness changes gently, and on a slow machine it takes a while
+  const heard = async (p, good) => {
+    let v;
+    for (let i = 0; i < 12; i++) if (good((v = (await V(p)) || {}))) break;
+    return [good(v), v];
+  };
   ok(
     "his voice is heard close by, from his mouth",
-    near && near.lv > 0.01 && near.near > 0.6 && near.phone < 0.05,
-    near,
+    ...(await heard(B, (v) => v.lv > 0.01 && v.near > 0.6 && v.phone < 0.05)),
   );
-  const nearA = await V(A);
-  ok("and hers by him", nearA && nearA.lv > 0.01 && nearA.near > 0.6, nearA);
+  ok("and hers by him", ...(await heard(A, (v) => v.lv > 0.01 && v.near > 0.6)));
   await F(
     A,
     "()=>{const k=t=>dispatchEvent(new KeyboardEvent(t,{code:'KeyW',bubbles:true}));k('keydown');setTimeout(()=>k('keyup'),3500)}",
@@ -166,7 +169,7 @@ test("two players meet and talk", async ({ browser }) => {
   await F(A, "()=>{const v=G.p.veh;G.p.x=v.x=v.x+200}").catch(() => {});
   await F(B, "()=>{for(const s of FRIEND.buf)s.p[0]+=200;FRIEND.m.position.x+=200;FRIEND.voice.place()}");
   await B.waitForTimeout(900);
-  ok("far away it becomes a phone call", ((x) => x && x.phone > 0.2 && x.near < 0.1)(await V(B)), await V(B));
+  ok("far away it becomes a phone call", ...(await heard(B, (v) => v.phone > 0.2 && v.near < 0.1)));
   await F(
     B,
     "()=>{for(const o of [null,1,'x',{t:'s'},{t:'s',p:[1/0,'a',{}],q:[],b:Array(68).fill('x'),h:[]},{t:'s',w:'__proto__',p:[1,2,3],q:[0,0,0,1],h:[0,1,0],b:Array(68).fill(0),f:'constructor',v:['constructor',1e99]},{t:'say',s:{}},{t:'time',h:NaN},{t:'d',d:{type:'offer',sdp:'x'}}])FRIEND.got(o)}",

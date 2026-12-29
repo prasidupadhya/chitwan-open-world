@@ -32,6 +32,9 @@ test("Animals walk, attack and carry you", async ({ game: { page: p, ok } }) => 
       sim(0.1);
       a.mad = 0;
       a.daze = 10;
+      // E takes what is nearest: nothing else may stand here
+      for (const v of [...G.vehicles]) G.removeVehicle(v);
+      for (const b of G.animals) if (b !== a && G.dist(b) < 20) b.x += 40;
       G.use();
       const on = G.p.mount === a,
         x = a.x,
@@ -95,6 +98,7 @@ test("Animals walk, attack and carry you", async ({ game: { page: p, ok } }) => 
         VIEW.cam.lookAt(a.x, a.y + 0.8, a.z);
         VIEW.cam.updateMatrixWorld();
         G.attack();
+        sim(0.4, () => a.daze > 0); // the dart flies
         hit = a.daze > 0;
       }
       return hit;
