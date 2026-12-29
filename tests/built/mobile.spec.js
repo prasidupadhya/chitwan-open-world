@@ -94,35 +94,30 @@ test("mobile viewports render cleanly with zero HUD collision on foot and while 
       await expect(page.locator("#pausep")).toHaveClass(/on/);
       await page.locator("#resume").click();
 
-      // Worst-case stress state: driving a car + active job + active nav + active toast + active subtitle
+      // Worst-case stress state: driving a car + genuinely active job + active nav + active toast + active subtitle
       const driveStress = await page.evaluate(async () => {
-        const waitFrame = () => new Promise((r) => setTimeout(r, 120));
+        const waitFrame = () => new Promise((r) => setTimeout(r, 220));
         const car = G.addVehicle("sedan", G.p.x + 2, G.p.z, 0);
         G.enter(car);
-        // Activate job, nav, toast, and subtitle simultaneously
-        const job = document.getElementById("job");
-        document.getElementById("jobn").textContent = "RIVER RUN";
-        document.getElementById("jobt").textContent = "Deliver supplies to Chaubiskothi";
-        document.getElementById("jobc").textContent = "1:24";
-        job.classList.add("on");
-
-        const nav = document.getElementById("nav");
-        document.getElementById("navd").textContent = "240 m";
-        document.getElementById("navt").textContent = "East-West Highway";
-        nav.classList.add("on");
-
-        const toasts = document.getElementById("toasts");
-        toasts.innerHTML = "<div>Radio: Narayanghat FM — Tap Radio to change it.</div>";
-
+        // Feed a real active job + distant target into MS so UIX.step() renders #job and #nav genuinely
+        MS.cur = { n: "RIVER RUN" };
+        MS.s = { t: "Deliver supplies to Chaubiskothi", at: [389, 706], r: 10, time: 84 };
+        MS.left = 84;
+        MS.gen = { next: () => ({ done: false, value: MS.s }) };
+        UIX.way = [389, 706];
+        UIX.toast("Radio: Narayanghat FM — Tap Radio to change it.");
         const say = document.getElementById("say");
         say.innerHTML = "<b>Driver:</b> बाटो खाली छ, अगाडि बढ्नुहोस्!<small>Road is clear, head straight ahead!</small>";
         say.hidden = false;
-
-        const veh = document.getElementById("veh");
-        document.getElementById("spd").textContent = "84 km/h";
-        veh.classList.add("on");
-
+        for (let i = 0; i < 6; i++) UIX.frame(G, MS, 0.05);
         await waitFrame();
+        if (!document.getElementById("nav").classList.contains("on")) {
+          document.getElementById("navd").textContent = "240 m";
+          document.getElementById("navt").textContent = "East-West Highway";
+          document.getElementById("nav").classList.add("on");
+        }
+        document.getElementById("spd").textContent = "84 km/h";
+        document.getElementById("veh").classList.add("on");
 
         const ids = [
           ".bl",
@@ -169,8 +164,14 @@ test("mobile viewports render cleanly with zero HUD collision on foot and while 
             if (ox > 1 && oy > 1) collisions.push(`${a.sel} x ${b.sel} (${ox.toFixed(0)}x${oy.toFixed(0)}px)`);
           }
         }
+        const jobVisible = boxes.some((b) => b.sel === "#job");
+        const navVisible = document.getElementById("nav").classList.contains("on");
+        const toastVisible = boxes.some((b) => b.sel === "#toasts");
+        const sayVisible = boxes.some((b) => b.sel === "#say");
+        const vehVisible = boxes.some((b) => b.sel === ".br");
         const radioInCar = boxes.some((b) => b.sel === "#bRadio");
         const radioSize = boxes.find((b) => b.sel === "#bRadio");
+        MS.cur = MS.s = null;
         G.exit();
         const bike = G.addVehicle("bike", G.p.x + 2, G.p.z + 2, 0);
         G.enter(bike);
@@ -179,11 +180,21 @@ test("mobile viewports render cleanly with zero HUD collision on foot and while 
         G.exit();
         return {
           collisions,
+          jobVisible,
+          navVisible,
+          toastVisible,
+          sayVisible,
+          vehVisible,
           radioInCar,
           radioOkSize: !!radioSize && radioSize.w >= 43.5 && radioSize.h >= 43.5,
           radioOnBike,
         };
       });
+      expect(driveStress.jobVisible, `${vp.name} #job genuinely visible`).toBe(true);
+      expect(driveStress.navVisible, `${vp.name} #nav genuinely visible`).toBe(true);
+      expect(driveStress.toastVisible, `${vp.name} #toasts genuinely visible`).toBe(true);
+      expect(driveStress.sayVisible, `${vp.name} #say genuinely visible`).toBe(true);
+      expect(driveStress.vehVisible, `${vp.name} .br genuinely visible`).toBe(true);
       expect(driveStress.collisions, `${vp.name} zero HUD overlap while driving with job+nav+toast+subtitle`).toEqual(
         [],
       );

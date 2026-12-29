@@ -75,6 +75,8 @@ let vb = null,
   vi = {},
   talk_ = null,
   talkOwner = null,
+  talkSeq = 0,
+  deadTalk = new WeakSet(),
   talkPrio = 0,
   talkEnd = 0,
   activeSfx = 0;
@@ -396,6 +398,8 @@ export const audio = {
     return !!(talk_ && A && A.currentTime < talkEnd);
   },
   stopSpeech(m = null) {
+    if (m) deadTalk.add(m);
+    if (!m || talkOwner === m) talkSeq++;
     if (talk_ && (!m || talkOwner === m)) {
       try {
         talk_.stop();
@@ -407,6 +411,7 @@ export const audio = {
     }
   },
   say(who, key, v = 1, m = null, far = 0, prio = 1) {
+    if (m && deadTalk.has(m)) return -1;
     const q = vi[who]?.[key];
     if (!q || !vb) return 0;
     const now = A ? A.currentTime : 0;
@@ -414,8 +419,10 @@ export const audio = {
       if (prio < talkPrio) return -1;
       if (prio === talkPrio && prio < 3) return -1;
     }
-    const k = who + key,
+    const seq = ++talkSeq,
+      k = who + key,
       go = (b) => {
+        if (seq !== talkSeq || (m && deadTalk.has(m))) return;
         const tNow = A.currentTime;
         if (talk_ && tNow < talkEnd) {
           if (prio < talkPrio || (prio === talkPrio && prio < 3)) return;

@@ -309,14 +309,14 @@
   }
   /* #job sits cleanly below both .bl (with #nav active) and .topbtn; #toasts strictly below #job */
   .touch #job {
-    top: calc(max(6px, env(safe-area-inset-top) + 4px) + 148px);
+    top: calc(max(6px, env(safe-area-inset-top) + 4px) + 160px);
     left: max(8px, calc(env(safe-area-inset-left) + 6px));
     right: max(8px, calc(env(safe-area-inset-right) + 6px));
     max-width: none;
     text-align: center;
   }
   .touch #toasts {
-    top: calc(max(6px, env(safe-area-inset-top) + 4px) + 216px);
+    top: calc(max(6px, env(safe-area-inset-top) + 4px) + 228px);
     left: 50%;
     transform: translateX(-50%);
     width: min(300px, calc(100vw - 24px));

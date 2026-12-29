@@ -19,9 +19,42 @@ test("Overhaul acceptance checks: death, blood, khukuri, spawning, radio, speech
       const stillPresentAt34s = !!ped.dead && !ped.up && ped.sleep <= 0 && G.peds.includes(ped);
       sim(2);
       const neverRevivedAt36s = !!ped.dead && !ped.up && ped.sleep <= 0;
-      return { dead0, ttl0, stillPresentAt34s, neverRevivedAt36s };
+
+      // Non-lethal punch knockdown stands up later and flees; pistol kill stays dead permanently
+      const punched = G.addPed(G.p.x + 2.5, G.p.z, 1);
+      G.how = "fist";
+      G.hurt(punched, 20, G.p.x, G.p.z, "player", 5);
+      const knockedDown = !punched.dead && punched.sleep > 0;
+      sim(5.5);
+      const wokeAndFled = !punched.dead && punched.sleep <= 0 && !punched.up && punched.fear > 0;
+
+      const shot = G.addPed(G.p.x, G.p.z + 3, 1);
+      G.how = "gun";
+      G.hurt(shot, 62, G.p.x, G.p.z, "player", 3.5);
+      const pistolDead = !!shot.dead && shot.sleep <= 0;
+      sim(8);
+      const pistolNeverWoke = !!shot.dead && !shot.up && shot.sleep <= 0;
+
+      return {
+        dead0,
+        ttl0,
+        stillPresentAt34s,
+        neverRevivedAt36s,
+        knockedDown,
+        wokeAndFled,
+        pistolDead,
+        pistolNeverWoke,
+      };
     },
-    (r) => r.dead0 && r.ttl0 >= 35 && r.stillPresentAt34s && r.neverRevivedAt36s,
+    (r) =>
+      r.dead0 &&
+      r.ttl0 >= 35 &&
+      r.stillPresentAt34s &&
+      r.neverRevivedAt36s &&
+      r.knockedDown &&
+      r.wokeAndFled &&
+      r.pistolDead &&
+      r.pistolNeverWoke,
   );
 
   await T(
@@ -137,11 +170,23 @@ test("Overhaul acceptance checks: death, blood, khukuri, spawning, radio, speech
       // Killing an NPC mid-speech stops their speech immediately
       const victim = G.addPed(G.p.x + 2, G.p.z + 1.5, 1);
       audio.init?.();
-      G.talk.line(victim, ["नमस्ते", "Namaste"], "hi1");
-      await new Promise((r) => setTimeout(r, 250));
+      G.talk.o = victim;
+      const k1 = G.talk.by("hi");
+      G.talk.line(victim, ["नमस्ते", "Namaste"], k1);
+      const t0 = performance.now();
+      while (!audio.speechActive() && performance.now() - t0 < 2000) await new Promise((r) => setTimeout(r, 30));
       const speakingBefore = audio.speechActive();
       G.hurt(victim, 200, G.p.x, G.p.z, "player", 3);
       const speakingAfter = audio.speechActive();
+
+      // Killing an NPC immediately (0ms) while audio is still decoding cancels pending speech
+      const victim2 = G.addPed(G.p.x - 2, G.p.z + 1.5, 1);
+      G.talk.o = victim2;
+      const k2 = G.talk.by("hi");
+      G.talk.line(victim2, ["नमस्ते", "Namaste"], k2);
+      G.hurt(victim2, 200, G.p.x, G.p.z, "player", 3);
+      await new Promise((r) => setTimeout(r, 400));
+      const pendingSpeechPlayed = audio.speechActive();
 
       // At 2:00 AM, morning greeting hi11 must not be selected
       G.time = 2.0;
@@ -162,6 +207,7 @@ test("Overhaul acceptance checks: death, blood, khukuri, spawning, radio, speech
         deadSpoke: deadLine[2] > 0,
         speakingBefore,
         speakingAfter,
+        pendingSpeechPlayed,
         morningAt2AM,
         namasteRatio: +(namaste / 40).toFixed(2),
         uniqueGreetings: seen.size,
@@ -171,6 +217,7 @@ test("Overhaul acceptance checks: death, blood, khukuri, spawning, radio, speech
       !r.deadSpoke &&
       r.speakingBefore &&
       !r.speakingAfter &&
+      !r.pendingSpeechPlayed &&
       r.morningAt2AM === 0 &&
       r.namasteRatio < 0.35 &&
       r.uniqueGreetings >= 4,
