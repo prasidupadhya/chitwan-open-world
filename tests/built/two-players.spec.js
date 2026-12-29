@@ -172,7 +172,7 @@ test("two players meet and talk", async ({ browser }) => {
   ok("far away it becomes a phone call", ...(await heard(B, (v) => v.phone > 0.2 && v.near < 0.1)));
   await F(
     B,
-    "()=>{for(const o of [null,1,'x',{t:'s'},{t:'s',p:[1/0,'a',{}],q:[],b:Array(68).fill('x'),h:[]},{t:'s',w:'__proto__',p:[1,2,3],q:[0,0,0,1],h:[0,1,0],b:Array(68).fill(0),f:'constructor',v:['constructor',1e99]},{t:'say',s:{}},{t:'time',h:NaN},{t:'d',d:{type:'offer',sdp:'x'}}])FRIEND.got(o)}",
+    "()=>{for(const o of [null,1,'x',{t:'s'},{t:'s',p:[1/0,'a',{}],q:[],b:Array(68).fill('x'),h:[]},{t:'s',w:'__proto__',p:[1,2,3],q:[0,0,0,1],h:[0,1,0],b:Array(68).fill(0),f:'constructor',v:['constructor',1e99]},{t:'say',s:{}},{t:'time',h:NaN},{t:'d',d:{type:'offer',sdp:'x'}}])FRIEND.got(o);FRIEND.buf=FRIEND.buf.slice(-1);FRIEND.step(0.016)}",
   );
   await B.waitForTimeout(500);
   ok(

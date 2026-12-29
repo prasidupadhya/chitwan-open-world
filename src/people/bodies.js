@@ -32,7 +32,7 @@ export async function loadRest() {
   WAIT.clear();
 }
 export const folkIds = () => (H ? Object.keys(H) : []),
-  hasFolk = (id) => !!H?.[id];
+  hasFolk = (id) => !!H && Object.hasOwn(H, id);
 const PAR = {
     chest: "hip",
     head: "chest",
