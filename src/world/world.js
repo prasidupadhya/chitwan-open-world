@@ -740,11 +740,19 @@ export function buildWorld(W, far, io) {
           b.h = 8.3;
         }
         /* the airport terminal has its own model (landmarks.js) */
-        if (hyp(cx - 7808.3, cz - 11870) < 12 || hyp(cx + 127, cz + 1316.8) < 8) {
+        if (
+          hyp(cx - 7808.3, cz - 11870) < 12 ||
+          hyp(cx + 127, cz + 1316.8) < 8 ||
+          hyp(cx - 232.3, cz - 130.6) < 10 ||
+          hyp(cx + 113.7, cz + 408.5) < 10 ||
+          hyp(cx - 1717.2, cz + 1983.8) < 6
+        ) {
           o += 6 + m * 4;
           continue;
         }
-        /* Tharu Cultural Museum and Harihar Mandir have their own models */
+        /* Hand-built landmarks replace their generic OSM boxes */
+        if (hyp(cx - 983.8, cz - 698.9) < 12) b.col = [212, 134, 114];
+        /* Bharatpur Hospital coral-terracotta tone from Street View */
         b.top = b.y + b.h;
         T.blds.push(b);
         o += 6 + m * 4;

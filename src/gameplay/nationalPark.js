@@ -251,7 +251,7 @@ export class Park {
       G.box(X, y - 0.1, Z, 13, 0.16, 5.8, 0, U, [0.6, 0.57, 0.52]);
       for (const a of [-4, 0, 4]) G.box(X + a, y, Z - 1.4, 0.2, 1.5, 0.2, 0, U, dark);
     }
-    o.add(G.mesh(view.wallMat));
+    o.add(G.mesh(view.solid));
     return o;
   }
   ponds(x, z) {

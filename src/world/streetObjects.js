@@ -14,12 +14,24 @@ import {
   tandiRhinoChowk,
   tharuCulturalMuseum,
 } from "./chitwanLandmarks.js";
+import {
+  bharatpurHospitalGate,
+  cgLandmarkMall,
+  ganeshsthanMandir,
+  klMallTower,
+  narayaniGantry,
+} from "./cityLandmarks.js";
 import { K, uvCell } from "./facadeTextures.js";
 import {
+  BHARATPUR_HOSP,
   BUDDHA,
+  CG_LANDMARK,
   CHOWK,
   EBC_SITE,
+  GANESHSTHAN,
   HARIHAR,
+  KL_MALL,
+  NARAYANI_GANTRY,
   RAPTI_GHAT,
   SAURAHA_RHINO,
   TANDI_RHINO,
@@ -428,6 +440,35 @@ export const StreetObjects = {
       { x: BUDDHA.x, z: BUDDHA.z, r: 800, keep: 1, build: () => (this.buddha ||= narayaniBuddha(this, w)).G },
       { x: -358, z: -1294, r: 700, keep: 1, build: () => (this.seaBeach ||= narayaniSeaBeach(this, w)).G },
       { x: HARIHAR.x, z: HARIHAR.z, r: 700, keep: 1, build: () => (this.harihar ||= hariharMandir(this, w)).G },
+      {
+        x: NARAYANI_GANTRY.x,
+        z: NARAYANI_GANTRY.z,
+        r: 750,
+        keep: 1,
+        build: () => (this.narayaniGantry ||= narayaniGantry(this, w)).G,
+      },
+      { x: KL_MALL.x, z: KL_MALL.z, r: 750, keep: 1, build: () => (this.klMall ||= klMallTower(this, w)).G },
+      {
+        x: CG_LANDMARK.x,
+        z: CG_LANDMARK.z,
+        r: 800,
+        keep: 1,
+        build: () => (this.cgLandmark ||= cgLandmarkMall(this, w)).G,
+      },
+      {
+        x: GANESHSTHAN.x,
+        z: GANESHSTHAN.z,
+        r: 700,
+        keep: 1,
+        build: () => (this.ganeshsthan ||= ganeshsthanMandir(this, w)).G,
+      },
+      {
+        x: BHARATPUR_HOSP.x,
+        z: BHARATPUR_HOSP.z,
+        r: 700,
+        keep: 1,
+        build: () => (this.bharatpurHosp ||= bharatpurHospitalGate(this, w)).G,
+      },
       {
         x: CHITRASARI.x,
         z: CHITRASARI.z,

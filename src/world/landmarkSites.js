@@ -8,6 +8,11 @@ export const THARU_MUSEUM = { x: 7811, z: 11870 };
 export const RAPTI_GHAT = { x: 6394, z: 12708 };
 export const HARIHAR = { x: -127, z: -1316.8 };
 export const EBC_SITE = { x: 3400, z: 11806 };
+export const CG_LANDMARK = { x: 242, z: 125 };
+export const KL_MALL = { x: -113.7, z: -408.5 };
+export const NARAYANI_GANTRY = { x: -506.6, z: -1044, yaw: -2.576 };
+export const GANESHSTHAN = { x: 1717.2, z: -1983.8 };
+export const BHARATPUR_HOSP = { x: 987, z: 711 };
 export const FIELD = [
   [-162, 668],
   [-161, 736],
@@ -64,6 +69,9 @@ export const noPole = (x, z) =>
   Math.hypot(x - THARU_MUSEUM.x, z - THARU_MUSEUM.z) < 18 ||
   Math.hypot(x - RAPTI_GHAT.x, z - RAPTI_GHAT.z) < 16 ||
   Math.hypot(x - HARIHAR.x, z - HARIHAR.z) < 15 ||
+  Math.hypot(x - GANESHSTHAN.x, z - GANESHSTHAN.z) < 12 ||
+  Math.hypot(x - NARAYANI_GANTRY.x, z - NARAYANI_GANTRY.z) < 12 ||
+  Math.hypot(x - (BHARATPUR_HOSP.x + 10), z - (BHARATPUR_HOSP.z + 2)) < 9 ||
   inside(YARD, x, z);
 export const noTree = (x, z) =>
   Math.hypot(x - CHOWK.x, z - CHOWK.z) < 26 ||
@@ -75,6 +83,7 @@ export const noTree = (x, z) =>
   Math.hypot(x - RAPTI_GHAT.x, z - RAPTI_GHAT.z) < 18 ||
   Math.hypot(x - HARIHAR.x, z - HARIHAR.z) < 16 ||
   Math.hypot(x - EBC_SITE.x, z - EBC_SITE.z) < 28 ||
+  Math.hypot(x - GANESHSTHAN.x, z - GANESHSTHAN.z) < 10 ||
   inside(APRON, x, z) ||
   inside(
     [
@@ -122,6 +131,7 @@ export const PAVED = [
   ring(CHITRASARI.x, CHITRASARI.z, 15),
   ring(HARIHAR.x, HARIHAR.z, 14),
   ring(EBC_SITE.x, EBC_SITE.z, 26),
+  ring(GANESHSTHAN.x, GANESHSTHAN.z, 10),
   [
     [363, 1054],
     [380, 1043],
