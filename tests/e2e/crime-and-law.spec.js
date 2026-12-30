@@ -97,6 +97,29 @@ test("What counts as a crime, and who sees it", async ({ game: { page: p, ok } }
     (x) => x[0] && x[1] === 0 && x[2] === 1,
   );
   await T(
+    "two slow cuts: the wounded person cannot run away, falls and dies on the ground",
+    async () => {
+      await fresh();
+      const v = stand(G.p.x, G.p.z + 1.1),
+        hit = () => {
+          G.p.yaw = Math.atan2(v.x - G.p.x, v.z - G.p.z);
+          G.attack();
+        };
+      v.stay = 0;
+      hit();
+      sim(1.8);
+      const far = G.dist(v),
+        up = !v.dead && !(v.sleep > 0);
+      hit();
+      sim(1.2);
+      const down = v.sleep > 0;
+      sim(8);
+      const head = v.m.userData.rag.p[0].y - v.y;
+      return [far, up, down, !!v.dead, head, G.kills];
+    },
+    (x) => x[0] < 2.4 && x[1] && x[2] && x[3] && x[4] < 0.6 && x[5] > 0.5,
+  );
+  await T(
     "same with nobody around: nobody reports it",
     async () => {
       await fresh();

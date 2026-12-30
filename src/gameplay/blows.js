@@ -1,11 +1,13 @@
 // What a blow does to a person. Someone in the street has 60 health, a police officer 90.
 const PUNCH = 4,
   KICK = 5,
-  BLADE = 18, // the fourth cut kills
+  BLADE = 20, // the third cut kills
   BULLET = 45; // the second bullet kills
 
 export const BLEEDS_AT = 5, // the punch that makes a nose bleed
-  OUT_AT = 9; // the punch that knocks somebody out for a while
+  OUT_AT = 9, // the punch that knocks somebody out for a while
+  COLLAPSES_AT = 20, // with so little health left a cut brings somebody down for good
+  BLEEDS_FOR = 6; // seconds until they are dead
 
 export const fistDamage = (kick) => (kick ? KICK : PUNCH);
 export const bladeDamage = () => BLADE;

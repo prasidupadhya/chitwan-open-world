@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { audio } from "../audio/audio.js";
 import { GUN } from "./ballistics.js";
-import { BLEEDS_AT, bladeDamage, fistDamage, punched } from "./blows.js";
+import { BLEEDS_AT, BLEEDS_FOR, COLLAPSES_AT, bladeDamage, fistDamage, punched } from "./blows.js";
 import { getUp, ragStep, ragdoll, rise } from "../people/falling.js";
 import { gait, hitReact } from "../people/motion.js";
 import { posePerson } from "../people/poses.js";
@@ -73,7 +73,7 @@ export const Fighting = {
       if (o.dead || (o.s && !o.on)) continue;
       const dx = o.x - p.x,
         dz = o.z - p.z,
-        d = hyp(dx, dz) - (o.s?.r || 0);
+        d = hyp(dx, dz) - (o.s?.r || 0) - (o.cut > 0 ? 0.8 : 0); // rather the one who is wounded already
       if (d < bd && (d < 0.9 || (dx * F[0] + dz * F[1]) / hyp(dx, dz) > 0.4)) {
         bd = d;
         b = o;
@@ -86,7 +86,7 @@ export const Fighting = {
       this.hitY = F.h;
       this.floor = F.f || p.atk.n % 5 === 3;
       const d = b.s ? (bl ? 62 : F.f ? 24 : 17) : bl ? bladeDamage() : fistDamage(F.f);
-      this.hurt(b, d, p.x, p.z, "player", bl ? 2.8 : F.f ? 4.2 : 2.6);
+      this.hurt(b, d, p.x, p.z, "player", bl ? 1.6 : F.f ? 4.2 : 2.6);
       p.atk.stop = bl ? 0.07 : 0.05;
       this.addShake(bl ? 0.1 : 0.08);
     }
@@ -236,6 +236,7 @@ export const Fighting = {
     // for good: nothing may make this person stand, walk or talk again
     o.dead = 1;
     o.ttl = 35;
+    o.hp = o.dying = 0;
     o.sleep = o.up = o.stun = o.moan = o.foe = o.talk = o.speak = o.fear = 0;
     o.post = null;
     o.meal?.end(1);
@@ -250,13 +251,16 @@ export const Fighting = {
     if (o.dead || o.sleep > 0) {
       if (o.ttl !== undefined) o.ttl -= dt;
       if (o.lies) return true;
-      if (o.dead && o.cut && u.rag?.t > 0.9) {
+      if ((o.dead || o.dying) && o.cut && u.rag?.t > 0.9) {
         // the blood runs out where the chest lies
         const c = u.rag.p[1];
         this.pool(c.x, o.y + 0.3, c.z, 1.5 + R() * 0.5);
         o.cut = 0;
       }
-      if (!o.dead) o.sleep -= dt;
+      if (!o.dead) {
+        o.sleep = o.dying ? 99 : o.sleep - dt;
+        if (o.dying && (o.dying -= dt) <= 0) this.killed(o, "player");
+      }
       if (!u.rag) this.topple(o, o.kx, 0.3, o.kz, { y: 1.2, x: (R() - 0.5) * 2, z: (R() - 0.5) * 2 });
       if (this.roll(o, dt) && o.dead) {
         // from here on this body costs nothing: see rest()
@@ -335,7 +339,8 @@ export const Fighting = {
       dies = !o.hp,
       down = o.sleep > 0,
       slap = this.how === "fist" && by === "player",
-      fist = slap && !o.s ? punched(o) : null;
+      fist = slap && !o.s ? punched(o) : null,
+      collapses = this.how === "blade" && !o.s && !o.thief && !dies && o.hp <= COLLAPSES_AT;
     this.hitY = 0;
     o.kx = (dx / l) * push;
     o.kz = (dz / l) * push;
@@ -343,10 +348,10 @@ export const Fighting = {
       const S = Math.sin(o.yaw),
         C = Math.cos(o.yaw),
         strong = push > 4.5,
-        punchDown = this.how === "fist" && !dies && (strong || fist?.out || (this.floor && R() < 0.7));
+        falls = collapses || (this.how === "fist" && !dies && (strong || fist?.out || (this.floor && R() < 0.7)));
       hitReact(o.m, (dx * C - dz * S) / l, (dx * S + dz * C) / l, clamp(push * 2.2, 3, 9), hy > 1.3);
-      o.stun = 0.35 + push * 0.06;
-      if (dies || punchDown) {
+      o.stun = this.how === "blade" ? 1.1 : 0.35 + push * 0.06; // a cut stops people where they are
+      if (dies || falls) {
         const car = this.how === "car",
           f = car ? push * 0.72 : push * 0.5;
         this.topple(o, (dx / l) * f, car ? push * 0.2 : 0.6, (dz / l) * f, {
@@ -359,6 +364,10 @@ export const Fighting = {
       }
     }
     if (fist?.out && !dies) o.sleep = Math.max(o.sleep || 0, o.foe ? 90 : 14); // also somebody who was on the ground already
+    if (collapses) {
+      o.dying ||= BLEEDS_FOR;
+      o.sleep = 99;
+    }
     this.floor = 0;
     {
       const y = o.y + (down ? 0.3 : o.s ? Math.min(hy, o.s.seat || 0.6) : hy),
@@ -380,7 +389,7 @@ export const Fighting = {
         if (o.blows === BLEEDS_AT || o.blows === BLEEDS_AT + 3) this.nose(o);
       }
       if (deep && !o.s) {
-        o.cut = 12;
+        o.cut = 40;
         if (this.how === "blade") this.mark(o, y, X, Z, 0.34, 0.16);
         else if (this.how === "gun") {
           this.mark(o, y, X, Z, 0.2, 0.26);
@@ -418,28 +427,30 @@ export const Fighting = {
       }
       if (R() < 0.5) audio.play(dies || R() < 0.6 ? "gasp" : "scream", this.vol(o));
     }
-    if (dies) {
+    if (dies) this.killed(o, by);
+  },
+
+  killed(o, by) {
+    if (o.s) {
+      o.dead = 1;
+      o.ttl = 14;
+    } else this.perish(o);
+    if (by === "player") {
       if (o.s) {
-        o.dead = 1;
-        o.ttl = 14;
-      } else this.perish(o);
-      if (by === "player") {
-        if (o.s) {
-          this.onKill?.(o);
-          if (["tiger", "rhino", "elephant", "wildeleph", "leopard", "gharial", "bear", "gaur"].includes(o.k)) {
-            this.wanted(2);
-            this.pay(-50000, "Wildlife fine");
-            this.ui.toast("Killing protected wildlife: heavy fine, and the police are coming.");
-          }
-        } else {
-          if (o.cop) this.wanted(3);
-          else if (this.how === "fist") this.offence(1, o, false);
-          else {
-            this.kills = Math.floor(this.kills + 1);
-            this.offence(this.kills > 7 ? 4 : this.kills > 4 ? 3 : this.kills > 1 ? 2 : 1, o);
-          }
-          this.drop(o.x, o.z, o.cop ? "gun" : "cash");
+        this.onKill?.(o);
+        if (["tiger", "rhino", "elephant", "wildeleph", "leopard", "gharial", "bear", "gaur"].includes(o.k)) {
+          this.wanted(2);
+          this.pay(-50000, "Wildlife fine");
+          this.ui.toast("Killing protected wildlife: heavy fine, and the police are coming.");
         }
+      } else {
+        if (o.cop) this.wanted(3);
+        else if (this.how === "fist") this.offence(1, o, false);
+        else {
+          this.kills = Math.floor(this.kills + 1);
+          this.offence(this.kills > 7 ? 4 : this.kills > 4 ? 3 : this.kills > 1 ? 2 : 1, o);
+        }
+        this.drop(o.x, o.z, o.cop ? "gun" : "cash");
       }
     }
   },

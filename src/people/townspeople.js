@@ -255,10 +255,10 @@ export const Townspeople = {
         this.walker(
           o,
           dt,
-          o.cut > 0 ? 3.2 : 5.6,
+          o.cut > 0 ? 1.5 : 5.6, // wounded people only limp away
           Math.atan2(o.x - p.x, o.z - p.z) + Math.sin(o.walk * 0.2 + o.sp * 9) * 0.5,
         );
-        posePerson(o.m, "walk", o.walk, o.v);
+        posePerson(o.m, "walk", o.walk, o.v, o.cut > 0 ? { crouch: 0.2 } : undefined);
         o.ri = undefined;
         continue;
       }

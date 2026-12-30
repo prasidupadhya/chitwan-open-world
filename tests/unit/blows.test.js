@@ -11,8 +11,8 @@ test("a person dies of the second bullet, a police officer too, and of one in th
   expect(hits(60, bulletDamage("head"))).toBe(1);
 });
 
-test("a khukuri needs four cuts", () => {
-  expect(hits(60, bladeDamage())).toBe(4);
+test("a khukuri needs three cuts", () => {
+  expect(hits(60, bladeDamage())).toBe(3);
 });
 
 test("four punches draw no blood, the fifth does, the ninth knocks out, and none of them kills", () => {
