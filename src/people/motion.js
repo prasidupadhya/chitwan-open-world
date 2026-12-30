@@ -827,17 +827,20 @@ function hang(o) {
     B = u.B,
     h = B.hr;
   if (!h) return;
-  const e = o.matrixWorld.elements,
-    P = (u.hp ||= { x: e[12], y: e[13], z: e[14], vx: 0, vz: 0, vy: 0, a: 0, b: 0, da: 0, db: 0 }),
+  // the place in this step, not in the last picture: that lies between two steps, and the hair would be torn about
+  const q = o.parent?.parent?.parent ? o.parent : o, // in a vehicle the vehicle moves
+    { x, y, z } = q.position,
+    yaw = q.rotation.y,
+    P = (u.hp ||= { x, y, z, vx: 0, vz: 0, vy: 0, a: 0, b: 0, da: 0, db: 0 }),
     dt = Math.max(M.dt, 0.001),
-    c = e[10],
-    s = e[8],
-    vx = (e[12] - P.x) / dt,
-    vz = (e[14] - P.z) / dt,
-    vy = (e[13] - P.y) / dt;
-  P.x = e[12];
-  P.y = e[13];
-  P.z = e[14];
+    c = Math.cos(yaw),
+    s = Math.sin(yaw),
+    vx = (x - P.x) / dt,
+    vz = (z - P.z) / dt,
+    vy = (y - P.y) / dt;
+  P.x = x;
+  P.y = y;
+  P.z = z;
   if (Math.hypot(vx, vz, vy) > 60) {
     P.vx = P.vz = P.vy = 0;
     return;
@@ -858,10 +861,10 @@ function hang(o) {
     n = Math.max(1, Math.ceil(dt / 0.012)),
     d = dt / n;
   for (let i = 0; i < n; i++) {
-    P.da += (-w2 * (P.a - clamp(-tilt * 0.85 + wind, -0.12, 1.2)) - fz * -3.2 - 5.2 * P.da) * d;
-    P.db += (-w2 * P.b - fx * 3.2 - 5.2 * P.db) * d;
-    P.a = clamp(P.a + P.da * d, -0.1, 1.35);
-    P.b = clamp(P.b + P.db * d, -0.7, 0.7);
+    P.da += (-w2 * (P.a - clamp(-tilt * 0.85 + wind, -0.12, 0.6)) + fz * 1.6 - 5.2 * P.da) * d;
+    P.db += (-w2 * P.b - fx * 1.4 - 5.2 * P.db) * d;
+    P.a = clamp(P.a + P.da * d, -0.1, 0.8);
+    P.b = clamp(P.b + P.db * d, -0.35, 0.35);
   }
   if (P.a <= -0.1) P.da = Math.max(0, P.da);
   h.rotation.set(P.a, 0, P.b);
