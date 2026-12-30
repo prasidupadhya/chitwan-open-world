@@ -17,6 +17,7 @@ for (const [graphics, preset] of [
         const { wetU } = await import("/src/render/filmLook.js");
         const { glassU } = await import("/src/render/windscreen.js");
         const { gfx, scene, bg, renderer } = VIEW;
+        gfx.frame = 99; // the clock is made up: the game must not find itself too slow and drop the mirror
         const road = G.w.nearestRoad(-300, -745, 2);
         const weather = (wet, rain) => {
           Object.assign(G.weather, { rain, wet, cloud: rain ? 1 : 0.1, bolt: 99 });
