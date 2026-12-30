@@ -50,7 +50,7 @@ test("Going in, ordering, eating, buying, leaving", async ({ game: { page: p, ok
         .filter((q) => q.k === "eat" && q.n !== "KFC")
         .find(
           (q) =>
-            G.places.menu(q).L[0].id === "dal" &&
+            G.places.menu(q).L.some((dish) => dish.id === "dal") &&
             !G.places.list.some((o) => o !== q && Math.hypot(o.x - q.x, o.z - q.z) < 4),
         );
       await goto(q);

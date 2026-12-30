@@ -3,6 +3,7 @@
 import "../render/fog.js";
 import * as THREE from "three";
 import { FILE } from "../engine/assets.js";
+import { underway } from "../engine/loading.js";
 import { picture } from "../engine/pictures.js";
 import { wetU } from "../render/filmLook.js";
 import { release } from "../render/release.js";
@@ -112,7 +113,8 @@ const STAYS = new Set(
 // Fetches and unpacks a picture, three tries.
 const imageLoader = () => {
   const loader = {
-    img: async (u, o = {}) => {
+    img: (u, o) => underway(loader.fetch(u, o)),
+    fetch: async (u, o = {}) => {
       for (let i = 0; ; i++)
         try {
           const r = await fetch(FILE(u));
@@ -332,6 +334,10 @@ export class Scene3D {
   settled(r = 130) {
     return !!this.want && !this.jobs.length && !this.want.some((a) => a[0] < r && !this.nearC.has(a[1]));
   } // is the street around the player built?
+  /** How much of the scenery around the place of the last `update` stands, from 0 to 1. */
+  get share() {
+    return this.want?.length ? this.want.filter((a) => this.nearC.has(a[1])).length / this.want.length : 0;
+  }
   update(x, z, dt) {
     const { w, q } = this;
     clock.value += dt;
@@ -339,6 +345,7 @@ export class Scene3D {
     w.stream(x, z);
     w.pump(this.rush ? 40 : 2);
     if (hyp(x - this.hx, z - this.hz) > 2500) this.ridge(x, z);
+    let built = false;
     if ((this.tick = (this.tick | 0) + 1) % 10 === 0 || !this.want || this.rush) {
       const W = [];
       for (const T of w.tiles.values()) {
@@ -362,7 +369,9 @@ export class Scene3D {
         } else m.set(e[1], e);
       }
       this.want = [...m.values()].sort((a, b) => a[0] - b[0]);
-      for (const k of [...this.nearC.keys()]) if (gapOf(k, x, z) > q.near + 90) this.dropNear(k);
+      const { keep } = this; // a second place where everything stays built: where the game starts, while the title is on
+      for (const k of [...this.nearC.keys()])
+        if (gapOf(k, x, z) > q.near + 90 && !(keep && gapOf(k, keep.x, keep.z) < q.near + 90)) this.dropNear(k);
       for (const [k, o] of this.lum)
         if (hyp(-2048 + (o.i + 0.5) * 512 - x, -2560 + (o.j + 0.5) * 512 - z) > 1300) {
           o.t?.dispose();
@@ -374,6 +383,7 @@ export class Scene3D {
         const d = hyp(p.x - x, p.z - z);
         if (d < p.r && !p.o && w.ready(p.x, p.z) | (d < p.r * 0.4)) {
           p.o = p.build();
+          built = true;
           if (q.thin)
             p.o.traverse((o) => {
               const g = o.geometry;
@@ -392,7 +402,7 @@ export class Scene3D {
           this.scene.add(p.o);
           p.on?.(p.o);
           break;
-        } else if (p.o && d > p.r * 1.35 + 100) {
+        } else if (p.o && d > p.r * 1.35 + 100 && !(keep && hyp(p.x - keep.x, p.z - keep.z) < p.r * 1.35 + 100)) {
           this.scene.remove(p.o);
           p.off?.(p.o);
           p.o.traverse((o) => {
@@ -435,7 +445,7 @@ export class Scene3D {
       this.thinOut(x, z);
       this.parkStep?.(x, z);
     }
-    this.busy = !!n || this.jobs.length > 0 || w.jobs.length > 0;
+    this.busy = !!n || built || this.jobs.length > 0 || w.jobs.length > 0;
     const sy = w.height(x, z);
     this.gfx.step(x, z);
     this.scene.fog.far = this.skyU.fogK.value.y = lerp(this.skyU.fogK.value.y, Math.min(sy, 330), 0.05);

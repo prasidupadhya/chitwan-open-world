@@ -16,7 +16,7 @@ const SAVED = {
   ],
   wardrobe: { own: ["red", "white", "home"], wear: "white", who: "saurav" },
 };
-const ready = (page) => page.waitForFunction("window.G", null, { timeout: 60_000 });
+const ready = (page) => page.waitForFunction("window.G", null, { timeout: 150_000 });
 
 test.use({ launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] } });
 
@@ -94,27 +94,55 @@ test("old saves, sound and the offline start", async ({ context }) => {
   server.close();
 });
 
-test("Play can be pressed before everything has arrived", async ({ page }) => {
-  const server = await serveDist({ hold: /people-full|audio\/(sounds|voices)/ });
+test("The loading bar tells the truth", async ({ page }) => {
+  const server = await serveDist({ hold: /people-full|audio\/voices/ });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(server.url);
-  await page.waitForFunction(() => window.G && !document.getElementById("go").hidden, null, { timeout: 60_000 });
-  await page.evaluate(async () => {
-    VIEW.renderer.render = () => {};
-    document.getElementById("play").click();
-    await G.w.ensure(-474, -905);
-    Object.assign(G.p, { x: -474, z: -905, y: G.w.surface(-474, -905, 1e4) });
-    for (let i = 0; i < 5; i++) G.addPed(G.p.x + 2 + i, G.p.z + 2);
+  await page.addInitScript(() => {
+    window.shown = [];
+    new MutationObserver(() => {
+      const percent = parseInt(document.getElementById("lt")?.textContent.match(/(\d+)%/)?.[1]);
+      if (percent >= 0 && percent !== window.shown.at(-1)) window.shown.push(percent);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
   });
-  await page.waitForTimeout(700);
-  const most = () =>
-    page.evaluate(() =>
-      Math.max(...G.peds.filter((o) => G.dist(o) < 14).map((o) => o.m.userData.mesh.geometry.index.count / 3)),
-    );
-  expect(await most(), "light bodies at first").toBeLessThan(2000);
+  await page.goto(server.url);
+  await page.waitForTimeout(8000);
+  const now = () => page.evaluate(() => [window.shown.at(-1), document.getElementById("go").hidden]);
+  const [percent, closed] = await now();
+  expect(closed, "no menu while two files are missing").toBe(true);
+  expect(percent).toBeLessThan(80);
+
   server.release();
-  await expect.poll(most, { message: "full bodies while you play", timeout: 20_000 }).toBeGreaterThan(3000);
+  await page.waitForFunction(() => window.G && !document.getElementById("go").hidden, null, { timeout: 150_000 });
+  const shown = await page.evaluate(() => window.shown);
+  expect(shown.at(-1)).toBe(100);
+  expect(shown).toEqual([...shown].sort((a, b) => a - b));
+
+  // what the first minute needs is there: nothing is fetched any more, and the street stands
+  const before = await page.evaluate(() => performance.getEntriesByType("resource").length);
+  const first = await page.evaluate(async () => {
+    document.getElementById("play").click();
+    VIEW.want = null;
+    VIEW.update(G.p.x, G.p.z, 0.016);
+    const lightest = Math.min(
+      ...G.peds.filter((o) => G.dist(o) < 14).map((o) => o.m.userData.mesh.geometry.index.count / 3),
+    );
+    return { street: VIEW.settled(VIEW.q.near), lightest, naked: G.peds.some((o) => !o.m.userData.mesh.material.map) };
+  });
+  expect(first.street, "every house around the player stands").toBe(true);
+  expect(first.lightest, "full bodies").toBeGreaterThan(2000);
+  expect(first.naked, "everybody is dressed").toBe(false);
+  await page.waitForTimeout(1500);
+  const late = await page.evaluate(
+    (from) =>
+      performance
+        .getEntriesByType("resource")
+        .slice(from)
+        .map((entry) => entry.name)
+        .filter((name) => !name.includes("/music/")),
+    before,
+  );
+  expect(late, "nothing is fetched after 100%").toEqual([]);
   expect(errors).toEqual([]);
   server.close();
 });

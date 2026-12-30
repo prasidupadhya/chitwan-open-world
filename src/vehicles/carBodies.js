@@ -492,8 +492,8 @@ function bmx() {
 }
 const makers = { scooter, duke: bike, bike, bmx };
 let VH, VD; // vehicles modelled in Blender (scripts/vehicles/model_vehicles.py), with the soft shade of gaps, sills and arches stored per point
-export async function loadVehicles() {
-  const b = await bin("models/vehicles.bin"),
+export async function loadVehicles(seen) {
+  const b = await bin("models/vehicles.bin", seen),
     n = new DataView(b).getUint32(0, true);
   VH = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
   VD = [b, 4 + n];

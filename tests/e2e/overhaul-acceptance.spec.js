@@ -211,12 +211,14 @@ test("Overhaul acceptance checks: death, blood, khukuri, spawning, radio, speech
       audio.init?.();
       G.talk.o = victim;
       const k1 = G.talk.by("hi");
+      audio.stopSpeech(); // whoever saw the first one die is still shouting
       G.talk.line(victim, ["नमस्ते", "Namaste"], k1);
       const t0 = performance.now();
-      while (!audio.speechActive() && performance.now() - t0 < 2000) await new Promise((r) => setTimeout(r, 30));
-      const speakingBefore = audio.speechActive();
+      while (!audio.speechActive(victim.m) && performance.now() - t0 < 2000)
+        await new Promise((r) => setTimeout(r, 30));
+      const speakingBefore = audio.speechActive(victim.m);
       G.hurt(victim, 200, G.p.x, G.p.z, "player", 3);
-      const speakingAfter = audio.speechActive();
+      const speakingAfter = audio.speechActive(victim.m);
 
       // Killing an NPC immediately (0ms) while audio is still decoding cancels pending speech
       const victim2 = G.addPed(G.p.x - 2, G.p.z + 1.5, 1);
@@ -225,7 +227,7 @@ test("Overhaul acceptance checks: death, blood, khukuri, spawning, radio, speech
       G.talk.line(victim2, ["नमस्ते", "Namaste"], k2);
       G.hurt(victim2, 200, G.p.x, G.p.z, "player", 3);
       await new Promise((r) => setTimeout(r, 400));
-      const pendingSpeechPlayed = audio.speechActive();
+      const pendingSpeechPlayed = audio.speechActive(victim2.m);
 
       // At 2:00 AM, morning greeting hi11 must not be selected
       G.time = 2.0;

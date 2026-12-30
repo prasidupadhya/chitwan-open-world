@@ -19,6 +19,10 @@ export let A,
   songs = {},
   wait = new Map();
 
+let early = null;
+/** Turns a recording into sound. Before the first click a browser gives no sound card, but it does decode. */
+const decode = (bytes) => (A || (early ||= new OfflineAudioContext(1, 1, SR))).decodeAudioData(bytes);
+
 const cut = (k) => {
   const e = index[k];
   return pack.slice(e[0], e[0] + e[1]).arrayBuffer();
@@ -37,7 +41,7 @@ export function get(k) {
   wait.set(
     k,
     cut(k)
-      .then((b) => A.decodeAudioData(b))
+      .then(decode)
       .then(
         (b) => {
           B.set(k, b);
@@ -51,6 +55,33 @@ export function get(k) {
   );
   return null;
 }
+
+// heard in the first minutes: decoded before the game starts, everything else when it is first wanted
+const FIRST = [
+  ...["road", "grass", "gravel", "leaf"].flatMap((s) => [0, 1, 2, 3, 4].map((i) => `step_${s}${i}`)),
+  "whoosh0",
+  "punch0",
+  "punch1",
+  "punch2",
+  "body0",
+  "coin0",
+  "horn_car0",
+  "crash0",
+  "E_bike_idle",
+  "E_bike0",
+  "E_bike1",
+  "E_bike2",
+  "E_diesel_idle",
+  "E_diesel0",
+  "E_diesel1",
+  "E_diesel2",
+  "E_car_idle",
+  "E_car0",
+  "E_car1",
+  "E_car2",
+  "elephant",
+  "peacock",
+];
 
 export let fineOK = false;
 
@@ -189,6 +220,11 @@ export const audio = {
     index = idx;
     songs = urls;
   },
+  /** Decodes the sounds of the first minutes. */
+  async prepare() {
+    FIRST.forEach(get);
+    await Promise.all(wait.values());
+  },
   mine(files) {
     for (const f of files) MINE.l.push([f.name.replace(/\.[^.]+$/, ""), URL.createObjectURL(f)]);
     if (MINE.l.length && !STATIONS.includes(MINE)) STATIONS.push(MINE);
@@ -275,41 +311,7 @@ export const audio = {
     ])
       lp[k] = new Loop(n, f);
     tapes = [new Tape(), new Tape()];
-    const Q = [
-        ...["road", "grass", "gravel", "leaf"].flatMap((s) => [0, 1, 2, 3, 4].map((i) => `step_${s}${i}`)),
-        "whoosh0",
-        "punch0",
-        "punch1",
-        "punch2",
-        "body0",
-        "coin0",
-        "horn_car0",
-        "crash0",
-        "E_bike_idle",
-        "E_bike0",
-        "E_bike1",
-        "E_bike2",
-        "E_diesel_idle",
-        "E_diesel0",
-        "E_diesel1",
-        "E_diesel2",
-        "E_car_idle",
-        "E_car0",
-        "E_car1",
-        "E_car2",
-        "elephant",
-        "peacock",
-      ],
-      idle = window.requestIdleCallback || ((f) => setTimeout(f, 60)),
-      go = () => {
-        if (!pack) return void setTimeout(go, 200);
-        const k = Q.shift();
-        if (!k) return;
-        get(k);
-        idle(go);
-      };
-    idle(go);
-  }, // prepared in spare moments
+  },
   volume(m, s) {
     vol = { m, s };
     if (A) {
@@ -394,8 +396,9 @@ export const audio = {
     }
   },
   // Central speech manager: strictly one active voice at a time (no overlap). Higher priority cleanly interrupts lower.
-  speechActive() {
-    return !!(talk_ && A && A.currentTime < talkEnd);
+  /** Is somebody speaking, or this one mesh? */
+  speechActive(m = null) {
+    return !!(talk_ && A && A.currentTime < talkEnd && (!m || talkOwner === m));
   },
   stopSpeech(m = null) {
     if (m) deadTalk.add(m);

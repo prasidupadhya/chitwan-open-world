@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { shared } from "../render/release.js";
 import { FILE } from "./assets.js";
+import { underway } from "./loading.js";
 
 const NONE = new Uint8Array(0);
 const known = new Map();
@@ -44,11 +45,26 @@ export function picture(name, { repeat = false, anisotropy = 4 } = {}) {
     const texture = shared(new THREE.CompressedTexture([], 1, 1));
     texture.wrapS = texture.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
     texture.anisotropy = anisotropy;
-    const ready = fill(name, texture);
+    const ready = underway(fill(name, texture));
     ready.catch((error) => console.warn(`textures/${name}.ktx2`, error));
     known.set(name, { texture, ready });
   }
   return known.get(name);
+}
+
+/** Fetches all these pictures and hands them to the graphics chip. `seen(share)`: how many are there, from 0 to 1. */
+export async function preparePictures(names, renderer, seen) {
+  let there = 0;
+  await Promise.all(
+    names.map(async (name) => {
+      const { texture, ready } = picture(name);
+      await ready.then(
+        () => renderer.initTexture(texture),
+        () => {},
+      );
+      seen(++there / names.length);
+    }),
+  );
 }
 
 /** Another graphics setting: every picture again in its size. */

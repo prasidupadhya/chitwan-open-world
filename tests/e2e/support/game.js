@@ -13,8 +13,9 @@ const IGNORE = /GPU stall|ERR_|favicon|\[vite\]/;
 
 export const test = base.extend({
   graphics: ["low", { option: true }],
+  draws: [false, { option: true }], // true: the start draws for real, which takes half a minute without a graphics card
 
-  game: async ({ page, graphics }, use) => {
+  game: async ({ page, graphics, draws }, use) => {
     const errors = [];
     page.on("console", (message) => {
       if (["error", "warning"].includes(message.type()) && !IGNORE.test(message.text() + message.location().url))
@@ -22,6 +23,7 @@ export const test = base.extend({
     });
     page.on("pageerror", (error) => errors.push(`${error.message} ${error.stack?.slice(0, 500)}`));
 
+    if (!draws) await page.addInitScript(noDrawing);
     await page.addInitScript((quality) => {
       localStorage.setItem("narayanghat-save-v1-gfx", quality);
       localStorage.setItem("narayanghat-save-v1-v", "11");
@@ -37,7 +39,7 @@ export const test = base.extend({
     }, graphics);
 
     await page.goto("/");
-    await page.waitForFunction("window.G", null, { timeout: 60_000, polling: 200 });
+    await page.waitForFunction("window.G", null, { timeout: 150_000, polling: 200 });
     await page.evaluate(helpers);
     await page.evaluate(() => document.getElementById("play").click());
 
@@ -51,6 +53,18 @@ export const test = base.extend({
     ok("no errors in the console", !errors.length, errors.slice(0, 4));
   },
 });
+
+// Runs in the page. While the game prepares its graphics, nothing is really drawn. `ever`: afterwards neither.
+export function noDrawing(ever) {
+  const gl = WebGL2RenderingContext.prototype;
+  for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
+    const draw = gl[name];
+    gl[name] = function (...numbers) {
+      if ((window.G && !ever) || !/^(Preparing|Ready)/.test(document.getElementById("lt")?.textContent))
+        draw.apply(this, numbers);
+    };
+  }
+}
 
 // Runs in the page.
 function helpers() {

@@ -30,7 +30,7 @@ export async function openGame({ graphics = "medium", width = 640, height = 360,
   }, graphics);
   const started = Date.now();
   await page.goto(server.resolvedUrls.local[0]);
-  await page.waitForFunction("window.G", null, { timeout: 60_000, polling: 200 });
+  await page.waitForFunction("window.G", null, { timeout: 150_000, polling: 200 });
   const startSeconds = (Date.now() - started) / 1000;
   await page.evaluate(() => document.getElementById("play").click());
   return {

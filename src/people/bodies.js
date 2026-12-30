@@ -3,12 +3,10 @@ import * as THREE from "three";
 import { bin } from "../engine/assets.js";
 import { picture } from "../engine/pictures.js";
 let H, D, H2, D2;
-const WAIT = new Set(),
-  G = new Map(),
+const G = new Map(),
   TX = new Map();
 // somebody leaves for good: give their skeleton's memory on the graphics card back
 export function retire(o) {
-  WAIT.delete(o);
   o?.traverse?.((n) => {
     if (n.isSkinnedMesh) n.skeleton.dispose();
   });
@@ -21,17 +19,12 @@ export async function loadFolk() {
   H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
   D = [b, 4 + n];
 }
-// The full meshes of everybody but the two players arrive after the start screen is up. Until then they wear the light mesh that they have at a distance.
-export async function loadRest() {
-  const b = await bin("models/people-full.bin"),
+/** The full meshes of everybody but the two players. Without them everybody wears the light mesh that they have at a distance. */
+export async function loadRest(seen) {
+  const b = await bin("models/people-full.bin", seen),
     n = new DataView(b).getUint32(0, true);
   H2 = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
   D2 = [b, 4 + n];
-  for (const o of WAIT) {
-    const u = o.userData;
-    if (!u.far) u.mesh.geometry = geo(u.who, false);
-  }
-  WAIT.clear();
 }
 export const folkIds = () => (H ? Object.keys(H) : []),
   hasFolk = (id) => !!H && Object.hasOwn(H, id);
@@ -178,7 +171,6 @@ export function makeFolk(id) {
   o.add(m);
   o.scale.setScalar(h.sc);
   o.userData = { B, mesh: m, who: id };
-  if (!H2 && h.at === undefined) WAIT.add(o);
   return o;
 }
 export function detail(o, far) {

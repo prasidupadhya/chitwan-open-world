@@ -8,8 +8,9 @@ import { device, firstLevel } from "./engine/device.js";
 import { FrameBudget } from "./engine/frameBudget.js";
 import { Input } from "./engine/input.js";
 import { load } from "./engine/loadWorld.js";
+import { Loading, idle } from "./engine/loading.js";
 import { keepOffline } from "./engine/offline.js";
-import { fitPictures, startPictures } from "./engine/pictures.js";
+import { fitPictures, preparePictures, startPictures } from "./engine/pictures.js";
 import { Cool } from "./engine/powerSaver.js";
 import { Game } from "./gameplay/game.js";
 import { Missions } from "./gameplay/missions.js";
@@ -21,6 +22,7 @@ import { release } from "./render/release.js";
 import { SmoothEdges } from "./render/smoothEdges.js";
 
 import { UI } from "./ui/hud.js";
+import { folkIds } from "./people/bodies.js";
 import { polish } from "./vehicles/carBodies.js";
 import { fonts } from "./world/bazaar.js";
 import { Scene3D } from "./world/scene.js";
@@ -186,17 +188,22 @@ async function boot(hot) {
   R.shadowMap.autoUpdate = false;
   startPictures(R, graphics.q.tex);
   cool = new Cool(R, dprMax);
-  const { w, assets, rest } = await load((f) => {
-    $("bar").style.width = f * 100 + "%";
-    $("lt").textContent = f < 1 ? `Loading the real map, ${Math.round(f * 100)}%` : "Building the houses";
+  const bar = new Loading((percent, text) => {
+    $("bar").style.width = percent + "%";
+    $("lt").textContent = `${text}, ${percent}%`;
   });
+  const { w, assets, heard } = await load(bar);
   const there = hot?.playing && save.x !== undefined;
   {
     const h = w.W.home.o;
     await w.ensure(there ? save.x : h[0], there ? save.z : -h[1]);
-    $("bar").style.width = "97%";
   }
-  await new Promise((r) => setTimeout(r, 30));
+  bar.done("map");
+  const clothes = preparePictures(
+    folkIds().map((id) => `people/${id}`),
+    R,
+    (share) => bar.reach("clothes", share),
+  ).then(() => bar.done("clothes"));
   await fonts();
   view = new Scene3D(R, w, assets, graphics);
   await graphics.attach(view);
@@ -257,11 +264,12 @@ async function boot(hot) {
   $("c").addEventListener("webglcontextrestored", () => location.reload()); // what was uploaded is gone, and the game keeps no second copy of it
   setInterval(() => state === "play" && store(snap()), 8000);
   window.claude?.hot?.snapshot?.(snap);
-  await shaders();
+  const back = resume(),
+    straight = hot?.playing || back; // on with the game, without the title
+  await everything(bar, straight);
+  await Promise.all([clothes, heard]);
   $("load").hidden = true;
   $("go").hidden = false;
-  rest();
-  const back = resume();
   {
     const who = (w) => {
       $("title")
@@ -304,7 +312,73 @@ async function boot(hot) {
     else wake();
   });
   wake();
-  if (hot?.playing || back) play();
+  if (straight) play();
+}
+/** Builds and draws all that is seen first: what is behind the title, and the street where the game starts. */
+async function everything(bar, straight) {
+  const { p } = g,
+    spots = [
+      [p, startView],
+      [BRIDGE, titleView],
+    ].slice(0, straight ? 1 : 2),
+    build = async ([at, aim], i) => {
+      view.keep = spots[1 - i]?.[0];
+      view.rush = 1;
+      // three times in a row nothing left to do: a picture that arrives can ask for more
+      for (let calm = 0; calm < 3;) {
+        aim();
+        view.update(at.x, at.z, STEP);
+        calm = view.busy || !idle() ? 0 : calm + 1;
+        bar.reach("streets", (i + view.share) / spots.length);
+        await (view.busy ? turn() : new Promise((r) => setTimeout(r, 20)));
+      }
+      view.rush = 0;
+    };
+  for (let i = 0; i < spots.length; i++) await build(spots[i], i);
+  view.gfx.sky.filter();
+  bar.done("streets");
+  for (let i = 0; i < spots.length; i++) {
+    await build(spots[i], i);
+    await shaders(spots[i], 60_000);
+    bar.reach("picture", (i + 0.6) / spots.length);
+    draw(STEP); // the pictures and shapes go to the graphics chip now, not in the first second of the game
+    await turn();
+  }
+  bar.done("picture");
+}
+/** Lets the browser do something else. Unlike a timer it is not slowed down when another tab is in front. */
+const turn = () =>
+  new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(0);
+  });
+const BRIDGE = { x: -470, z: -1000 };
+function titleView() {
+  const x = -470 + Math.sin(fly + 2.2) * 330,
+    z = -1010 + Math.cos(fly + 2.2) * 330,
+    gy = g.w.ground(BRIDGE.x, BRIDGE.z);
+  view.setTime(16.1);
+  view.cam.position.set(x, gy + 62, z);
+  view.cam.lookAt(-560, gy + 6, -1090);
+}
+function startView() {
+  view.setTime(g.time);
+  g.p.mesh.position.set(g.p.x, g.p.y, g.p.z);
+  g.camera(STEP);
+}
+function draw(raw, between = 1) {
+  const C = cap();
+  if (!(++fn & 1) || (C && C < 40) || !R.shadowMap.ready) {
+    R.shadowMap.needsUpdate = true;
+    R.shadowMap.ready = 1;
+  }
+  view.between(between);
+  view.render(raw);
+  view.back();
 }
 /** Remembers over a reload that you were in the middle of the game. Without an argument: were you? */
 function resume(on) {
@@ -331,15 +405,14 @@ async function lenses() {
   size();
 }
 /** All shader programs at once, on the graphics driver's own threads. */
-async function shaders() {
+async function shaders([at, aim] = [g.p, startView], limit = 6000) {
   if (R.extensions.has("KHR_parallel_shader_compile"))
     try {
       view.gfx.sky.filter(); // its light is part of every program
-      view.setTime(g.time);
-      g.camera(0.016);
-      view.update(g.p.x, g.p.z, 0.016);
+      aim();
+      view.update(at.x, at.z, STEP);
       R.setRenderTarget(view.post?.world.rt || null);
-      await Promise.race([R.compileAsync(view.scene, view.cam), new Promise((r) => setTimeout(r, 6000))]);
+      await Promise.race([R.compileAsync(view.scene, view.cam), new Promise((r) => setTimeout(r, limit))]);
     } catch (e) {
       console.warn(e);
     }
@@ -406,6 +479,7 @@ function size() {
 }
 function play() {
   audio.init();
+  view.keep = null;
   $("title").classList.add("off");
   $("hud").classList.add("on");
   document.body.classList.toggle("touch", touch);
@@ -540,24 +614,13 @@ function loop(t) {
   if (state === "play") advance(raw);
   else if (state === "title") {
     fly += Math.min(raw, 0.05) * 0.035;
-    const x = -470 + Math.sin(fly + 2.2) * 330,
-      z = -1010 + Math.cos(fly + 2.2) * 330;
-    view.setTime(16.1);
-    const gy = g.w.ground(-470, -1000);
-    view.cam.position.set(x, gy + 62, z);
-    view.cam.lookAt(-560, gy + 6, -1090);
-    view.update(-470, -1000, raw);
+    titleView();
+    view.update(BRIDGE.x, BRIDGE.z, raw);
   } else if (!stale) return; // a menu is open: the last picture stays
   stale = false;
-  if (!(++fn & 1) || (C && C < 40) || !R.shadowMap.ready) {
-    R.shadowMap.needsUpdate = true;
-    R.shadowMap.ready = 1;
-  }
   cool.begin();
   if (debug) R.info.reset();
-  view.between(state === "play" ? Math.min(acc / STEP, 1) : 1);
-  view.render(Math.max(raw, 0.001));
-  view.back();
+  draw(Math.max(raw, 0.001), state === "play" ? Math.min(acc / STEP, 1) : 1);
   cool.end(performance.now() - c0);
   if (debug) report(raw);
   if (state === "play" && g.phone.on && g.phone.app === "camera") g.phone.view?.();

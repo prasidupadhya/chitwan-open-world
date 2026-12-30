@@ -31,8 +31,12 @@ export async function serveDist({ hold = null } = {}) {
       state.missing.push(name);
       return response.writeHead(404).end();
     }
-    response.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
-    response.end(fs.readFileSync(file));
+    const body = fs.readFileSync(file);
+    response.writeHead(200, {
+      "content-type": TYPES[path.extname(file)] || "application/octet-stream",
+      "content-length": body.length,
+    });
+    response.end(body);
   });
   await new Promise((resolve) => server.listen(0, resolve));
   return Object.assign(state, {

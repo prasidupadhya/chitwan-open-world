@@ -1,4 +1,5 @@
 // Mobile Android & iOS web layout and touch controls verification on the built game across 6 phone viewports, both on foot and driving on an active job.
+import { noDrawing } from "../e2e/support/game.js";
 import { expect, test } from "@playwright/test";
 import { serveDist } from "./support/server.js";
 
@@ -27,12 +28,13 @@ test("mobile viewports render cleanly with zero HUD collision on foot and while 
       page.on("console", (m) => {
         if (m.type() === "error" && !/favicon|ERR_/.test(m.text())) errors.push(`${vp.name}: ${m.text()}`);
       });
+      await page.addInitScript(noDrawing, true); // this test looks at the controls, not at the scenery
       await page.addInitScript(() => {
         localStorage.setItem("narayanghat-save-v1-gfx", "eco");
         localStorage.setItem("narayanghat-save-v1-v", "11");
       });
       await page.goto(server.url);
-      await page.waitForFunction(() => window.G && !document.getElementById("go").hidden, null, { timeout: 60_000 });
+      await page.waitForFunction(() => window.G && !document.getElementById("go").hidden, null, { timeout: 120_000 });
 
       const titleCheck = await page.evaluate(() => ({
         overflowX: document.documentElement.scrollWidth - window.innerWidth,

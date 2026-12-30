@@ -1,7 +1,8 @@
 // Fetches the district: a small file for the whole map, then 8 km regions on demand.
 import * as THREE from "three";
 import { SONGS, audio } from "../audio/audio.js";
-import { FILE, bin, json } from "./assets.js";
+import { FILE, bin, json, whole } from "./assets.js";
+import { underway } from "./loading.js";
 import { unpack } from "./unpackRegion.js";
 import { loadFolk, loadRest } from "../people/bodies.js";
 import { loadClips } from "../people/gestures.js";
@@ -10,9 +11,7 @@ import { loadCuts } from "../vehicles/vehicleParts.js";
 import { buildWorld } from "../world/world.js";
 
 const pixels = async (u) => {
-  const r = await fetch(FILE(u));
-  if (!r.ok) throw Error(`${u}: HTTP ${r.status}`);
-  const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }),
+  const b = await createImageBitmap(await whole(u), { premultiplyAlpha: "none", colorSpaceConversion: "none" }),
     c =
       typeof OffscreenCanvas !== "undefined"
         ? new OffscreenCanvas(b.width, b.height)
@@ -32,33 +31,47 @@ const retry = async (f) => {
       await new Promise((r) => setTimeout(r, 400 * 2 ** i));
     }
 };
-export async function load(progress) {
-  let got = 0;
-  const step = (n) => progress(Math.min(0.97, (got += n))),
-    J = (u) => retry(() => json(u));
+/** Fetches everything. `bar`: loading.js. What comes back has a promise `heard`: sounds and voices are there too. */
+export async function load(bar) {
+  const J = (u) => retry(() => json(u)),
+    seen = (part) => (share) => bar.reach(part, share),
+    no = (n) => (e) => console.warn("no " + n, e); // the game also runs without it
   const folk = Promise.all([
       retry(loadFolk),
-      retry(loadVehicles),
       retry(async () => loadClips(await bin("models/gestures.bin"))),
+      retry(() => loadRest(seen("people"))).catch(no("full bodies")),
+    ]).then(() => bar.done("people")),
+    vehicles = Promise.all([
+      retry(() => loadVehicles(seen("vehicles"))),
       bin("models/vehicle-windows.bin")
         .then(loadCuts)
         .catch(() => {}),
-    ]),
-    blob = (u) =>
-      retry(async () => {
-        const r = await fetch(FILE(u));
-        if (!r.ok) throw Error(u);
-        return r.blob();
-      });
+    ]).then(() => bar.done("vehicles")),
+    sounds = Promise.all([retry(() => whole("audio/sounds.bin", seen("sounds"))), J("audio/sounds.json")])
+      .then(([pack, index]) => {
+        audio.load(pack, index, Object.fromEntries(Object.keys(SONGS).map((k) => [k, FILE(`audio/music/${k}.mp3`)])));
+        return audio.prepare();
+      })
+      .catch(no("sounds"))
+      .then(() => bar.done("sounds")),
+    voices = Promise.all([retry(() => whole("audio/voices.bin", seen("voices"))), J("audio/voices.json")])
+      .then(([pack, index]) => audio.voices(pack, index))
+      .catch(no("voices"))
+      .then(() => bar.done("voices"));
+  let files = 0;
+  const step = (v) => (bar.reach("map", ++files / 14), v); // six files, and picture and streets of the four squares of the town
   // BLOCKED as KTX2: materials.webp is drawn into canvases, which mix it with paint, signs and dirt (materials.js). A canvas
   // cannot read a compressed picture. What comes out is held to the size that the graphics setting allows (fitted).
-  const mats = new THREE.ImageLoader().loadAsync(FILE("textures/materials.webp")).catch(() => null),
-    sky = retry(() => bin("textures/sky.bin"));
+  const mats = new THREE.ImageLoader()
+      .loadAsync(FILE("textures/materials.webp"))
+      .catch(() => null)
+      .then(step),
+    sky = retry(() => bin("textures/sky.bin")).then(step);
   const [W, F, map, places] = await Promise.all([
-    J("map/main.json").then((v) => (step(0.12), v)),
-    retry(() => pixels("map/mountains.png")).then((v) => (step(0.05), v)),
-    new THREE.ImageLoader().loadAsync(FILE("map/overview.jpg")).then((v) => (step(0.08), v)),
-    J("map/places.json"),
+    J("map/main.json").then(step),
+    retry(() => pixels("map/mountains.png")).then(step),
+    new THREE.ImageLoader().loadAsync(FILE("map/overview.jpg")).then(step),
+    J("map/places.json").then(step),
   ]);
   const d = new Uint16Array(F.width * F.height);
   for (let i = 0; i < d.length; i++) d[i] = (F.data[i * 4] << 8) | F.data[i * 4 + 1];
@@ -68,37 +81,17 @@ export async function load(progress) {
     { w: F.width, h: F.height, d },
     {
       region: (k) =>
-        retry(async () => {
-          const p = await pixels(`map/terrain/${k}.png`);
-          step(0.03);
-          return unpack(p.data, 4, p.width);
-        }),
-      vec: (k) => J(`map/vector/${k}.json`).then((v) => (step(0.12), v)),
+        underway(
+          retry(async () => {
+            const p = await pixels(`map/terrain/${k}.png`);
+            step();
+            return unpack(p.data, 4, p.width);
+          }),
+        ),
+      vec: (k) => underway(J(`map/vector/${k}.json`).then(step)),
     },
   );
   w.places = places.map(([name, kind, x, z, nepali]) => ({ name, kind, x, z, nepali }));
-  await folk;
-  return {
-    w,
-    assets: { map, mats: await mats },
-    rest: async () => {
-      // fetched once the start screen is up, in the order in which they are missed: sounds, full bodies, 19 MB of speech
-      const no = (n) => (e) => console.warn("no " + n, e);
-      await Promise.all([
-        Promise.all([blob("audio/sounds.bin"), J("audio/sounds.json")])
-          .then((v) =>
-            audio.load(
-              v[0],
-              v[1],
-              Object.fromEntries(Object.keys(SONGS).map((k) => [k, FILE(`audio/music/${k}.mp3`)])),
-            ),
-          )
-          .catch(no("sounds")),
-        retry(loadRest).catch(no("full bodies")),
-      ]);
-      await Promise.all([J("audio/voices.json"), blob("audio/voices.bin")])
-        .then((v) => audio.voices(v[1], v[0]))
-        .catch(no("voices"));
-    },
-  };
+  await Promise.all([folk, vehicles]);
+  return { w, assets: { map, mats: await mats }, heard: Promise.all([sounds, voices]) };
 }

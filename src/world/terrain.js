@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { dry } from "../render/dampSurfaces.js";
 import { FILE } from "../engine/assets.js";
+import { underway } from "../engine/loading.js";
 import { LOOK, NZ, WET, tNz, wetU } from "../render/filmLook.js";
 import { RG, STEP, TAU, clamp, hyp, rngOf } from "./world.js";
 
@@ -442,7 +443,7 @@ export class Terrain {
       }
       s.close?.();
     };
-    o.p = flat().catch(() => {
+    o.p = underway(flat()).catch(() => {
       o.col = 1;
     });
     this.dirty = 1;

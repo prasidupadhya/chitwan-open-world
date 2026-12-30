@@ -1,6 +1,5 @@
 // Sounds made by calculation: the elephant, the peacock and the building blocks for them.
 
-import { A } from "./audio.js";
 import { clamp, lerp } from "../world/world.js";
 
 export const SR = 44100,
@@ -10,7 +9,7 @@ export const SR = 44100,
 
 const make = (sec, f, sr = 32000, norm = 0.9) => {
   const n = (sec * sr) | 0,
-    b = A.createBuffer(1, n, sr),
+    b = new AudioBuffer({ length: n, numberOfChannels: 1, sampleRate: sr }), // also works before there is a sound card
     d = b.getChannelData(0);
   f(d, n, sr);
   let m = 0;

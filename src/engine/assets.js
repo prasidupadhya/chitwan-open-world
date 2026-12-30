@@ -41,11 +41,25 @@ export function unpackColumns(buffer) {
   return out.buffer;
 }
 
-/** Fetches a binary file and unpacks it if it is packed. */
-export async function bin(path) {
+/** Fetches a file. `seen(share)` hears how much of it has arrived, from 0 to 1, if the server says how long the file is. */
+export async function whole(path, seen) {
   const response = await fetch(FILE(path));
   if (!response.ok) throw Error(`${path}: HTTP ${response.status}`);
-  const buffer = await response.arrayBuffer();
+  const length = +response.headers.get("content-length");
+  if (!seen || !length || !response.body) return response.blob();
+  let got = 0;
+  const count = new TransformStream({
+    transform(chunk, out) {
+      seen((got += chunk.length) / length);
+      out.enqueue(chunk);
+    },
+  });
+  return new Response(response.body.pipeThrough(count)).blob();
+}
+
+/** Fetches a binary file and unpacks it if it is packed. */
+export async function bin(path, seen) {
+  const buffer = await (await whole(path, seen)).arrayBuffer();
   const [a, b] = new Uint8Array(buffer, 0, 2);
   if (a !== 31 || b !== 139) return buffer; // not gzip
   const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"));
