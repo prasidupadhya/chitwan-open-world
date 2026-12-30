@@ -11,6 +11,7 @@ const localNames = {
   "Ganeshsthan Mandir": ["गणेशस्थान मन्दिर"],
   "Lions Chowk": ["लायन्स चोक", "Lions Chok"],
   "KL Mall": ["केएल मल"],
+  "Bhat-Bhateni": ["भाटभटेनी", "Bhatbhateni", "Bhat Bhateni"],
   "CG Landmark": ["सीजी ल्यान्डमार्क", "सिजी ल्यान्डमार्क"],
   "Birendra Multiple Campus": ["वीरेन्द्र बहुमुखी क्याम्पस", "वीरेन्द्र क्याम्पस"],
   Chaubiskothi: ["चौबिसकोठी", "चौबीसकोठी", "२४ कोठी", "24 Kothi"],

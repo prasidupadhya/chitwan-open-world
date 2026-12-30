@@ -1,7 +1,7 @@
 // World data and geometry queries. No graphics here, so it also runs in Node for tests.
 // The district is 86 x 58 km. Heights and land classes come in 8 km regions, houses, poles and signs in 1 km tiles; both load around the player and are dropped behind.
 // Frame: x = metres east, z = metres SOUTH (three.js style), y = metres up. The data files use north-up y, so z = -north.
-import { TREES, isGreen, mown, noPole, noTree } from "./landmarkSites.js";
+import { TREES, isGreen, mown, noPole, noTree, replaced } from "./landmarkSites.js";
 export const TL = 1024,
   RG = 8192,
   CHUNK = 256,
@@ -751,17 +751,8 @@ export function buildWorld(W, far, io) {
           b.h = 8.3;
         }
         /* the airport terminal has its own model (landmarks.js) */
-        if (
-          hyp(cx - 7808.3, cz - 11870) < 12 ||
-          hyp(cx + 127, cz + 1316.8) < 8 ||
-          hyp(cx - 232.3, cz - 130.6) < 10 ||
-          hyp(cx + 113.7, cz + 408.5) < 10 ||
-          hyp(cx - 1717.2, cz + 1983.8) < 6
-        ) {
-          o += 6 + m * 4;
-          continue;
-        }
-        /* Hand-built landmarks replace their generic OSM boxes */
+        // a hand-built landmark stands here; the box keeps its number, because heights, colours and signs count the buildings
+        b.gone = replaced(cx, cz);
         if (hyp(cx - 983.8, cz - 698.9) < 12) b.col = [212, 134, 114];
         /* Bharatpur Hospital coral-terracotta tone from Street View */
         b.top = b.y + b.h;
@@ -794,6 +785,7 @@ export function buildWorld(W, far, io) {
       const b = T.blds[s[1]];
       if (b) (b.signs ||= []).push({ name: s[0], k: s[2] });
     }
+    T.blds = T.blds.filter((b) => !b.gone);
     yield;
     for (const b of T.blds) {
       cells(b, (k) => put(bg, k, b));

@@ -15,16 +15,11 @@ import {
   tandiRhinoChowk,
   tharuCulturalMuseum,
 } from "./chitwanLandmarks.js";
-import {
-  bharatpurHospitalGate,
-  cgLandmarkMall,
-  ganeshsthanMandir,
-  klMallTower,
-  narayaniGantry,
-} from "./cityLandmarks.js";
+import { bharatpurHospitalGate, ganeshsthanMandir, klMallTower, narayaniGantry } from "./cityLandmarks.js";
 import { K, uvCell } from "./facadeTextures.js";
 import {
   BHARATPUR_HOSP,
+  BHAT_BHATENI,
   BUDDHA,
   CG_LANDMARK,
   CHOWK,
@@ -41,6 +36,7 @@ import {
 import { canvas, tex } from "./materials.js";
 import { Geo } from "./meshBuilder.js";
 import { narayaniBuddha } from "./narayaniBuddha.js";
+import { bhatBhateni, cgLandmarkMall } from "./shoppingMalls.js";
 import { TAU, TL, hyp, lerp } from "./world.js";
 
 export const StreetObjects = {
@@ -456,6 +452,13 @@ export const StreetObjects = {
         r: 800,
         keep: 1,
         build: () => (this.cgLandmark ||= cgLandmarkMall(this, w)).G,
+      },
+      {
+        x: BHAT_BHATENI.x,
+        z: BHAT_BHATENI.z,
+        r: 800,
+        keep: 1,
+        build: () => (this.bhatBhateni ||= bhatBhateni(this, w)).G,
       },
       {
         x: GANESHSTHAN.x,

@@ -1,14 +1,13 @@
-// Five Bharatpur and Narayanghat landmarks, modelled from Street View and set on their real plots:
-// 1. CG Landmark mall, its barrel-vault entrance reaching for the highway (234, 128)
-// 2. KL Mall at Lions Chowk (-113.7, -408.5)
-// 3. The direction gantry before the Narayani bridge (-506.6, -1044)
-// 4. The two-roofed pagoda in Ganeshsthan park (1717.2, -1983.8)
-// 5. The gate and compound wall of Bharatpur Hospital (987, 711)
+// Four Bharatpur and Narayanghat landmarks, modelled from Street View and set on their real plots (the big stores are in shoppingMalls.js):
+// 1. KL Mall at Lions Chowk (-113.7, -408.5)
+// 2. The direction gantry before the Narayani bridge (-506.6, -1044)
+// 3. The two-roofed pagoda in Ganeshsthan park (1717.2, -1983.8)
+// 4. The gate and compound wall of Bharatpur Hospital (987, 711)
 // In every model +z is the front and y = 0 is the ground.
 
 import * as THREE from "three";
 import { night, power } from "../render/sharedUniforms.js";
-import { Build, ball, box, canvas, clump, cyl, lit, shine, tube } from "./landmarkParts.js";
+import { Build, ball, box, canvas, cyl, lit, shine, tube } from "./landmarkParts.js";
 import { BHARATPUR_HOSP, GANESHSTHAN, KL_MALL, NARAYANI_GANTRY } from "./landmarkSites.js";
 import { lerp, rngOf } from "./world.js";
 
@@ -122,6 +121,8 @@ const skin = (k) => {
   if (k === "frost") SKIN[k] = std({ roughness: 0.34, emissive: 0xe4efff });
   if (k === "vault")
     SKIN[k] = std({ roughness: 0.22, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
+  // sailcloth: the light comes through, the sky does not
+  if (k === "tent") SKIN[k] = std({ roughness: 0.6, transparent: true, opacity: 0.86, side: THREE.DoubleSide });
   if (k === "neon") SKIN[k] = new THREE.MeshBasicMaterial({ vertexColors: true });
   return SKIN[k];
 };
@@ -164,7 +165,7 @@ class Parts extends Build {
 
 // ---------- painted boards: all boards of one landmark share one picture and one mesh ----------
 const FONT = "'Noto Sans Devanagari','Kohinoor Devanagari','Mangal',Arial,sans-serif";
-const text = (g, t, x, y, size, col, maxW = 1e9, weight = "bold", align = "center") => {
+export const text = (g, t, x, y, size, col, maxW = 1e9, weight = "bold", align = "center") => {
   g.textAlign = align;
   g.textBaseline = "middle";
   g.fillStyle = col;
@@ -173,7 +174,7 @@ const text = (g, t, x, y, size, col, maxW = 1e9, weight = "bold", align = "cente
   g.fillText(t, x, y);
   return g.measureText(t).width;
 };
-const plain =
+export const plain =
   (bg, fg, ...lines) =>
   (g, W, H) => {
     g.fillStyle = bg;
@@ -182,7 +183,13 @@ const plain =
       s = lines.length === 1 ? [0.6] : [0.42, 0.26];
     lines.forEach((t, i) => text(g, t, W / 2, H * k[i], H * s[i], fg, W * 0.9));
   };
-class Boards {
+export const disc = (g, x, y, a, b, col) => {
+  g.fillStyle = col;
+  g.beginPath();
+  g.ellipse(x, y, a, b, 0, 0, 7);
+  g.fill();
+};
+export class Boards {
   constructor(day = 0.14, dark = 0.9) {
     this.L = [];
     this.day = day;
@@ -272,7 +279,7 @@ class Boards {
 }
 
 // ---------- one landmark: its place, its parts, its boards and its lamps ----------
-class Site {
+export class Site {
   constructor(w, X, Z, yaw, y0 = w.height(X, Z)) {
     Object.assign(this, { w, X, Z, y0, L: [], G: new THREE.Group(), B: new Parts() });
     this.s = Math.sin(yaw);
@@ -321,438 +328,7 @@ class Site {
   }
 }
 
-// ---------- 1. CG Landmark ----------
-const poster = (sky, ground, shape, title) => (g, W, H) => {
-  const q = g.createLinearGradient(0, 0, 0, H);
-  q.addColorStop(0, sky);
-  q.addColorStop(1, ground);
-  g.fillStyle = q;
-  g.fillRect(0, 0, W, H);
-  shape(g, W, H);
-  text(g, title, W / 2, H * 0.12, H * 0.09, "#fff", W * 0.86);
-};
-const disc = (g, x, y, a, b, col) => {
-  g.fillStyle = col;
-  g.beginPath();
-  g.ellipse(x, y, a, b, 0, 0, 7);
-  g.fill();
-};
-const SHAPES = {
-  bottle: (g, W, H) => {
-    g.fillStyle = "#3a1210";
-    g.beginPath();
-    g.roundRect(W * 0.36, H * 0.42, W * 0.28, H * 0.5, W * 0.08);
-    g.fill();
-    g.fillRect(W * 0.44, H * 0.24, W * 0.12, H * 0.24);
-    g.fillStyle = "#f3f1ea";
-    g.fillRect(W * 0.36, H * 0.56, W * 0.28, H * 0.14);
-  },
-  figure: (g, W, H) => {
-    disc(g, W * 0.5, H * 0.36, W * 0.12, H * 0.075, "#c99572");
-    g.fillStyle = "#f0ece4";
-    g.beginPath();
-    g.moveTo(W * 0.4, H * 0.45);
-    g.lineTo(W * 0.6, H * 0.45);
-    g.lineTo(W * 0.76, H * 0.95);
-    g.lineTo(W * 0.24, H * 0.95);
-    g.fill();
-  },
-  shoe: (g, W, H) => {
-    g.fillStyle = "#f4f4f2";
-    g.beginPath();
-    g.moveTo(W * 0.14, H * 0.6);
-    g.quadraticCurveTo(W * 0.4, H * 0.62, W * 0.52, H * 0.42);
-    g.lineTo(W * 0.86, H * 0.46);
-    g.lineTo(W * 0.88, H * 0.7);
-    g.lineTo(W * 0.14, H * 0.7);
-    g.fill();
-    g.fillStyle = "#d8402f";
-    g.fillRect(W * 0.14, H * 0.7, W * 0.74, H * 0.05);
-  },
-  watch: (g, W, H) => {
-    g.fillStyle = "#20242a";
-    g.fillRect(W * 0.38, H * 0.22, W * 0.24, H * 0.7);
-    disc(g, W * 0.5, H * 0.56, W * 0.27, W * 0.27, "#c9ccd0");
-    disc(g, W * 0.5, H * 0.56, W * 0.22, W * 0.22, "#10151c");
-  },
-};
-const cgLogo = (g, W, H, ink) => {
-  // CG | LANDMARK
-  text(g, "CG", W * 0.115, H * 0.54, H * 0.98, ink, W * 0.23, "900");
-  g.fillStyle = ink;
-  g.fillRect(W * 0.248, H * 0.1, W * 0.01, H * 0.82);
-  text(g, "LANDMARK", W * 0.63, H * 0.55, H * 0.82, ink, W * 0.71, "800");
-};
-
-export function cgLandmarkMall(view, w) {
-  // the streets here run 30 degrees off north, and the front looks down its alley to the highway
-  const T = new Site(w, 234, 128, 2.0944),
-    B = T.B,
-    A = new Boards(0.16, 0.95),
-    STONE = 0xd9c6a4,
-    BRONZE = 0x7a5634,
-    DARK = 0x2a2623;
-
-  // forecourt and the tiled floor under the vault
-  B.add("paving", box(22, 0.7, 10.4), 0xb9b2a6, 0, -0.29, 14.2);
-  B.add("paving", box(8.2, 0.7, 13.4), 0xd8cdb8, 5.45, -0.29, 26.2);
-
-  // ---- podium: three wide floors ----
-  const X0 = -16.6,
-    X1 = 11.4,
-    F = 9;
-  B.add("stone", box(28, 13.6, 21.6), STONE, -2.6, 6.2, -1.8);
-  B.add("satin", box(28.7, 0.5, 22.3), BRONZE, -2.6, 13.2, -1.8);
-  B.add("satin", box(28.2, 0.35, 0.5), BRONZE, -2.6, 4.5, F + 0.16);
-  // shop windows along the forecourt, between stone piers
-  for (let i = 0; i < 5; i++) {
-    const x = -14.7 + i * 3.4;
-    B.add("room", box(2.9, 3.5, 0.2), 0x2c4454, x, 1.95, F + 0.05);
-    B.frame("metal", 2.9, 3.5, 0.1, 0.3, BRONZE, x, 1.95, F + 0.05);
-    B.add("metal", box(0.07, 3.5, 0.28), BRONZE, x, 1.95, F + 0.06);
-  }
-  // main doors under the vault
-  B.add("room", box(7.6, 3.1, 0.2), 0x4a6470, 6.1, 1.7, F + 0.05);
-  B.frame("metal", 7.6, 3.1, 0.14, 0.34, 0xb8bcc0, 6.1, 1.7, F + 0.05);
-  for (let i = -3; i <= 3; i++) B.add("metal", box(0.08, 3.1, 0.3), 0xb8bcc0, 6.1 + i * 0.95, 1.7, F + 0.07);
-  A.add(5.4, 0.95, plain("#101d5c", "#fff", "सुपरमार्केट · SUPERMARKET · FOOD COURT"), 6.1, 3.95, F + 0.3, 0, 90);
-  // slatted bay above the doors, seen through the glass of the vault
-  for (let i = 0; i < 9; i++) B.add("satin", box(9.4, 0.12, 0.3), 0x8a8176, 6.1, 5.1 + i * 0.42, F + 0.14);
-  // digital billboard over the forecourt
-  B.add("satin", box(8.6, 4.2, 0.36), 0x14161a, -8.6, 6.95, F + 0.16);
-  A.add(
-    8.2,
-    3.8,
-    (g, W, H) => {
-      const q = g.createLinearGradient(0, 0, W, H);
-      q.addColorStop(0, "#071a4a");
-      q.addColorStop(0.55, "#1c5fae");
-      q.addColorStop(1, "#58c0e0");
-      g.fillStyle = q;
-      g.fillRect(0, 0, W, H);
-      for (let i = 0; i < 16; i++) {
-        g.strokeStyle = `rgba(190,232,255,${0.05 + i * 0.012})`;
-        g.lineWidth = 3;
-        g.beginPath();
-        g.arc(W * 0.76, H * 0.52, H * 0.08 * i, 0, 7);
-        g.stroke();
-      }
-      disc(g, W * 0.76, H * 0.52, H * 0.27, H * 0.27, "#dce8f2");
-      disc(g, W * 0.76, H * 0.52, H * 0.235, H * 0.235, "#0b1a30");
-      g.fillStyle = "#f5c542";
-      g.fillRect(W * 0.757, H * 0.34, W * 0.007, H * 0.19);
-      g.fillRect(W * 0.757, H * 0.515, W * 0.07, H * 0.014);
-      text(g, "NEW ARRIVALS", W * 0.05, H * 0.36, H * 0.17, "#fff", W * 0.5, "900", "left");
-      text(g, "शपिङ · खाना · सिनेमा", W * 0.05, H * 0.6, H * 0.12, "#ffe08a", W * 0.5, "bold", "left");
-      text(g, "OPEN EVERY DAY", W * 0.05, H * 0.8, H * 0.08, "#d6ecff", W * 0.5, "bold", "left");
-    },
-    -8.6,
-    6.95,
-    F + 0.36,
-    0,
-    100,
-  );
-  // frosted curtain wall: a lit band across the top floor that turns both corners
-  B.add("frost", box(28.5, 3.1, 22.1), 0xd6e3ea, -2.6, 11.1, -1.8);
-  for (const y of [9.5, 11.1, 12.7]) B.add("metal", box(28.7, 0.09, 22.3), 0xc9ced2, -2.6, y, -1.8);
-  for (let x = X0; x <= X1 + 0.01; x += 1.4) B.add("metal", box(0.07, 3.1, 0.12), 0xc9ced2, x, 11.1, F + 0.29);
-  for (let z = -12; z <= F; z += 2.1)
-    for (const x of [X0 - 0.29, X1 + 0.29]) B.add("metal", box(0.12, 3.1, 0.07), 0xc9ced2, x, 11.1, z);
-  B.add("satin", box(9.6, 2.0, 0.16), 0xf6f7f7, 5.3, 11.15, F + 0.42);
-  A.add(
-    9.4,
-    1.8,
-    (g, W, H) => {
-      g.fillStyle = "#fbfcfc";
-      g.fillRect(0, 0, W, H);
-      g.translate(W * 0.03, H * 0.12);
-      cgLogo(g, W * 0.94, H * 0.76, "#0d4f92");
-    },
-    5.3,
-    11.15,
-    F + 0.53,
-    0,
-    100,
-  );
-  // planters on the roof edge
-  for (let i = 0; i < 9; i++) {
-    const x = 1.5 + i * 1.15;
-    B.add("matte", box(1.1, 0.5, 0.6), 0x8d8577, x, 13.7, F - 0.7);
-    B.add("leaf", clump(0.34, i + 3), 0x4f7a34, x, 14.05, F - 0.7);
-  }
-  // staff doors and air conditioners on the plain sides
-  for (const s of [-1, 1])
-    for (let i = 0; i < 4; i++) {
-      const x = s < 0 ? X0 - 0.04 : X1 + 0.04;
-      B.add("room", box(0.16, 1.5, 2.4), 0x2c4454, x, 6.6, -9.5 + i * 4.6);
-      B.frame("metal", 2.4, 1.5, 0.09, 0.22, BRONZE, x, 6.6, -9.5 + i * 4.6, Math.PI / 2);
-    }
-
-  // ---- the tower: seven floors, blue windows, a white blade and the stack of billboards ----
-  const TX = -5.4,
-    TW = 14,
-    TZ = -8.2,
-    TD = 10.6,
-    front = TZ + TD / 2,
-    back = TZ - TD / 2;
-  B.add("stone", box(TW, 24.6, TD), 0xb79a80, TX, 11.7, TZ);
-  B.add("satin", box(TW + 0.4, 0.45, TD + 0.4), 0x5e4a3c, TX, 24.0, TZ);
-  const pane = (x, y, z, ry) => {
-    B.add("room", box(1.55, 1.75, 0.16), 0x1d3c66, x, y, z, 0, ry);
-    B.frame("satin", 1.55, 1.75, 0.09, 0.24, 0xe9e6df, x, y, z, ry);
-  };
-  for (let f = 0; f < 7; f++) {
-    const y = 2.4 + f * 3.2;
-    if (f > 3) for (const x of [-1.5, 0.6]) pane(x - 0.5, y, front + 0.04, 0);
-    for (let i = 0; i < 6; i++) pane(TX - 5.4 + i * 2.16, y, back - 0.04, Math.PI);
-    if (f > 3)
-      for (const s of [-1, 1])
-        for (let i = 0; i < 4; i++) pane(TX + s * (TW / 2 + 0.04), y, TZ - 3.6 + i * 2.4, (s * Math.PI) / 2);
-  }
-  B.add("satin", box(0.7, 12.4, 0.7), 0xf4f3ef, TX + TW / 2 - 0.1, 19.4, front + 0.1);
-  B.add("satin", box(0.35, 11.6, 0.5), 0xf4f3ef, -3.35, 19.0, front + 0.1);
-  const BX = -8.0;
-  B.add("satin", box(8.2, 12.7, 0.3), DARK, BX, 20.15, front + 0.2);
-  for (const x of [-3.6, 0, 3.6]) {
-    B.add("satin", box(0.14, 3, 0.14), 0x55585c, BX + x, 25, front - 0.05);
-    B.add("satin", box(0.12, 3.4, 0.12), 0x55585c, BX + x, 25.0, front - 1.1, -0.6);
-  }
-  A.add(
-    7.8,
-    3.1,
-    (g, W, H) => {
-      const q = g.createLinearGradient(0, 0, 0, H);
-      q.addColorStop(0, "#1a5fc4");
-      q.addColorStop(1, "#0b2f7c");
-      g.fillStyle = q;
-      g.fillRect(0, 0, W, H);
-      g.fillStyle = "#f7c71c";
-      g.beginPath();
-      g.moveTo(W * 0.08, H * 0.3);
-      g.lineTo(W * 0.94, H * 0.16);
-      g.lineTo(W * 0.92, H * 0.7);
-      g.lineTo(W * 0.06, H * 0.78);
-      g.fill();
-      text(g, "दशैँ धमाका", W * 0.5, H * 0.47, H * 0.36, "#c3141c", W * 0.74, "900");
-      text(g, "फेस्टिभल अफर", W * 0.5, H * 0.88, H * 0.13, "#fff", W * 0.8);
-    },
-    BX,
-    24.75,
-    front + 0.37,
-    0,
-    64,
-  );
-  A.add(
-    7.8,
-    4.6,
-    (g, W, H) => {
-      g.fillStyle = "#a5123a";
-      g.fillRect(0, 0, W, H);
-      const x = W * 0.27,
-        y = H * 0.5,
-        r = H * 0.25;
-      disc(g, x, y, r, r, "#fff");
-      g.strokeStyle = "#a5123a";
-      g.lineWidth = r * 0.13;
-      g.beginPath();
-      g.arc(x, y, r * 0.72, 0.02, Math.PI * 1.6);
-      g.stroke();
-      g.beginPath();
-      g.moveTo(x, y - r * 0.38);
-      g.lineTo(x, y + r * 0.36);
-      g.lineTo(x + r * 0.3, y + r * 0.36);
-      g.moveTo(x + r * 0.24, y);
-      g.lineTo(x + r * 0.76, y);
-      g.stroke();
-      disc(g, x - r * 0.34, y - r * 0.28, r * 0.11, r * 0.11, "#a5123a");
-      text(g, "LG", W * 0.66, H * 0.53, H * 0.52, "#fff", W * 0.5, "900");
-    },
-    BX,
-    20.75,
-    front + 0.37,
-    0,
-    64,
-  );
-  A.add(
-    7.8,
-    3.9,
-    (g, W, H) => {
-      const q = g.createLinearGradient(0, 0, 0, H * 0.6);
-      q.addColorStop(0, "#5d9fce");
-      q.addColorStop(1, "#d9e8ea");
-      g.fillStyle = q;
-      g.fillRect(0, 0, W, H);
-      for (const [c, k, a] of [
-        ["#8fa9ba", 0.34, 0.12],
-        ["#54755e", 0.5, 0.07],
-        ["#2e5636", 0.62, 0.04],
-      ]) {
-        g.fillStyle = c;
-        g.beginPath();
-        g.moveTo(0, H);
-        for (let i = 0; i <= 20; i++)
-          g.lineTo((W * i) / 20, H * (k + a * Math.sin(i * 1.7) * Math.cos(i * 0.6 + k * 9)));
-        g.lineTo(W, H);
-        g.fill();
-      }
-      g.fillStyle = "#3a86a4";
-      g.fillRect(0, H * 0.72, W, H * 0.28);
-      text(g, "चितवन घुमौँ", W * 0.5, H * 0.86, H * 0.17, "#fff", W * 0.8);
-    },
-    BX,
-    16.2,
-    front + 0.37,
-    0,
-    64,
-  );
-  for (const [x, z] of [
-    [-10, -11],
-    [-8, -11],
-    [-1.2, -10.5],
-  ])
-    B.add("gloss", cyl(0.75, 0.75, 1.6, 16), 0x17191c, x, 25.0, z);
-  B.add("matte", box(4, 2.4, 3.4), 0xa98f78, -4.6, 25.2, -9.6);
-
-  // ---- the barrel vault: bronze ribs, clear skin, lamps, and the name across the arch ----
-  const CX = 5.45,
-    RA = 3.85,
-    RB = 3.75,
-    SY = 3.05,
-    Z1 = 32.6,
-    Z0 = F + 0.7,
-    N = 10,
-    arch = (z, k = 1, n = 18) =>
-      Array.from({ length: n + 1 }, (_, i) => {
-        const a = (i / n) * Math.PI;
-        return [CX + Math.cos(a) * RA * k, SY + Math.sin(a) * RB * k, z];
-      });
-  for (let i = 0; i <= N; i++) {
-    const z = lerp(Z0, Z1, i / N);
-    B.add("metal", tube(arch(z), 0.1, 28, 7), 0x9a7046);
-    for (const s of [-1, 1]) {
-      B.add("metal", box(0.2, SY, 0.2), 0x9a7046, CX + s * RA, SY / 2, z);
-      B.add("stone", box(0.42, 0.9, 0.42), STONE, CX + s * RA, 0.45, z);
-    }
-    if (i % 2) B.add("lamp", ball(0.13, 0.1, 0.13, 10), 0xffd79a, CX, SY + RB - 0.32, z);
-  }
-  const zm = (Z0 + Z1) / 2,
-    len = Z1 - Z0;
-  for (let i = 0; i <= 8; i++) {
-    const a = (i / 8) * Math.PI;
-    B.add("metal", box(0.09, 0.09, len), 0x9a7046, CX + Math.cos(a) * RA, SY + Math.sin(a) * RB, zm);
-  }
-  {
-    // the skin lies just outside the ribs
-    const P = [],
-      I = [],
-      n = 28;
-    for (let i = 0; i <= n; i++) {
-      const a = (i / n) * Math.PI;
-      for (const z of [Z0 - 0.4, Z1 + 0.15]) P.push(CX + Math.cos(a) * (RA + 0.14), SY + Math.sin(a) * (RB + 0.14), z);
-    }
-    for (let i = 0; i < n; i++) I.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
-    const q = new THREE.BufferGeometry();
-    q.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
-    q.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((n + 1) * 4), 2));
-    q.setIndex(I);
-    q.computeVertexNormals();
-    B.add("vault", q, 0xc4ccc6);
-  }
-  // the gable: a second, smaller arch tied to the first
-  B.add("metal", tube(arch(Z1 + 0.06), 0.17, 36, 8), 0x8a6038);
-  B.add("metal", tube(arch(Z1 + 0.06, 0.84), 0.07, 36, 7), 0x9a7046);
-  for (let i = 1; i < 14; i++) {
-    const a = (i / 14) * Math.PI,
-      p = (k) => [CX + Math.cos(a) * RA * k, SY + Math.sin(a) * RB * k, Z1 + 0.06];
-    B.add("metal", tube([p(0.84), p(0.92), p(1)], 0.04, 2, 6), 0x9a7046);
-  }
-  const FZ = Z1 + 0.34;
-  B.add("satin", box(7.8, 1.36, 0.22), 0x2b1b22, CX, 4.12, FZ);
-  B.frame("metal", 7.66, 1.24, 0.07, 0.3, 0xa87a48, CX, 4.12, FZ);
-  A.add(
-    7.6,
-    1.2,
-    (g, W, H) => {
-      g.fillStyle = "#26141d";
-      g.fillRect(0, 0, W, H);
-      g.translate(W * 0.03, H * 0.1);
-      cgLogo(g, W * 0.94, H * 0.8, "#fff");
-    },
-    CX,
-    4.12,
-    FZ + 0.13,
-    0,
-    110,
-  );
-  B.add("satin", box(3.0, 0.86, 0.2), 0x2b1b22, CX, 5.32, FZ);
-  A.add(
-    2.9,
-    0.76,
-    (g, W, H) => {
-      g.fillStyle = "#26141d";
-      g.fillRect(0, 0, W, H);
-      for (let i = 0; i < 5; i++) {
-        g.fillStyle = i % 2 ? "#fff" : "#d5152c";
-        g.fillRect(W * (0.08 + i * 0.045), H * 0.18, W * 0.045, H * 0.64);
-      }
-      text(g, "KFC", W * 0.64, H * 0.55, H * 0.8, "#fff", W * 0.6, "italic 900");
-    },
-    CX,
-    5.32,
-    FZ + 0.12,
-    0,
-    110,
-  );
-  for (const s of [-1, 1])
-    A.add(
-      0.62,
-      2.5,
-      (g, W, H) => {
-        const q = g.createLinearGradient(0, 0, 0, H);
-        q.addColorStop(0, "#4b1fa8");
-        q.addColorStop(1, "#1d4fd0");
-        g.fillStyle = q;
-        g.fillRect(0, 0, W, H);
-        g.translate(W / 2, H / 2);
-        g.rotate(-Math.PI / 2);
-        text(g, s < 0 ? "SHOPPING MALL" : "FOOD · FUN", 0, 0, W * 0.5, "#fff", H * 0.9);
-      },
-      CX + s * RA,
-      1.95,
-      Z1 + 0.27,
-    );
-  // display cases between the ribs, where the vault passes the neighbours
-  const ads = [
-    poster("#d4202a", "#7c0a12", SHAPES.bottle, "ICE COLD"),
-    poster("#2f6fae", "#0f2d52", SHAPES.watch, "TIMELESS"),
-    poster("#e0a83a", "#a8501c", SHAPES.figure, "FASHION"),
-    poster("#3f9a68", "#14442c", SHAPES.shoe, "RUN FREE"),
-    poster("#a84fa0", "#3f1450", SHAPES.figure, "SAREE HOUSE"),
-  ];
-  for (const s of [-1, 1])
-    for (let i = s < 0 ? 5 : 2; i < N; i++) {
-      const z = lerp(Z0, Z1, (i + 0.5) / N),
-        x = CX + s * (RA - 0.02);
-      B.add("satin", box(0.12, 2.35, 1.86), 0x3a332c, x, 1.6, z);
-      A.add(1.7, 2.2, ads[(i + (s > 0 ? 0 : 2)) % 5], x - s * 0.08, 1.6, z, (-s * Math.PI) / 2, 70);
-      A.add(1.7, 2.2, ads[(i + 1) % 5], x + s * 0.08, 1.6, z, (s * Math.PI) / 2, 70);
-    }
-  // cloth streamers under the roof
-  [0x2f9a4a, 0xe98a24, 0x2748b8, 0xb02a48, 0xe8e6e0, 0xd23a78].forEach((c, i) =>
-    B.add("satin", box(7.4, 0.02, 0.42), c, CX, 5.35 + (i % 2) * 0.12, 11.5 + i * 3.1, 0, 0, (i % 2 ? 1 : -1) * 0.05),
-  );
-
-  T.lamp(CX, 5.9, 14);
-  T.lamp(CX, 5.9, 23);
-  T.lamp(CX, 5.9, 31);
-  T.lamp(-8.6, 5.2, 12, 0);
-  const posts = [];
-  for (let i = 0; i <= N; i++) for (const s of [-1, 1]) posts.push([CX + s * RA, lerp(Z0, Z1, i / N), 0.3]);
-  T.solid("_cgInit", posts, [[X0, -13.5, X1, F + 0.2, 2.7]]);
-  return T.done(view, A);
-}
-
-// ---------- 2. KL Mall ----------
+// ---------- 1. KL Mall ----------
 const interior = (tone, goods, seed) => (g, W, H) => {
   // a bright shop seen through its open front
   const r = rngOf(seed),
@@ -951,7 +527,7 @@ export function klMallTower(view, w) {
   return T.done(view, A);
 }
 
-// ---------- 3. The gantry before the Narayani bridge ----------
+// ---------- 2. The gantry before the Narayani bridge ----------
 const roadSign = (np, en, arrow) => (g, W, H) => {
   g.fillStyle = "#0b6b45";
   g.fillRect(0, 0, W, H);
@@ -1079,7 +655,7 @@ export function narayaniGantry(view, w) {
   return T.done(view, A);
 }
 
-// ---------- 4. Ganeshsthan ----------
+// ---------- 3. Ganeshsthan ----------
 function pagodaRoof(B, y, r0, r1, h, lift, t = 0.12) {
   // four hollow-curved slopes from the eaves (r0) up to the neck (r1); the corners turn up
   const n = 20,
@@ -1434,7 +1010,7 @@ export function ganeshsthanMandir(view, w) {
   return T.done(view, A);
 }
 
-// ---------- 5. Bharatpur Hospital ----------
+// ---------- 4. Bharatpur Hospital ----------
 const cross = (g, x, y, r) => {
   disc(g, x, y, r, r, "#fff");
   g.fillStyle = "#d3202b";

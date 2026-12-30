@@ -35,6 +35,7 @@ const RINGS = [0, 14, 40, 90, 170], // m, where the river is looked for
     "narayaniGantry",
     "klMall",
     "cgLandmark",
+    "bhatBhateni",
     "ganeshsthan",
     "bharatpurHosp",
     "chitrasari",

@@ -8,7 +8,8 @@ export const THARU_MUSEUM = { x: 7811, z: 11870 };
 export const RAPTI_GHAT = { x: 6394, z: 12708 };
 export const HARIHAR = { x: -127, z: -1316.8 };
 export const EBC_SITE = { x: 3400, z: 11806 };
-export const CG_LANDMARK = { x: 242, z: 125 };
+export const CG_LANDMARK = { x: 242, z: 124, yaw: 2.111 };
+export const BHAT_BHATENI = { x: 116.5, z: -82.3, yaw: 2.1816 };
 export const KL_MALL = { x: -113.7, z: -408.5 };
 export const NARAYANI_GANTRY = { x: -506.6, z: -1044, yaw: -2.576 };
 export const GANESHSTHAN = { x: 1717.2, z: -1983.8 };
@@ -33,6 +34,24 @@ export const FIELD = [
   [-21, 633],
   [-114, 645],
 ];
+/** Middle and radius: the houses of the map that a hand-built model replaces. */
+const REPLACED = [
+  [7808.3, 11870, 12],
+  [-127, -1316.8, 8],
+  [-113.7, -408.5, 10],
+  [1717.2, -1983.8, 6],
+  [105.5, -77, 4], // Bhat-Bhateni
+  // CG Landmark, the Vivanta tower and the houses in front of them
+  [232.3, 130.6, 4],
+  [234.2, 152.8, 4],
+  [264.5, 121, 3],
+  [262, 114, 3],
+  [253, 97, 3],
+  [263, 101.5, 3],
+  [270, 127, 3],
+  [276, 137, 4],
+];
+export const replaced = (x, z) => REPLACED.some(([a, b, r]) => Math.hypot(x - a, z - b) < r);
 const inside = (P, x, z) => {
   let c = false;
   for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
@@ -194,6 +213,12 @@ export const TREES = [
   ...row([125, 480], [225, 468], 22, 10, 12),
   ...row([-50, 470], [110, 520], 90, 90, 13),
   ...row([20, 420], [200, 405], 60, 50, 13),
+  // the old forest behind and beside CG Landmark, and the big trees at the campus corner
+  ...row([252, 172], [292, 158], 16, 12, 15),
+  ...row([205, 196], [288, 186], 44, 26, 14),
+  ...row([130, 232], [215, 214], 46, 34, 14),
+  ...row([124, 260], [140, 360], 40, 44, 14),
+  ...row([326, 88], [350, 40], 12, 18, 14),
 ];
 // Traffic lights: 0 green, 1 amber, 2 red. Way 0 is the highway, way 1 the airport road.
 export const SIG = { t: 0 };
