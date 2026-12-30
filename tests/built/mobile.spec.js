@@ -188,8 +188,10 @@ test("mobile viewports render cleanly with zero HUD collision on foot and while 
           radioInCar,
           radioOkSize: !!radioSize && radioSize.w >= 43.5 && radioSize.h >= 43.5,
           radioOnBike,
+          smallPedals: boxes.filter((b) => ["#bA", "#bJ"].includes(b.sel) && (b.w < 60 || b.h < 60)).length,
         };
       });
+      expect(driveStress.smallPedals, `${vp.name} gas and brake fit a thumb`).toBe(0);
       expect(driveStress.jobVisible, `${vp.name} #job genuinely visible`).toBe(true);
       expect(driveStress.navVisible, `${vp.name} #nav genuinely visible`).toBe(true);
       expect(driveStress.toastVisible, `${vp.name} #toasts genuinely visible`).toBe(true);
