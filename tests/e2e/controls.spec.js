@@ -22,9 +22,11 @@ test("Every key, button and gamepad control in every situation", async ({ game: 
       ku(c);
     };
     window.live = async (n) => {
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < n;) {
         FRAME(17);
-        if (i % 4 === 0) await new Promise((r) => setTimeout(r, 1));
+        const held = VIEW.rush || !G.w.ready(G.p.x, G.p.z); // the game waits for the street to be built: that is no play time
+        if (held || i % 4 === 0) await new Promise((r) => setTimeout(r, 1));
+        if (!held) i++;
       }
     };
     window.speed = async (n) => {
