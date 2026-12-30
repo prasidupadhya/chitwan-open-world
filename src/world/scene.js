@@ -605,6 +605,7 @@ export class Scene3D {
         this.clouds.march(this.cam, this.skyU, night.value);
       }
     }
+    this.gfx.sky.draw();
     this.gfx.reflect(this.mirY ?? 0);
     if (this.post) this.post.render(dt, night.value);
     else this.draw();
