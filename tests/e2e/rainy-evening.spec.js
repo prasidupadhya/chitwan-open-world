@@ -93,12 +93,13 @@ for (const [graphics, preset] of [
 
         // everything the controller made goes back, and nothing it made stays in the scenes
         const before = { ...renderer.info.memory };
-        const things = scene.children.length + bg.children.length;
+        const inScene = () => scene.children.length + bg.children.length + VIEW.actors.children.length;
+        const things = inScene();
         gfx.dispose();
         out.freed = {
           textures: before.textures - renderer.info.memory.textures,
           geometries: before.geometries - renderer.info.memory.geometries,
-          meshes: things - scene.children.length - bg.children.length,
+          meshes: things - inScene(),
           left: gfx.owned.size,
         };
         gfx.dispose(); // twice does no harm
