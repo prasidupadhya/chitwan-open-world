@@ -158,6 +158,34 @@ export const L = {
   cop3: ["गाडी बिस्तारै चलाउनुस् है।", "Drive slowly, please."],
   cop4: ["सबै ठीक छ? केही परे भन्नुस्।", "Everything all right? Tell me if you need anything."],
   cop5: ["तुरुन्तै गाडी रोक! नत्र कारबाही हुन्छ!", "Stop the vehicle immediately!"],
+  tp_fast40: ["किन यति छिटो चलाउनुभएको? यहाँ चालीस मात्र हो।", "Why are you driving so fast? The limit here is 40."],
+  tp_fast60: ["किन यति छिटो चलाउनुभएको? यहाँ साठी मात्र हो।", "Why are you driving so fast? The limit here is 60."],
+  tp_fast80: ["किन यति छिटो चलाउनुभएको? यहाँ असी मात्र हो।", "Why are you driving so fast? The limit here is 80."],
+  tp_wrong: [
+    "यो एकतर्फी बाटो हो। किन उल्टो दिशाबाट आउनुभएको?",
+    "This road is one-way. Why are you coming from the wrong side?",
+  ],
+  tp_red: ["रातो बत्ती देख्नुभएन? किन नरोकिनुभएको?", "Did you not see the red light? Why did you not stop?"],
+  tp_crash: [
+    "किन यसरी लापरबाही गरी चलाउनुभएको? मान्छेलाई चोट लाग्न सक्थ्यो।",
+    "Why are you driving so recklessly? Somebody could have been hurt.",
+  ],
+  tp_1000: ["जरिवाना एक हजार रुपैयाँ लाग्छ।", "The fine is 1,000 rupees."],
+  tp_1500: ["जरिवाना एक हजार पाँच सय रुपैयाँ लाग्छ।", "The fine is 1,500 rupees."],
+  tp_2000: ["जरिवाना दुई हजार रुपैयाँ लाग्छ।", "The fine is 2,000 rupees."],
+  tp_2500: ["जरिवाना दुई हजार पाँच सय रुपैयाँ लाग्छ।", "The fine is 2,500 rupees."],
+  tp_3000: ["जरिवाना तीन हजार रुपैयाँ लाग्छ।", "The fine is 3,000 rupees."],
+  tp_4500: ["जरिवाना चार हजार पाँच सय रुपैयाँ लाग्छ।", "The fine is 4,500 rupees."],
+  tp_5000: ["जरिवाना पाँच हजार रुपैयाँ लाग्छ।", "The fine is 5,000 rupees."],
+  tp_7500: ["जरिवाना सात हजार पाँच सय रुपैयाँ लाग्छ।", "The fine is 7,500 rupees."],
+  tp_phone: [
+    "तपाईंको गाडीको नम्बर टिपिएको छ। जरिवाना काटियो।",
+    "We have written down your number. The fine is taken from your account.",
+  ],
+  rd_go: ["यो ठाउँमा पुर्‍याइदिनुस् न।", "Please take me to this place."],
+  rd_lucky: ["आज चिट्ठा पर्‍यो! बाँकी राख्नुस्।", "I won the lottery today! Keep the change."],
+  rd_good: ["एकदम राम्रो चलाउनुभयो! धन्यवाद।", "You drive really well! Thank you."],
+  rd_here: ["पुगियो! धन्यवाद है।", "Here we are. Thank you."],
   fear2: ["ओहो! हतियार छ, पर बस!", "Watch out! They have a weapon, stay back!"],
   drv1: ["ए! बाटो हेरेर चलाऊ न!", "Hey! Watch the road when you drive!"],
   help: ["बचाउनुस्! म यता छु!", "Help! I'm over here!"],
@@ -190,6 +218,27 @@ export const L = {
   s_wow: ["वाह, एकदम सुहायो!", "Wow, that really suits you!"],
   s_run: ["यसको माइलेज एकदम राम्रो छ, ढुक्क हुनुस्।", "It has excellent mileage, trust me."],
 };
+
+/** Where passengers want to go: these places they say by name. */
+export const TO = {
+  "Narayani River Park": ["नारायणी रिभर पार्क जाऔँ न।", "To Narayani River Park, please."],
+  "Harihar Temple": ["हरिहर मन्दिर जाऔँ न।", "To Harihar Temple, please."],
+  "Ganeshsthan Mandir": ["गणेशस्थान मन्दिर जाऔँ न।", "To Ganeshsthan Mandir, please."],
+  "Lions Chowk": ["लायन्स चोक जाऔँ न।", "To Lions Chowk, please."],
+  "CG Landmark": ["सीजी ल्यान्डमार्क जाऔँ न।", "To CG Landmark, please."],
+  "Bhat-Bhateni": ["भाटभटेनी जाऔँ न।", "To Bhat-Bhateni, please."],
+  "Birendra Multiple Campus": ["वीरेन्द्र क्याम्पस जाऔँ न।", "To Birendra Multiple Campus, please."],
+  Chaubiskothi: ["चौबिसकोठी जाऔँ न।", "To Chaubiskothi, please."],
+  "Bharatpur Airport": ["भरतपुर एयरपोर्ट जाऔँ न।", "To Bharatpur Airport, please."],
+  "Bharatpur Hospital": ["भरतपुर अस्पताल जाऔँ न।", "To Bharatpur Hospital, please."],
+  "Hakim Chowk": ["हाकिम चोक जाऔँ न।", "To Hakim Chowk, please."],
+  "Central Bus Terminal": ["बस टर्मिनल जाऔँ न।", "To Central Bus Terminal, please."],
+  "BP Koirala Cancer Hospital": ["क्यान्सर अस्पताल जाऔँ न।", "To BP Koirala Cancer Hospital, please."],
+  "Pokhara Bus Park": ["पोखरा बसपार्क जाऔँ न।", "To Pokhara Bus Park, please."],
+};
+/** The name of that recording. */
+export const toKey = (place) => "to_" + place.replace(/\W/g, "");
+for (const k in TO) L[toKey(k)] = TO[k];
 
 // question: [their question], [your answer A, their reply], [your answer B, their reply]
 export const Q = {
@@ -294,6 +343,7 @@ export const Y = {
   o_so: ["ठीकै छ।", "It's all right."],
   o_look: ["के के छ, हेरौँ न।", "Let me see what you have."],
   ty: ["धन्यवाद है!", "Thank you!"],
+  fine: ["हुन्छ, जरिवाना लिनुस्।", "All right, here is the fine."],
 };
 
 export const O = {

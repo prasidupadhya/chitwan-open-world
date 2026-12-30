@@ -1,10 +1,11 @@
 // The traffic police: officers at the busy junctions, and a van for those who speed where nobody stands. They wave you to
-// the side, walk up to your window and ask you why. Stars come only when you do not stop.
+// the side, walk up to your window and fine you. Stars come only when you do not stop.
 import { audio } from "../audio/audio.js";
 import { LANDMARKS } from "./missions.js";
 import { openLand } from "./player.js";
 import { posePerson } from "../people/poses.js";
 import { retire } from "../people/bodies.js";
+import { L } from "../people/lines.js";
 import { CHOWK, signal } from "../world/landmarkSites.js";
 import { clamp, hyp } from "../world/world.js";
 
@@ -13,35 +14,12 @@ const R = Math.random,
   ENOUGH = { seen: 2.5, unseen: 14 }, // so much recklessness until they act
   PEACE = 90; // seconds before they stop you again
 
-const np = (n) => String(Math.round(n)).replace(/\d/g, (d) => "०१२३४५६७८९"[d]);
-
-// what they say, and the fine in rupees
+// the fine in rupees; what they say is in lines.js
 export const FAULTS = {
-  fast: {
-    fine: 1500,
-    says: (s) => [
-      `किन यति छिटो चलाउनुभएको? यहाँ ${np(s.limit)} मात्र हो, तपाईं ${np(s.kmh)} मा हुनुहुन्थ्यो।`,
-      `Why are you driving so fast? The limit here is ${s.limit}, and you were doing ${s.kmh}.`,
-    ],
-  },
-  wrong: {
-    fine: 1000,
-    says: () => [
-      "यो एकतर्फी बाटो हो। किन उल्टो दिशाबाट आउनुभएको?",
-      "This road is one-way. Why are you coming from the wrong side?",
-    ],
-  },
-  red: {
-    fine: 1500,
-    says: () => ["रातो बत्ती देख्नुभएन? किन नरोकिनुभएको?", "Did you not see the red light? Why did you not stop?"],
-  },
-  crash: {
-    fine: 2500,
-    says: () => [
-      "किन यसरी लापरबाही गरी चलाउनुभएको? मान्छेलाई चोट लाग्न सक्थ्यो।",
-      "Why are you driving so recklessly? Somebody could have been hurt.",
-    ],
-  },
+  fast: { fine: 1500, says: (s) => "tp_fast" + s.limit },
+  wrong: { fine: 1000, says: () => "tp_wrong" },
+  red: { fine: 1500, says: () => "tp_red" },
+  crash: { fine: 2500, says: () => "tp_crash" },
 };
 
 export class TrafficPolice {
@@ -146,7 +124,9 @@ export class TrafficPolice {
     if (!by && !this.van_()) return this.phone();
     audio.play("whistle", 1);
     if (by) g.talk.shout(by, "cop5");
-    g.ui.toast("The traffic police want to talk to you. Stop at the side of the road.");
+    g.ui.toast(
+      `${why === "fast" ? `You were doing ${this.stop.kmh} where ${this.stop.limit} is allowed. ` : ""}The traffic police want to talk to you: stop at the side of the road.`,
+    );
   }
   van_() {
     const { g } = this,
@@ -175,20 +155,15 @@ export class TrafficPolice {
     if (!v) return;
     Object.assign(v, { path_: null, quest: 0, keep: 0, drv: "police", ttl: undefined });
   }
-  // nobody near you: they have your number. The first time it is only a warning
+  // nobody near you: they have your number
   phone() {
-    const { fine } = this.stop,
-      free = this.times === 1;
-    this.g.ui.say(
-      "Traffic Police, by phone",
-      free ? "तपाईंको गाडी धेरै छिटो थियो। बिस्तारै चलाउनुस्।" : "तपाईंको गाडीको नम्बर टिपिएको छ। जरिवाना काटियो।",
-      free
-        ? "We have had a complaint about your driving. Slow down, or next time it costs you."
-        : "We have written down your number. The fine is taken from your account.",
-      6,
-    );
-    if (!free) this.g.pay(-fine, "Traffic fine");
+    audio.say("m3", "tp_phone", 0.8, null, 0, 2);
+    this.g.ui.say("Traffic Police, by phone", ...L.tp_phone, 6);
+    this.pay();
     this.finish();
+  }
+  pay() {
+    this.g.pay(-Math.min(this.stop.fine, this.g.p.money), "Traffic fine");
   }
   flee() {
     this.finish();
@@ -276,59 +251,33 @@ export class TrafficPolice {
     if (T.o || g.t < (s.again || 0)) return;
     s.again = g.t + 3; // when you just close the window they ask once more
     s.wait = 0;
-    const me = g.p.who === "richa" ? "Richa" : "Saurav",
-      rs = (n) => `रु ${n.toLocaleString("en-IN")}`,
-      they = (line, k, then) => T.put(T.who(o), T.line(o, line, k), then),
-      you = (line, then) => T.put(me, T.line(null, line, "y_traffic"), then),
-      leave = () => {
-        T.end();
-        this.finish();
-      },
-      slow = () => they(["गाडी बिस्तारै चलाउनुस् है।", "Drive slowly, please."], "cop3", leave),
-      pay = (n) => () => {
-        g.pay(-Math.min(n, g.p.money), "Traffic fine");
-        slow();
-      };
+    const fine = `रु ${s.fine.toLocaleString("en-IN")}`;
     T.open(o);
-    they(FAULTS[s.why].says(s), "traffic", () =>
-      T.menu([
-        [
-          "Sorry, I was in a hurry",
-          () =>
-            you(["माफ गर्नुहोस्, अलि हतार थियो।", "Sorry, I was in a hurry."], () =>
-              this.times === 1
-                ? they(["ल, यसपालिलाई भयो।", "All right, only a warning this time."], "traffic", slow)
-                : they(
-                    [`सबैले यही भन्छन्। जरिवाना ${np(s.fine)} रुपैयाँ।`, `That is what everybody says. ${rs(s.fine)}.`],
-                    "traffic",
-                    pay(s.fine),
-                  ),
-            ),
-        ],
-        ["Here is the fine", () => you(["हुन्छ, जरिवाना लिनुस्।", "Here is the fine."], pay(s.fine)), rs(s.fine)],
-        [
-          "That was not me!",
-          () =>
-            you(["मैले त केही गरेकै छैन!", "I have done nothing wrong!"], () =>
-              R() < 0.35
-                ? they(["ठीक छ, जानुस्। मैले राम्ररी देखिनँ।", "Fine, go. I did not see it clearly."], "traffic", slow)
-                : they(
-                    ["झुट नबोल्नुस्! अब दोब्बर तिर्नुस्।", "Do not lie to me! Now you pay double."],
-                    "traffic",
-                    pay(s.fine * 2),
-                  ),
-            ),
-          `free or ${rs(s.fine * 2)}`,
-        ],
-        [
-          "Drive off",
-          () => {
-            T.end();
-            this.flee();
-          },
-          "★",
-        ],
-      ]),
+    T.they(FAULTS[s.why].says(s), () =>
+      T.they("tp_" + s.fine, () =>
+        T.menu([
+          [
+            "Pay the fine",
+            () =>
+              T.you("fine", () => {
+                this.pay();
+                T.they("cop3", () => {
+                  T.end();
+                  this.finish();
+                });
+              }),
+            fine,
+          ],
+          [
+            "Drive off",
+            () => {
+              T.end();
+              this.flee();
+            },
+            "★",
+          ],
+        ]),
+      ),
     );
   }
 

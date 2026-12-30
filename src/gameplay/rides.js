@@ -3,6 +3,7 @@
 import { audio } from "../audio/audio.js";
 import { LANDMARKS } from "./missions.js";
 import { openLand } from "./player.js";
+import { L, toKey } from "../people/lines.js";
 import { posePerson } from "../people/poses.js";
 import { hyp } from "../world/world.js";
 
@@ -94,7 +95,10 @@ export class Rides {
       posePerson(c.m, "ride", 0, 0);
     } else audio.play("close", 0.7);
     g.ui.setWay(c.at, c.to);
-    g.ui.say(g.talk.who(c), `${c.to} जाऔँ न।`, `To ${c.to}, please.`);
+    const named = toKey(c.to),
+      k = L[named] && audio.has(g.talk.person(c).vc, named) ? named : "rd_go",
+      [np] = g.talk.line(c, L[k], k);
+    g.ui.say(g.talk.who(c), np, `To ${c.to}, please.`);
     c.chat = 12 + R() * 10;
   }
   out() {
@@ -125,13 +129,8 @@ export class Rides {
     this.c = null;
     this.wait = 2;
     g.ui.setWay(null);
-    const thanks = c.lucky
-      ? ["आज चिट्ठा पर्‍यो! बाँकी राख्नुस्।", "I won the lottery today! Keep the change."]
-      : exact && smooth
-        ? ["एकदम राम्रो चलाउनुभयो! धन्यवाद।", "You drive really well! Thank you."]
-        : ["पुगियो! धन्यवाद है।", "Here we are. Thank you."];
     T.open(c);
-    T.put(T.who(c), T.line(c, thanks, "ride"), () =>
+    T.they(c.lucky ? "rd_lucky" : exact && smooth ? "rd_good" : "rd_here", () =>
       T.menu([
         [
           `Take the money`,

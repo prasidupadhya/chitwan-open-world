@@ -4,8 +4,8 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { L } from "../../src/people/lines.js";
 
-// Every line in lines.js is now recorded and verified.
-const NOT_RECORDED = [];
+// These are shown as text until they are recorded: the traffic police and the passengers.
+const NOT_RECORDED = Object.keys(L).filter((line) => /^(tp|rd|to)_/.test(line));
 
 const AUDIO = path.resolve(import.meta.dirname, "../../public/audio");
 const table = (name) => JSON.parse(fs.readFileSync(path.join(AUDIO, `${name}.json`), "utf8"));

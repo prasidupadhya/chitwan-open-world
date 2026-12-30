@@ -38,11 +38,12 @@ test("The traffic police stop reckless drivers and ask why", async ({ game: { pa
       v.v = 0;
     };
     window.answer = (n) => {
-      sim(30, () => G.talk.L);
-      const said = document.getElementById("tsub").textContent;
+      const heard = new Set();
+      sim(30, () => (heard.add(document.getElementById("tsub").textContent), G.talk.L));
+      const choices = [...document.querySelectorAll("#topt button")].map((b) => b.textContent);
       G.talk.choose(n);
       sim(20, () => !G.talk.o);
-      return said;
+      return { said: [...heard].join(" "), choices };
     };
   });
 
@@ -56,17 +57,24 @@ test("The traffic police stop reckless drivers and ask why", async ({ game: { pa
     (x) => !x,
   );
   await T(
-    "too fast beside an officer: they stop you, ask why, and warn you the first time",
+    "too fast beside an officer: they stop you, tell you why, and you can only pay or drive off",
     async () => {
       await road(true);
       sim(1); // CG Landmark is found
       const money = G.p.money;
       drive(100, 5);
       const why = G.patrol.stop?.why;
-      const said = answer(0);
-      return [why, said, G.p.money - money, !!G.patrol.stop, G.stars()];
+      return [why, answer(0), money - G.p.money, !!G.patrol.stop, G.stars()];
     },
-    (x) => x[0] === "fast" && /Why are you driving so fast.*60.*100/.test(x[1]) && x[2] === 0 && !x[3] && !x[4],
+    (x) =>
+      x[0] === "fast" &&
+      /Why are you driving so fast.*60.*The fine is 1,500/.test(x[1].said) &&
+      x[1].choices.length === 2 &&
+      /Pay the fine.*1,500/.test(x[1].choices[0]) &&
+      /Drive off/.test(x[1].choices[1]) &&
+      x[2] === 1500 &&
+      !x[3] &&
+      !x[4],
   );
   await T(
     "the officer goes back to the junction",
@@ -78,12 +86,12 @@ test("The traffic police stop reckless drivers and ask why", async ({ game: { pa
     (x) => x[0] && !x[1],
   );
   await T(
-    "the second time it costs money",
+    "the second time it costs twice as much",
     async () => {
       await road(true);
       const money = G.p.money;
       drive(100, 5);
-      answer(1);
+      answer(0);
       return [money - G.p.money, G.stars()];
     },
     (x) => x[0] === 3000 && x[1] === 0,
@@ -125,7 +133,7 @@ test("The traffic police stop reckless drivers and ask why", async ({ game: { pa
   await T(
     "drive off instead: one star",
     async () => {
-      if (G.talk.L) G.talk.choose(3);
+      if (G.talk.L) G.talk.choose(1);
       return [G.stars(), !!G.patrol.stop];
     },
     (x) => x[0] === 1 && !x[1],
