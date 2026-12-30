@@ -74,3 +74,11 @@ test("no road falls into a canal", () => {
   expect(crossings).toBeGreaterThan(300);
   expect(holes).toEqual([]);
 });
+
+test("the middle of every road is close to all of it, so no part is left undrawn", () => {
+  // the squares of the map draw the roads whose middle is in them (roads.js), and only the squares round the player are there
+  const far = w.roads.filter(
+    ({ p, mx, mz }) => !p.every((_, i) => i % 2 || hyp(p[i] - mx, p[i + 1] - mz) < 600), // a square is there from 1100 m
+  );
+  expect(far.map((r) => [r.kind, r.name, Math.round(r.len)])).toEqual([]);
+});

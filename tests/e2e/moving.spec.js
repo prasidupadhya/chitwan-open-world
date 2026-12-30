@@ -46,7 +46,8 @@ test("Walking, jumping and every vehicle", async ({ game: { page: p, ok } }) => 
       const y = V.yaw;
       G.input.x = 1;
       sim(0.7);
-      o[k] = [+(top * 3.6).toFixed(0), +(V.k === "bus" ? V.st : V.yaw - y).toFixed(2)];
+      const turn = V.yaw - y;
+      o[k] = [+(top * 3.6).toFixed(0), +(V.k === "bus" ? V.st : Math.atan2(Math.sin(turn), Math.cos(turn))).toFixed(2)];
       G.input.x = 0;
       G.exit();
       G.removeVehicle(V);

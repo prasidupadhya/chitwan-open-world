@@ -40,6 +40,38 @@ const flip = (a) => {
   return o;
 };
 
+// A square of the map draws the roads whose middle is in it, so a long road is cut into pieces: its middle can be far from the player
+const PIECE = 4000; // in 0.1 m, like the rows of the map
+function* pieces(row) {
+  const { 3: bridge, 6: d, 7: deck } = row,
+    piece = (points) => Object.assign([...row], { 6: points });
+  let total = 0;
+  for (let i = 2; i < d.length; i += 2) total += hyp(d[i], d[i + 1]);
+  if (bridge || deck || total <= PIECE) return yield row;
+  const most = total / Math.ceil(total / PIECE);
+  let p = [d[0], d[1]],
+    [X, Y] = d,
+    len = 0;
+  for (let i = 2; i < d.length; i += 2) {
+    let [a, b] = [d[i], d[i + 1]];
+    while (len + hyp(a, b) > most + 2) {
+      const f = (most - len) / hyp(a, b),
+        u = Math.round(a * f),
+        v = Math.round(b * f);
+      yield piece([...p, u, v]);
+      p = [(X += u), (Y += v)];
+      a -= u;
+      b -= v;
+      len = 0;
+    }
+    p.push(a, b);
+    X += a;
+    Y += b;
+    len += hyp(a, b);
+  }
+  yield piece(p);
+}
+
 const names = new Map(),
   chunkName = (a, b) => {
     const k = KEY(a, b);
@@ -677,7 +709,7 @@ export function buildWorld(W, far, io) {
     }
     return best;
   };
-  for (const q of W.roads) addRoad(q, "main");
+  for (const q of W.roads) for (const part of pieces(q)) addRoad(part, "main");
   W.roads = null;
   const br = (w.bridge = w.roads
     .filter((r) => r.kind === 0 && r.bridge && r.len > 100 && Math.abs(r.mx) < 2400 && Math.abs(r.mz) < 2800)
@@ -1020,7 +1052,7 @@ export function buildWorld(W, far, io) {
           v.q = function* () {
             let n = 0;
             for (const r of d.r || []) {
-              addRoad(r, k);
+              for (const part of pieces(r)) addRoad(part, k);
               if (!(++n % 160)) yield;
             }
             yield;
