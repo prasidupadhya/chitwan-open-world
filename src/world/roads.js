@@ -5,7 +5,7 @@ import { look } from "../render/sharedUniforms.js";
 import { K, uvCell } from "./facadeTextures.js";
 import { CHOWK } from "./landmarkSites.js";
 import { Geo } from "./meshBuilder.js";
-import { TAU, TL, clamp, hyp, lerp } from "./world.js";
+import { SLAB, TAU, TL, clamp, hyp, lerp } from "./world.js";
 
 export const Roads = {
   // ---------- roads ----------
@@ -470,6 +470,19 @@ export const Roads = {
             S,
             [0.78, 0.74, 0.66],
           );
+    }
+    const q = {},
+      half = 1.25; // of the length of one slab
+    for (const r of w.roads) {
+      if (r.deck || !inT(r.mx, r.mz)) continue;
+      if (!(++cnt % 24)) yield;
+      const e = r.w / 2 + SLAB;
+      for (let d = 0; d < r.len + half; d += half * 2) {
+        w.along(r, Math.min(d, r.len), 1, q);
+        if (![0, e, -e].some((s) => w.canalAt(q.x - q.dz * s, q.z + q.dx * s))) continue;
+        const y = w.ground(q.x, q.z);
+        P.box(q.x, y - 0.55, q.z, half * 2.1, 0.51, e * 2, Math.atan2(q.dz, q.dx), S, [0.6, 0.58, 0.54], 0, true);
+      }
     }
     if (P.n) g.add(P.mesh(this.wallMat));
     else P.geo();

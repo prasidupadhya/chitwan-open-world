@@ -5,7 +5,8 @@ import { TREES, isGreen, mown, noPole, noTree, replaced } from "./landmarkSites.
 export const TL = 1024,
   RG = 8192,
   CHUNK = 256,
-  STEP = 16;
+  STEP = 16,
+  SLAB = 0.7; // metres that a slab under a road sticks out on either side
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
   lerp = (a, b, t) => a + (b - a) * t;
 export const hyp = Math.hypot,
@@ -247,15 +248,31 @@ export function buildWorld(W, far, io) {
       for (const k of S) put(cg, k, [o, i]);
     }
   };
+  const onRoad = (x, z) => {
+    const L = rg.get(KEY(Math.floor(x / RC), Math.floor(z / RC))) || [];
+    for (let q = 0; q < L.length; q += 2) {
+      const r = L[q];
+      if (r.deck) continue;
+      const { p } = r,
+        k = L[q + 1],
+        ax = x - p[k - 2],
+        az = z - p[k - 1],
+        dx = p[k] - p[k - 2],
+        dz = p[k + 1] - p[k - 1],
+        t = clamp((ax * dx + az * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      if (hyp(ax - dx * t, az - dz * t) < r.w / 2 + SLAB) return true;
+    }
+    return false;
+  };
   const under = (x, z) => {
+    // a bridge, or any other road: wherever a road meets the water a slab carries it
     const L = xg.get(KEY(Math.floor(x / 32), Math.floor(z / 32)));
     return (
-      !!L &&
-      L.some((c) => {
+      !!L?.some((c) => {
         const a = x - c.x,
           b = z - c.z;
         return Math.abs(a * c.dx + b * c.dz) < c.hl && Math.abs(a * c.dz - b * c.dx) < c.hw;
-      })
+      }) || onRoad(x, z)
     );
   };
   w.canalAt = (x, z, pad = 0) => {

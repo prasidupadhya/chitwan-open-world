@@ -55,3 +55,22 @@ test("houses do not stand on main roads", () => {
   expect(checked).toBeGreaterThan(300);
   expect(blocked / checked).toBeLessThan(0.01);
 });
+
+test("no road falls into a canal", () => {
+  const holes = [];
+  let crossings = 0;
+  for (const road of w.roads) {
+    if (road.deck) continue;
+    for (let d = 0; d <= road.len; d += 1) {
+      const p = w.along(road, d);
+      for (const side of [-road.w / 2, 0, road.w / 2]) {
+        const [x, z] = [p.x - p.dz * side, p.z + p.dx * side];
+        if (!w.canalAt(x, z)) continue;
+        crossings++;
+        if (w.surface(x, z) < w.ground(x, z) - 0.05) holes.push([Math.round(x), Math.round(z)]);
+      }
+    }
+  }
+  expect(crossings).toBeGreaterThan(300);
+  expect(holes).toEqual([]);
+});
