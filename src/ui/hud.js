@@ -6,6 +6,15 @@ import { clamp, hyp } from "../world/world.js";
 import { searchPlaces } from "./placeSearch.js";
 
 const $ = (i) => document.getElementById(i);
+// written only when it changes: the page is laid out again after every write
+const shown = {},
+  text = (id, to) => {
+    if (shown[id] !== to) $(id).textContent = shown[id] = to;
+  },
+  wide = (id, to) => {
+    if (shown[id] !== to) $(id).style.width = shown[id] = to;
+  };
+const POINT = [0, 0]; // on the map: filled again for every dot
 export class UI {
   constructor(w, mapImg) {
     this.w = w;
@@ -314,50 +323,51 @@ export class UI {
     const p = g.p,
       w = this.w;
     this.n = (this.n | 0) + 1;
-    if (this.n % 3 === 0) {
-      $("hp").style.width = p.hp + "%";
-      $("st").style.width = p.stam + "%";
+    if ((this.wait = (this.wait || 0) - dt) <= 0) {
+      this.wait = 0.08; // the eye reads no faster, and every change costs layout
+      wide("hp", Math.round(p.hp) + "%");
+      wide("st", Math.round(p.stam) + "%");
       $("hp").parentNode.classList.toggle("low", p.hp < 30);
       $("hp").parentNode.classList.toggle("full", p.hp > 99.5);
       $("st").parentNode.classList.toggle("full", p.stam > 99.5);
-      $("money").textContent = "रु " + Math.round(p.money).toLocaleString("en-IN");
+      text("money", "रु " + Math.round(p.money).toLocaleString("en-IN"));
       const h = g.time | 0,
         m = ((g.time % 1) * 60) | 0;
-      $("time").textContent = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
-      $("wep").textContent =
+      text("time", `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`);
+      text(
+        "wep",
         ["Fists", "Khukuri", `Dart rifle ${p.darts}`, `Pistol ${p.ammo}`, `Ranger rifle ${p.rounds || 0}`][p.weapon] +
-        (g.input.auto ? " · running on" : "");
+          (g.input.auto ? " · running on" : ""),
+      );
       const v = p.veh,
         a = p.mount;
-      $("spd").textContent = v ? `${Math.round(Math.abs(v.v) * 3.6)} km/h` : a ? a.s.n : "";
-      $("dmg").style.width = v
-        ? clamp((v.hp / v.s.hp) * 100, 0, 100) + "%"
-        : a
-          ? clamp(100 - a.temper, 0, 100) + "%"
-          : 0;
+      text("spd", v ? `${Math.round(Math.abs(v.v) * 3.6)} km/h` : a ? a.s.n : "");
+      wide("dmg", v ? clamp((v.hp / v.s.hp) * 100, 0, 100) + "%" : a ? clamp(100 - a.temper, 0, 100) + "%" : 0);
       $("veh").classList.toggle("on", !!(v || a));
-      $("dl").textContent = a ? (a.s.tame ? "tame" : "temper") : "condition";
+      text("dl", a ? (a.s.tame ? "tame" : "temper") : "condition");
       $("cross").classList.toggle("on", p.weapon > 1 && !v && p.mode !== "dead");
       const q = g.prompt();
       $("prompt").classList.toggle("on", !!q);
       {
         const t = g.talk.near();
         $("pr2").classList.toggle("on", !!t);
-        if (t) $("ptext2").textContent = `Talk to ${g.talk.who(t).split(" ").slice(0, 2).join(" ")}`;
+        if (t) text("ptext2", `Talk to ${g.talk.who(t).split(" ").slice(0, 2).join(" ")}`);
         $("cross").classList.toggle("hit", !!g.mark && g.p.aim > 0);
       }
-      if (q) $("ptext").textContent = q;
+      if (q) text("ptext", q);
       const M = ms.hud();
       $("job").classList.toggle("on", !!M);
       if (M) {
-        $("jobn").textContent = M.n;
-        $("jobt").textContent = M.t;
-        $("jobc").textContent =
+        text("jobn", M.n);
+        text("jobt", M.t);
+        text(
+          "jobc",
           M.time != null
             ? `${Math.floor(M.time / 60)}:${String(Math.floor(M.time % 60)).padStart(2, "0")}`
             : M.prog != null
               ? `${Math.round(M.prog * 100)}%`
-              : "";
+              : "",
+        );
       }
     }
     if (this.n % 40 === 0 || !this.loc) {
@@ -377,8 +387,8 @@ export class UI {
         s = wd ? `Bharatpur-${wd}, Chitwan` : park ? "National Park" : town ? `${town}, Chitwan` : "Chitwan";
       if (t + s !== this.loc) {
         this.loc = t + s;
-        $("loc").textContent = t;
-        $("ward").textContent = s;
+        text("loc", t);
+        text("ward", s);
       }
     }
     const tg = ms.target() || this.way;
@@ -415,13 +425,12 @@ export class UI {
     const t = N.next,
       d = t ? t.s - N.d : N.left,
       R = N.R;
-    $("navd").textContent = R ? metres(d) : metres(N.left);
-    $("navt").textContent = !R
-      ? "Head for the marker"
-      : t
-        ? `${say(t.d)}${t.name ? ` onto ${t.name}` : ""}`
-        : "Straight on to the marker";
-    $("nave").textContent = `${metres(N.left)} left, about ${Math.max(1, Math.round(N.eta / 60))} min`;
+    text("navd", R ? metres(d) : metres(N.left));
+    text(
+      "navt",
+      !R ? "Head for the marker" : t ? `${say(t.d)}${t.name ? ` onto ${t.name}` : ""}` : "Straight on to the marker",
+    );
+    text("nave", `${metres(N.left)} left, about ${Math.max(1, Math.round(N.eta / 60))} min`);
     $("nava").style.transform = `rotate(${t && R ? clamp(-t.d, -2.7, 2.7) : 0}rad)`;
     c.classList.toggle("soon", !!t && d < 70);
   }
@@ -455,8 +464,11 @@ export class UI {
     }
     e.hidden = D < 9;
     this.pinOn = 1;
-    e.style.transform = `translate(${(((x + 1) / 2) * W).toFixed(1)}px,${(((1 - y) / 2) * H).toFixed(1)}px) translate(-50%,-100%)`;
-    if ((this.n | 0) % 12 === 0) $("pind").textContent = metres(D);
+    const X = Math.round((x + 1) * W), // half pixels
+      Y = Math.round((1 - y) * H);
+    if (X !== this.pinX || Y !== this.pinY)
+      e.style.transform = `translate(${(this.pinX = X) / 2}px,${(this.pinY = Y) / 2}px) translate(-50%,-100%)`;
+    if ((this.n | 0) % 12 === 0) text("pind", metres(D));
   }
   spots() {
     const g = this.g,
@@ -649,11 +661,15 @@ export class UI {
           dz = (z - p.z) * k;
         let X = cx + dx * cs - dz * sn,
           Y = cy + dx * sn + dz * cs;
-        return [X, Y];
+        POINT[0] = X;
+        POINT[1] = Y;
+        return POINT;
       },
       ed = (x, z) => {
-        const [X, Y] = pt(x, z);
-        return [clamp(X, 9, W - 9), clamp(Y, 9, H - 9)];
+        pt(x, z);
+        POINT[0] = clamp(POINT[0], 9, W - 9);
+        POINT[1] = clamp(POINT[1], 9, H - 9);
+        return POINT;
       };
     this.line(c, pt);
     this.blips(c, g, ms, ed, tg);

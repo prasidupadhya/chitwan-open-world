@@ -4,6 +4,10 @@ import { clipLen } from "../people/gestures.js";
 import { clamp, hyp } from "../world/world.js";
 
 const $ = (i) => document.getElementById(i),
+  name = (id, to) => {
+    const b = $(id);
+    if (b && b.textContent !== to) b.textContent = to;
+  },
   KEY = 1,
   PAD = 2,
   TOUCH = 4,
@@ -55,8 +59,8 @@ export class Input {
       this.I.fire = 0;
     }
   }
-  down(...L) {
-    return L.some((k) => this.held[k]) ? 1 : 0;
+  down(a, b) {
+    return this.held[a] || this.held[b] ? 1 : 0;
   }
   auto(on, quiet) {
     if (!!this.I.auto === !!on) return;
@@ -76,19 +80,17 @@ export class Input {
     if (this.touch) {
       const inVeh = p.mode === "veh" && !!p.veh;
       const hasRadio = inVeh && !!p.veh.s.radio;
+      if (!inVeh) this.touchGas = this.touchBrake = 0;
       document.body.classList.toggle("in-veh", inVeh);
       document.body.classList.toggle("has-radio", hasRadio);
-      const bA = $("bA"),
-        bJ = $("bJ"),
-        bE = $("bE"),
-        bAim = $("bAim");
-      if (bA) bA.textContent = inVeh ? "Gas" : p.weapon >= 2 ? "Fire" : "Hit";
-      if (bJ) bJ.textContent = inVeh ? "Brake" : "Jump";
-      if (bE) bE.textContent = inVeh ? "Exit" : "Use";
-      if (bAim) bAim.textContent = inVeh ? "Horn" : p.aim > 1 ? "Aim*" : "Aim";
+      name("bA", inVeh ? "Gas" : p.weapon >= 2 ? "Fire" : "Hit");
+      name("bJ", inVeh ? "Brake" : "Jump");
+      name("bE", inVeh ? "Exit" : "Use");
+      name("bAim", inVeh ? "Horn" : p.aim > 1 ? "Aim*" : "Aim");
     }
     let x = this.down("KeyD", "ArrowRight") - this.down("KeyA", "ArrowLeft") + P.x + S.x,
       y = this.down("KeyW", "ArrowUp") - this.down("KeyS", "ArrowDown") + P.y + S.y + (this.touchGas || 0);
+    if (this.touchBrake) y = -1; // the brake wins; standing still it reverses
     if (I.auto) {
       if (y < -0.3) this.auto(0);
       else y = 1;
@@ -392,8 +394,14 @@ export class Input {
     );
     B(
       "bJ",
-      () => this.hold("Space", TOUCH, true),
-      () => this.hold("Space", TOUCH, false),
+      () => {
+        if (g.p.mode === "veh") this.touchBrake = 1;
+        else this.hold("Space", TOUCH, true);
+      },
+      () => {
+        this.touchBrake = 0;
+        this.hold("Space", TOUCH, false);
+      },
     );
     B("bE", key("KeyE"));
     B("bW", key("KeyQ"));

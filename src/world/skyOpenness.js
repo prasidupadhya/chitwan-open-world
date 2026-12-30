@@ -56,7 +56,7 @@ export class Open {
   }
   *work(x0, z0) {
     const { H } = this,
-      out = new Uint16Array(N * N * 4),
+      out = (this.out ||= new Uint16Array(N * N * 4)),
       G = this.w.height.bind(this.w);
     H.fill(0);
     let k = 0;
@@ -74,11 +74,12 @@ export class Open {
       for (let i = 0; i < N; i++) {
         let s = 0,
           top = 0;
-        for (const [dx, dz] of DIR) {
+        for (let r = 0; r < DIR.length; r++) {
           let m = 0;
-          for (const d of STEP) {
-            const a = i + Math.round(dx * d),
-              b = j + Math.round(dz * d);
+          for (let t = 0; t < STEP.length; t++) {
+            const d = STEP[t],
+              a = i + Math.round(DIR[r][0] * d),
+              b = j + Math.round(DIR[r][1] * d);
             if (a < 0 || b < 0 || a >= N || b >= N) break;
             const h = H[b * N + a];
             if (h > 0) {

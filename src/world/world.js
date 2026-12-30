@@ -39,6 +39,13 @@ const flip = (a) => {
   return o;
 };
 
+const names = new Map(),
+  chunkName = (a, b) => {
+    const k = KEY(a, b);
+    let s = names.get(k);
+    if (!s) names.set(k, (s = a + "_" + b));
+    return s;
+  };
 const KEY = (a, b) => (a + 8192) * 16384 + (b + 8192),
   b64 = (s) => {
     const t = atob(s),
@@ -421,8 +428,8 @@ export function buildWorld(W, far, io) {
     }
     return r;
   };
-  w.along = (r, d, fwd = 1) => {
-    // point and heading at distance d along a road
+  w.along = (r, d, fwd = 1, out = {}) => {
+    // point and heading at distance d along a road. In a loop that runs all the time, pass an object to be filled
     if (!fwd) d = r.len - d;
     const p = r.p;
     let i = 2;
@@ -436,7 +443,11 @@ export function buildWorld(W, far, io) {
       dz = p[i + 1] - p[i - 1],
       l = hyp(dx, dz) || 1,
       s = fwd ? 1 : -1;
-    return { x: p[i - 2] + (dx / l) * d, z: p[i - 1] + (dz / l) * d, dx: (dx / l) * s, dz: (dz / l) * s };
+    out.x = p[i - 2] + (dx / l) * d;
+    out.z = p[i - 1] + (dz / l) * d;
+    out.dx = (dx / l) * s;
+    out.dz = (dz / l) * s;
+    return out;
   };
   w.nearestRoad = (x, z, maxKind = 6, rad = 1) => {
     let best = null,
@@ -1146,11 +1157,17 @@ export function buildWorld(W, far, io) {
   w.posts_ = new Map();
   w.goods = new Map(); // crates, racks and stools in front of the shops: people walk round them
   w.pushGoods = (o, r) => {
-    const L = w.goods.get(Math.floor(o.x / CHUNK) + "_" + Math.floor(o.z / CHUNK));
+    const L = w.goods.get(chunkName(Math.floor(o.x / CHUNK), Math.floor(o.z / CHUNK)));
     if (L)
-      for (const [x, z, ux, uz, a, b, y] of L) {
-        const dx = o.x - x,
-          dz = o.z - z;
+      for (let i = 0; i < L.length; i++) {
+        const g = L[i],
+          ux = g[2],
+          uz = g[3],
+          a = g[4],
+          b = g[5],
+          y = g[6],
+          dx = o.x - g[0],
+          dz = o.z - g[1];
         if (dx * dx + dz * dz > 9 || Math.abs((o.y || y) - y) > 1.6) continue;
         const t = dx * ux + dz * uz,
           n = -dx * uz + dz * ux,
@@ -1287,16 +1304,14 @@ export function buildWorld(W, far, io) {
     for (const b of w.near(x, z)) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && inPoly(b.p, x, z)) return b;
     return null;
   };
-  const inside = (x, z) => {
-    const R = w.room;
-    return [x - R.ox, z - R.oz];
-  };
   w.solidAt = (x, y, z) => {
     if (w.room && y > 5e3) {
-      const [a, c] = inside(x, z),
-        R = w.room;
+      const R = w.room,
+        a = x - R.ox,
+        c = z - R.oz;
       if (Math.abs(a) > R.w / 2 - 0.12 || c < 0.1 || c > R.d - 0.12 || y > R.y + R.h - 0.15 || y < R.y) return true;
-      return R.boxes.some((b) => a > b[0] && a < b[2] && c > b[1] && c < b[3] && y < R.y + b[4]);
+      for (const b of R.boxes) if (a > b[0] && a < b[2] && c > b[1] && c < b[3] && y < R.y + b[4]) return true;
+      return false;
     }
     const b = w.buildingAt(x, z);
     return b ? y < b.top + 0.2 : y < w.height(x, z);
@@ -1361,12 +1376,18 @@ export function buildWorld(W, far, io) {
     }
     return s;
   };
+  const around = [],
+    gather = (x, z) => {
+      const L = w.near(x, z);
+      for (let i = 0; i < L.length; i++) if (!around.includes(L[i])) around.push(L[i]);
+    };
   // Push a circle out of walls. Returns true if it touched something.
   w.push = (o, r, y) => {
     let hit = false;
     if (w.room && y > 5e3) {
       const R = w.room;
-      let [a, c] = inside(o.x, o.z);
+      let a = o.x - R.ox,
+        c = o.z - R.oz;
       const X = R.w / 2 - r - 0.04;
       if (Math.abs(a) > X) {
         a = clamp(a, -X, X);
@@ -1388,11 +1409,10 @@ export function buildWorld(W, far, io) {
           a = px + (dx / d) * r;
           c = pz + (dz / d) * r;
         } else {
-          const e = [a - b[0], b[2] - a, c - b[1], b[3] - c],
-            m = e.indexOf(Math.min(...e));
-          if (m === 0) a = b[0] - r;
-          else if (m === 1) a = b[2] + r;
-          else if (m === 2) c = b[1] - r;
+          const m = Math.min(a - b[0], b[2] - a, c - b[1], b[3] - c);
+          if (m === a - b[0]) a = b[0] - r;
+          else if (m === b[2] - a) a = b[2] + r;
+          else if (m === c - b[1]) c = b[1] - r;
           else c = b[3] + r;
         }
       }
@@ -1400,16 +1420,14 @@ export function buildWorld(W, far, io) {
       o.z = R.oz + c;
       return hit;
     }
-    const cells = new Set();
-    for (const [a, b] of [
-      [0, 0],
-      [r, 0],
-      [-r, 0],
-      [0, r],
-      [0, -r],
-    ])
-      for (const q of w.near(o.x + a, o.z + b)) cells.add(q);
-    for (const b of cells) {
+    around.length = 0;
+    gather(o.x, o.z);
+    gather(o.x + r, o.z);
+    gather(o.x - r, o.z);
+    gather(o.x, o.z + r);
+    gather(o.x, o.z - r);
+    for (let c = 0; c < around.length; c++) {
+      const b = around[c];
       if (y >= b.top - 0.45 || o.x < b.x0 - r || o.x > b.x1 + r || o.z < b.z0 - r || o.z > b.z1 + r) continue;
       const p = b.p;
       let bd = 1e9,

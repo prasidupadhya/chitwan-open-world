@@ -122,6 +122,12 @@ export class Mirror {
     this.k = new THREE.Vector4();
     this.q = new THREE.Vector4();
     wetU.uMir.value = this.rt.texture;
+    this.hid = []; // what is left out of the mirror while it is drawn
+    this.off = (o) => {
+      if (!o?.visible) return;
+      o.visible = false;
+      this.hid.push(o);
+    };
     this.n = 0;
   }
   step(y) {
@@ -176,14 +182,7 @@ export class Mirror {
       e[14] = k.w;
       m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
     } // nothing below the water is drawn
-    const hid = [];
-    const off = (o) => {
-      if (o?.visible) {
-        o.visible = false;
-        hid.push(o);
-      }
-    };
-    v.mirrorHide(off, this.reach);
+    v.mirrorHide(this.off, this.reach);
     const t = R.getRenderTarget(),
       s = R.shadowMap.needsUpdate,
       ac = R.autoClear;
@@ -207,7 +206,8 @@ export class Mirror {
     R.setRenderTarget(t);
     R.shadowMap.needsUpdate = s;
     R.autoClear = ac;
-    for (const o of hid) o.visible = true;
+    for (const o of this.hid) o.visible = true;
+    this.hid.length = 0;
   }
 }
 // ---------- the road: worn, dusty, patched; wet when it has rained ----------

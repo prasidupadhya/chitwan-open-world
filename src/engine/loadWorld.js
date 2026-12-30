@@ -50,6 +50,8 @@ export async function load(progress) {
         if (!r.ok) throw Error(u);
         return r.blob();
       });
+  // BLOCKED as KTX2: materials.webp is drawn into canvases, which mix it with paint, signs and dirt (materials.js). A canvas
+  // cannot read a compressed picture. What comes out is held to the size that the graphics setting allows (fitted).
   const mats = new THREE.ImageLoader().loadAsync(FILE("textures/materials.webp")).catch(() => null),
     sky = retry(() => bin("textures/sky.bin"));
   const [W, F, map] = await Promise.all([

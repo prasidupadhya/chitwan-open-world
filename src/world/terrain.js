@@ -260,6 +260,18 @@ export const GROUND = [
   },
 ]; // rock slope
 
+const lay = (mesh, x, z, s, lx, lz, L) => {
+    const { iO, iL } = mesh.geometry.attributes;
+    if (mesh.n >= 420) return;
+    iO.setXYZ(mesh.n, x, z, s);
+    iL.setXYZ(mesh.n++, lx, lz, L);
+  },
+  show = (mesh) => {
+    const g = mesh.geometry;
+    g.instanceCount = mesh.n;
+    g.attributes.iO.needsUpdate = g.attributes.iL.needsUpdate = true;
+    mesh.visible = mesh.n > 0;
+  };
 export class Terrain {
   constructor(view, Q) {
     this.view = view;
@@ -412,6 +424,8 @@ export class Terrain {
         g.fillRect(0, 0, this.cs, this.cs);
         s = await createImageBitmap(c);
       } else {
+        // BLOCKED as KTX2: every setting needs these pictures in another size, in the layers of one array that is filled while
+        // you travel. A compressed picture cannot be resized, and with all sizes the map would be a third larger to download.
         const q = await fetch(FILE(`map/color/${r.k}.jpg`));
         s = await createImageBitmap(await q.blob(), {
           resizeWidth: this.cs,
@@ -597,70 +611,49 @@ alb*=mix(1.,.86+.28*vno(vL*.02),.8); if(uWet>.01){ float nr=1.-smoothstep(35.,75
             break;
           }
         }
-    const M = [],
-      B = [],
-      W = [],
-      WB = [],
-      fr = (this.fr ||= new THREE.Frustum()),
-      sp = (this.sp ||= new THREE.Sphere());
+    const fr = (this.fr ||= new THREE.Frustum());
     fr.setFromProjectionMatrix(
       (this.pm ||= new THREE.Matrix4()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
     );
-    const go = (o, lx, lz, s) => {
-      const wx = o.r.x0 + lx,
-        wz = o.r.z0 + lz,
-        dx = Math.max(wx - x, 0, x - wx - s),
-        dz = Math.max(wz - z, 0, z - wz - s),
-        d = hyp(dx, dz);
-      if (s > 512 && d < s * 1.05) {
-        const h = s / 2;
-        go(o, lx, lz, h);
-        go(o, lx + h, lz, h);
-        go(o, lx, lz + h, h);
-        go(o, lx + h, lz + h, h);
-        return;
-      }
-      const k = Math.round(clamp((lz + s / 2) / STEP, 0, 512)) * 513 + Math.round(clamp((lx + s / 2) / STEP, 0, 512));
-      sp.center.set(wx + s / 2, o.r.ras.h[k] / 10, wz + s / 2);
-      sp.radius = s * 0.78 + 60;
-      if (!fr.intersectsSphere(sp) && d > 60 && d + s * 1.42 < 2500) return;
-      const q = [wx - O.x, wz - O.z, s, lx, lz, o.L];
-      let wt = 0;
-      for (let b = lz >> 9; b < (lz + s) >> 9; b++)
-        for (let a = lx >> 9; a < (lx + s) >> 9; a++) wt |= o.wet[b * 16 + a];
-      if (d < 2500) {
-        M.push(q);
-        if (wt) W.push(q);
-      }
-      if (d + s * 1.42 > 2400) {
-        B.push(q);
-        if (wt) WB.push(q);
-      }
-    };
-    for (const o of this.lay.values()) if (o.r.ras) go(o, 0, 0, RG);
-    for (const [m, L] of [
-      [this.main, M],
-      [this.bg, B],
-      [this.water, W],
-      [this.waterBg, WB],
-    ]) {
-      const g = m.geometry,
-        a = g.attributes.iO,
-        b = g.attributes.iL,
-        n = Math.min(L.length, 420);
-      for (let i = 0; i < n; i++) {
-        const q = L[i];
-        a.array[i * 3] = q[0];
-        a.array[i * 3 + 1] = q[1];
-        a.array[i * 3 + 2] = q[2];
-        b.array[i * 3] = q[3];
-        b.array[i * 3 + 1] = q[4];
-        b.array[i * 3 + 2] = q[5];
-      }
-      g.instanceCount = n;
-      a.needsUpdate = b.needsUpdate = true;
-      m.visible = n > 0;
+    const { main, bg, water, waterBg } = this;
+    main.n = bg.n = water.n = waterBg.n = 0;
+    for (const o of this.lay.values()) if (o.r.ras) this.choose(o, 0, 0, RG);
+    this.count = main.n + bg.n;
+    show(main);
+    show(bg);
+    show(water);
+    show(waterBg);
+  }
+  /** Puts one square of the ground into the lists for this picture, cut into four as long as it is near. */
+  choose(o, lx, lz, s) {
+    const { cx: x, cz: z, org: O, fr } = this,
+      sp = (this.sp ||= new THREE.Sphere()),
+      wx = o.r.x0 + lx,
+      wz = o.r.z0 + lz,
+      dx = Math.max(wx - x, 0, x - wx - s),
+      dz = Math.max(wz - z, 0, z - wz - s),
+      d = hyp(dx, dz);
+    if (s > 512 && d < s * 1.05) {
+      const h = s / 2;
+      this.choose(o, lx, lz, h);
+      this.choose(o, lx + h, lz, h);
+      this.choose(o, lx, lz + h, h);
+      this.choose(o, lx + h, lz + h, h);
+      return;
     }
-    this.count = M.length + B.length;
+    const k = Math.round(clamp((lz + s / 2) / STEP, 0, 512)) * 513 + Math.round(clamp((lx + s / 2) / STEP, 0, 512));
+    sp.center.set(wx + s / 2, o.r.ras.h[k] / 10, wz + s / 2);
+    sp.radius = s * 0.78 + 60;
+    if (!fr.intersectsSphere(sp) && d > 60 && d + s * 1.42 < 2500) return;
+    let wt = 0;
+    for (let b = lz >> 9; b < (lz + s) >> 9; b++) for (let a = lx >> 9; a < (lx + s) >> 9; a++) wt |= o.wet[b * 16 + a];
+    if (d < 2500) {
+      lay(this.main, wx - O.x, wz - O.z, s, lx, lz, o.L);
+      if (wt) lay(this.water, wx - O.x, wz - O.z, s, lx, lz, o.L);
+    }
+    if (d + s * 1.42 > 2400) {
+      lay(this.bg, wx - O.x, wz - O.z, s, lx, lz, o.L);
+      if (wt) lay(this.waterBg, wx - O.x, wz - O.z, s, lx, lz, o.L);
+    }
   }
 }

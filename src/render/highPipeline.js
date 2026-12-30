@@ -10,6 +10,10 @@ import { CopyShader } from "three/addons/shaders/CopyShader.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+const VP_ = new THREE.Matrix4(),
+  OFF = new THREE.Matrix4(),
+  TURN = new THREE.Matrix4(),
+  SIZE = new THREE.Vector2(); // used again for every picture
 const VS = "varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }",
   copyMat = () =>
     new THREE.ShaderMaterial({
@@ -150,7 +154,9 @@ void main(){ vec3 c=T(texture2D(tDiffuse,vUv).rgb),m=c,q=c*c,lo=c,hi=c; float dn
     u.uCut.value = this.P.cut;
     R.setRenderTarget(this.b);
     this.q.render(R);
-    [this.a, this.b] = [this.b, this.a];
+    const last = this.a;
+    this.a = this.b;
+    this.b = last;
     this.cp.material.uniforms.tDiffuse.value = this.a.texture;
     R.setRenderTarget(write);
     this.cp.render(R);
@@ -313,10 +319,10 @@ export class Post {
       c = v.cam,
       ind = v.indoor,
       p = v.who,
-      S = this.R.getDrawingBufferSize(new THREE.Vector2());
+      S = this.R.getDrawingBufferSize(SIZE);
     c.clearViewOffset();
     c.updateMatrixWorld();
-    const VP = new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+    const VP = VP_.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
     this.cam.setFromMatrixPosition(c.matrixWorld);
     if (this.lc.distanceTo(this.cam) > 6 || this.ind !== ind) this.cut = 1;
     this.ind = ind;
@@ -335,16 +341,20 @@ export class Post {
           p.veh ? Math.max(2.2, (p.veh.s.H || 1.6) + 0.7) : 2.1,
         );
       else this.move.set(0, 0, 0, 2.1);
-      this.lp = { o, x: q.x, y: q.y, z: q.z };
+      const lp = (this.lp ||= {});
+      lp.o = o;
+      lp.x = q.x;
+      lp.y = q.y;
+      lp.z = q.z;
       this.me.set(q.x - this.cam.x, q.y - this.cam.y, q.z - this.cam.z, r);
       this.shut = ind || p.first ? 0 : Math.min(0.9, 0.38 / 60 / Math.max(dt, 0.004));
     }
     const j = J[this.n++ % 8];
     c.setViewOffset(S.x, S.y, j[0], j[1], S.x, S.y);
     {
-      const V = c.matrixWorldInverse.clone().setPosition(0, 0, 0);
+      const V = TURN.copy(c.matrixWorldInverse).setPosition(0, 0, 0);
       this.inv.multiplyMatrices(c.projectionMatrix, V).invert();
-      this.prev.multiply(new THREE.Matrix4().makeTranslation(this.cam.x, this.cam.y, this.cam.z));
+      this.prev.multiply(OFF.makeTranslation(this.cam.x, this.cam.y, this.cam.z));
     }
     const sun = v.sun,
       day = 1 - dark;

@@ -24,7 +24,7 @@ Eight songs written for this game, played with recorded instruments: VSCO 2 and 
 
 ## People and materials
 
-Bodies, hair and clothes: MakeHuman. Gestures: Mesh2Motion. Walls, asphalt and wood: Poly Haven. Skies of the evening and the storm: Poly Haven ([Belfast Sunset](https://polyhaven.com/a/belfast_sunset_puresky), [Kloppenheim 07](https://polyhaven.com/a/kloppenheim_07_puresky)). All free for everybody (CC0). Fonts: Mukta and Yatra One. 3D library: three.js.
+Bodies, hair and clothes: MakeHuman. Gestures: Mesh2Motion. Walls, asphalt and wood: Poly Haven. Skies of the evening and the storm: Poly Haven ([Belfast Sunset](https://polyhaven.com/a/belfast_sunset_puresky), [Kloppenheim 07](https://polyhaven.com/a/kloppenheim_07_puresky)). All free for everybody (CC0). Fonts: Mukta and Yatra One. 3D library: three.js. Compressed pictures: Basis Universal (Apache 2.0, in [licenses](licenses/basis-universal.txt)).
 
 ## Sounds
 

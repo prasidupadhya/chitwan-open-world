@@ -843,9 +843,9 @@ export const Player = {
     const w = this.w,
       S = Math.sin(o.yaw),
       C = Math.cos(o.yaw),
-      h = (a, b) => w.surface(o.x + S * a + C * b, o.z + C * a - S * b, o.y),
-      f = (h(0.28, 0) - h(-0.28, 0)) / 0.56,
-      s = (h(0, 0.22) - h(0, -0.22)) / 0.44,
+      { x, y, z } = o,
+      f = (w.surface(x + S * 0.28, z + C * 0.28, y) - w.surface(x - S * 0.28, z - C * 0.28, y)) / 0.56,
+      s = (w.surface(x + C * 0.22, z - S * 0.22, y) - w.surface(x - C * 0.22, z + S * 0.22, y)) / 0.44,
       L = (m.sl ||= [0, 0]),
       k = 1 - Math.exp(-dt * 11);
     L[0] += (clamp(Math.abs(f) < 1.1 ? f : 0, -0.65, 0.65) - L[0]) * k;

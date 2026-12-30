@@ -26,7 +26,24 @@
 
 ## The picture of a rainy evening
 
-`render/graphicsBudgetController.js` (`VIEW.gfx`) decides everything about it. It knows the preset (`QualityPreset`: `Low`, `Medium` or `High`), `wetness` and `rain` from 0 to 1, and `storm`. `world/weather.js` tells it what falls from the sky, everything else only asks it. What a preset may cost is one table: `EFFECTS` in `render/qualityPresets.js`. Eco and Low on the start screen are the preset Low, High and Ultra are High.
+`render/graphicsBudgetController.js` (`VIEW.gfx`) decides everything about it. It knows the preset (`QualityPreset`: `Low`, `Medium` or `High`), `wetness` and `rain` from 0 to 1, and `storm`. `world/weather.js` tells it what falls from the sky, everything else only asks it. What a preset may cost is in `render/qualityPresets.js`: `BUDGET` holds the hard limits, `EFFECTS` and `LEVELS` the amounts inside them. Eco and Low on the start screen are the preset Low, High and Ultra are High.
+
+| Limit                                  | Low                       | Medium                      | High                    |
+| -------------------------------------- | ------------------------- | --------------------------- | ----------------------- |
+| Pixels per CSS pixel (phone)           | 1 (1)                     | 1.5 (1.25)                  | 2 (1.5)                 |
+| Longest side of a texture (phone)      | 1024 (1024)               | 1536 (1024)                 | 2048 (1536)             |
+| Shadow map                             | 1024                      | 2048                        | 3072                    |
+| Mirror in water                        | none                      | small, what stands close by | large                   |
+| Passes after the scene                 | none (tone mapping, MSAA) | glow of lamps, grading      | AO, bloom, DoF, grading |
+| Frames a second on a phone             | 30                        | as many as stay cool        | as many as stay cool    |
+| Milliseconds before it gets less sharp | 25                        | 20                          | 25                      |
+
+- **The first setting** comes from `engine/device.js`: a phone gets Low, a fast phone chip Medium. High is never chosen for you
+- **A change of the setting** (`setGraphics` in `main.js`) keeps the people, vehicles and the game. The scenery is given back (`render/release.js`) and built again
+- **Dynamic resolution** is `engine/frameBudget.js`: the mean of the last 60 pictures against the limit above
+- **Pictures** come from one loader, `engine/pictures.js`, as KTX2. `scripts/textures/ktx2.js` makes them from the files in `scripts/textures/sources`
+- **Nothing is thrown away in a frame.** No new vectors, matrices, shapes or lists in the loop: `node scripts/dev/allocations.js` shows who does. `node scripts/dev/switch-presets.js` shows the graphics memory from Low to High and back
+- F3, `?debug=1` or the pause menu show frame time, draw calls and memory
 
 | Effect                                                    | File                                                                 | Low                    | Medium            | High              |
 | --------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------- | ----------------- | ----------------- |

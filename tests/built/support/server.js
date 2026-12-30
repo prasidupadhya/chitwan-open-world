@@ -13,6 +13,8 @@ const TYPES = {
   ".png": "image/png",
   ".woff2": "font/woff2",
   ".mp3": "audio/mpeg",
+  ".wasm": "application/wasm",
+  ".ktx2": "image/ktx2",
 };
 
 export async function serveDist({ hold = null } = {}) {

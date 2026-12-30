@@ -2,7 +2,7 @@
 //   node scripts/dev/allocations.js [high|medium|low] [on foot: foot]
 import { openGame } from "./open-game.js";
 
-const FRAMES = 600;
+const FRAMES = 400;
 const [level = "medium", how = "drive"] = process.argv.slice(2);
 const { page, close } = await openGame({ graphics: level, width: 200, height: 120 });
 await page.evaluate(async (drive) => {
@@ -36,15 +36,26 @@ await page.evaluate(async (frames) => {
 const { profile } = await cdp.send("HeapProfiler.stopSampling");
 const sites = new Map();
 let total = 0;
-const walk = (node) => {
+const made = new Map(); // three.js objects, arrays and pieces of text, with the line that asked for them
+const walk = (node, from = "") => {
   const { functionName, url, lineNumber } = node.callFrame;
   const site = `${functionName || "(anonymous)"} ${url.split("/").slice(-2).join("/").split("?")[0]}:${lineNumber + 1}`;
   sites.set(site, (sites.get(site) || 0) + node.selfSize);
   total += node.selfSize;
-  node.children.forEach(walk);
+  if (
+    node.selfSize &&
+    /^(Vector[234]|Matrix[34]|Quaternion|Euler|Color|Box3|Sphere|\w*Geometry|\w*Array|join|replace|concat|toFixed|toString|clone)$/.test(
+      functionName,
+    )
+  )
+    made.set(`${functionName} < ${from}`, (made.get(`${functionName} < ${from}`) || 0) + node.selfSize);
+  for (const child of node.children) walk(child, site);
 };
 walk(profile.head);
 console.log(`${level}, ${how}: ${(total / FRAMES / 1024).toFixed(1)} KB a frame`);
 for (const [site, bytes] of [...sites].sort((a, b) => b[1] - a[1]).slice(0, 40))
+  console.log(`${(bytes / FRAMES).toFixed(0).padStart(7)} B  ${site}`);
+console.log("made of three.js objects, arrays and text:");
+for (const [site, bytes] of [...made].sort((a, b) => b[1] - a[1]).slice(0, 40))
   console.log(`${(bytes / FRAMES).toFixed(0).padStart(7)} B  ${site}`);
 await close();

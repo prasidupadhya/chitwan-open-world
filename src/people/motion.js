@@ -452,11 +452,11 @@ function walk(B, o, t, v, x) {
   H.rotation.setFromQuaternion(H.quaternion, "YXZ");
   const turn = H.rotation.y,
     list = H.rotation.z;
-  for (const [L, q, f] of [
-    [1, u, FL],
-    [0, u2, FR],
-  ])
+  for (let L = 1; L >= 0; L--) {
+    const q = L ? u : u2,
+      f = L ? FL : FR;
     v < 0 ? back(q, W, f) : q <= W.D ? stance(q / W.D, f) : swing((q - W.D) / (1 - W.D), t, L, cr, f);
+  }
   // the shoulders turn against the pelvis a little later, the head cancels both and stays level
   const up = v < 0 ? 0 : 0.32 * S3(1.45, 1.8, av) * (1 - S3(2.7, 3.2, av)),
     ga = up > 0.001 ? gaitAt(av + up, GA) : g,
