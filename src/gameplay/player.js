@@ -711,6 +711,8 @@ export const Player = {
       w.pushPosts(p, 0.3);
       w.pushGoods(p, 0.3);
       this.pushCars(p, 0.27);
+      for (const o of this.peds) this.apart(p, o);
+      for (const o of this.cops) this.apart(p, o);
       w.push(p, 0.3, p.y + 0.3);
     }
     if (w.zone(p.x, p.z) !== "chitwan" && !w.deckAt(p.x, p.z)) {

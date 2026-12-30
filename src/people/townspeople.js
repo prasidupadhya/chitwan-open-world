@@ -70,6 +70,16 @@ export const Townspeople = {
     return ty + clamp(t, -1.2, 1.2);
   },
 
+  /** Nobody walks through anybody: a goes out of the way of b. */
+  apart(a, b) {
+    const x = a.x - b.x,
+      z = a.z - b.z,
+      d = hyp(x, z);
+    if (d > 0.5 || d < 1e-4 || b.dead || b.sleep > 0 || b.up > 0 || b.veh || Math.abs(a.y - b.y) > 1.2) return;
+    a.x += (x / d) * (0.5 - d);
+    a.z += (z / d) * (0.5 - d);
+  },
+
   walker(o, dt, v, ty) {
     const { w } = this;
     v = o.v = approach(o.v || 0, v, (v > 3 ? 9 : 3.2) * dt);
@@ -86,6 +96,7 @@ export const Townspeople = {
     w.push(o, 0.32, o.y + 0.3);
     if (this.dist(o) < 60) {
       this.pushCars(o, 0.24);
+      if (v > 0.1 && this.p.mode === "foot") this.apart(o, this.p);
       const h_ = o.x,
         i_ = o.z;
       w.pushGoods(o, 0.24);
