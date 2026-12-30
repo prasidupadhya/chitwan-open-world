@@ -355,9 +355,10 @@ export const Fighting = {
           z: (dz / l) * push * (car ? 0.35 : 1.5),
         });
         o.up = 0;
-        if (!dies) o.sleep = Math.max(o.sleep || 0, fist?.out ? (o.foe ? 90 : 14) : 2.2 + push * 0.15);
+        if (!dies) o.sleep = Math.max(o.sleep || 0, 2.2 + push * 0.15);
       }
     }
+    if (fist?.out && !dies) o.sleep = Math.max(o.sleep || 0, o.foe ? 90 : 14); // also somebody who was on the ground already
     this.floor = 0;
     {
       const y = o.y + (down ? 0.3 : o.s ? Math.min(hy, o.s.seat || 0.6) : hy),

@@ -44,6 +44,20 @@ test("What counts as a crime, and who sees it", async ({ game: { page: p, ok } }
     (x) => x[0] < 60 && x[1] === 0,
   );
   await T(
+    "the ninth punch knocks out somebody who lies on the ground, too",
+    async () => {
+      await fresh();
+      const v = stand(G.p.x, G.p.z + 1.1);
+      v.blows = 8;
+      v.sleep = 2;
+      G.how = "fist";
+      G.hurt(v, 4, G.p.x, G.p.z, "player", 2.6);
+      G.how = "";
+      return [v.sleep, !!v.dead];
+    },
+    (x) => x[0] > 8 && !x[1],
+  );
+  await T(
     "knocking someone out with fists, no police watching: no star",
     async () => {
       await fresh();
