@@ -28,7 +28,8 @@ test("Traffic goes round the island on the left", async ({ game: { page: p, ok }
       min = 99,
       stuck = 0;
     const t0 = performance.now();
-    while (n < 2200 && performance.now() - t0 < 88000) {
+    while (n < 2200 && performance.now() - t0 < 240_000) {
+      // the time is only a last resort: a busy computer must see as much traffic as a quick one
       n++;
       FRAME(33);
       if (n % 5 === 0) await new Promise((r) => setTimeout(r, 0));
