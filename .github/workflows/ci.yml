@@ -30,7 +30,7 @@ jobs:
         run: npm run build:single
       - name: Verify no leaked secrets or multiplayer remnants
         run: |
-          if grep -rnE "sk_[a-f0-9]{20,}|xi-api-key.*[a-zA-Z0-9]{20}|stun\.l\.google\.com" src/ scripts/ public/ dist/ index.html 2>/dev/null; then
+          if grep -rnE "sk_[a-f0-9]{20,}|AIza[0-9A-Za-z_-]{35}|xi-api-key.*[a-zA-Z0-9]{20}|stun\.l\.google\.com" src/ scripts/ public/ dist/ index.html 2>/dev/null; then
             echo "ERROR: Secret or forbidden network reference detected!"
             exit 1
           fi
