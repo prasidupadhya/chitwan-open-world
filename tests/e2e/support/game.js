@@ -25,6 +25,8 @@ export const test = base.extend({
 
     if (!draws) await page.addInitScript(noDrawing);
     await page.addInitScript((quality) => {
+      // Some browsers take hold of the mouse at the start and some do not. The click that takes it back is not a punch.
+      HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(Error("The mouse stays free in tests"));
       localStorage.setItem("narayanghat-save-v1-gfx", quality);
       localStorage.setItem("narayanghat-save-v1-v", "11");
       let queue = [];

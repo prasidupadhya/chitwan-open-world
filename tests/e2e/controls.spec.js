@@ -13,8 +13,6 @@ test("Every key, button and gamepad control in every situation", async ({ game: 
     UIX.instant = 1;
     G.p.god = 1;
     VIEW.renderer.render = () => {};
-    // some browsers take hold of the mouse here and some do not; the click that does it would not be a punch
-    HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(Error("not in this test"));
     window.err = [];
     addEventListener("error", (e) => err.push(e.message + (e.error?.stack || "").split("\n")[1]));
     window.kd = (c, o = {}) => dispatchEvent(new KeyboardEvent("keydown", { code: c, bubbles: true, ...o }));
