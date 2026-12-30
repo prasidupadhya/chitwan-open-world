@@ -88,11 +88,16 @@ void main(){ vec3 d=uSide*vec3(1.,at),c=vec3(0.); float s=sin(uK.w),k=cos(uK.w);
     } catch {
       return;
     }
+    [this.u.tDusk.value, this.u.tStorm.value] = this.maps;
+  }
+
+  /** Filters both pictures. Seconds of work without a graphics card, so not before a picture is needed. */
+  filter() {
+    if (this.mix || !this.maps.length) return;
     const pmrem = new THREE.PMREMGenerator(this.R);
     this.cubes = this.maps.map((map) => pmrem.fromEquirectangular(map));
     this.mix = pmrem.fromEquirectangular(this.maps[1]);
     pmrem.dispose();
-    [this.u.tDusk.value, this.u.tStorm.value] = this.maps;
   }
 
   /**
@@ -100,23 +105,25 @@ void main(){ vec3 d=uSide*vec3(1.,at),c=vec3(0.); float s=sin(uK.w),k=cos(uK.w);
    * `dome` is the filtered light of the computed sky; Low has none and gets the storm picture in its place, which is plain grey.
    */
   step({ sunDir, hor, top }, dome, cloud, rain, still) {
-    if (!this.mix) return dome;
+    if (!this.maps.length) return dome;
+    const lit = this.mix?.texture ?? dome;
     const { dusk, storm } = skyMix(sunDir.value.y, cloud, rain);
     const turn = SUN_IN_PICTURE - Math.atan2(sunDir.value.z, sunDir.value.x);
     const bright = (light(hor.value) + light(top.value)) / 2;
-    if (still) return this.mix.texture; // a flash of lightning is no reason to filter the sky again
+    if (still) return lit; // a flash of lightning is no reason to filter the sky again
     this.u.uHdr.value.set(dusk, storm, bright, turn / (Math.PI * 2));
     const key = [dusk * 24, dome ? storm * 24 : 24, Math.log2(bright + 1e-3) * 8, turn * 12].map(Math.round).join();
-    if (key === this.key && dome === this.dome) return this.mix.texture;
+    if (key === this.key && dome === this.dome) return lit;
     this.key = key;
     this.dome = dome;
     const rest = dome ? storm : 1 - dusk;
     this.next = [dome, dome ? 1 - Math.min(1, dusk + rest) : 0, dusk * bright, rest * bright, turn];
-    return this.mix.texture;
+    return lit;
   }
 
   /** Mixes the light if step() has asked for it. Only when a picture is drawn: time also passes without one. */
   draw() {
+    this.filter();
     if (this.next) this.blend(...this.next);
     this.next = null;
   }
