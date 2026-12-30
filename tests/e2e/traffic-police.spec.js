@@ -114,11 +114,15 @@ test("The traffic police stop reckless drivers and ask why", async ({ game: { pa
   await T(
     "nobody near: a van comes after you, and an officer gets out and walks to your window",
     async () => {
-      await road(false);
-      drive(110, 20);
-      const van = !!G.patrol.van,
+      let van, stop;
+      for (let i = 0; i < 3 && !G.talk.L; i++) {
+        // when the van finds no way to you, the fine comes by phone: then once more
+        await road(false);
+        drive(110, 20);
+        van = !!G.patrol.van;
         stop = !!G.patrol.stop;
-      sim(60, () => G.talk.L);
+        sim(60, () => G.talk.L);
+      }
       const o = G.talk.o;
       return [
         stop,

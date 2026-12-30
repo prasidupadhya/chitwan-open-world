@@ -5,7 +5,7 @@ An open-world 3D game on the **real map** of Bharatpur, Sauraha and the nearest 
 ![A street in Bharatpur after rain](docs/images/street-after-rain.jpg)
 
 - 76 km² of real streets, rivers and 56,720 building outlines, with the Himalaya on the horizon
-- Two characters, over 1,900 lines of spoken Nepali with English underneath, and people who answer
+- Two characters, over 2,500 recordings of spoken Nepali by 28 different voices with English underneath, and people who answer
 - Cars, jeeps, motorbikes, buses, boats and jet skis with real weights, engines, speed-sensitive steering and tyres
 - 74 rhinos, tigers, elephants and 18 more kinds of animal
 - Jobs, passengers, three tasks a day and races against the ghost of your best run; traffic police who stop you when you drive recklessly

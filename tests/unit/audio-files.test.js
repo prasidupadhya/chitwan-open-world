@@ -3,9 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { L } from "../../src/people/lines.js";
-
-// These are shown as text until they are recorded: the traffic police and the passengers.
-const NOT_RECORDED = Object.keys(L).filter((line) => /^(tp|rd|to)_/.test(line));
+import { POOL } from "../../src/people/names.js";
 
 const AUDIO = path.resolve(import.meta.dirname, "../../public/audio");
 const table = (name) => JSON.parse(fs.readFileSync(path.join(AUDIO, `${name}.json`), "utf8"));
@@ -28,10 +26,25 @@ test("voices", () => {
       .map(([line]) => `${voice}/${line}`),
   );
   expect(broken).toEqual([]);
-  expect(Object.keys(voices).length).toBe(24);
+  expect(Object.keys(voices).length).toBe(28);
 });
 
 test("each line is spoken by somebody", () => {
   const spoken = new Set(Object.values(table("voices")).flatMap((lines) => Object.keys(lines)));
-  expect(Object.keys(L).filter((line) => !spoken.has(line))).toEqual(NOT_RECORDED);
+  expect(Object.keys(L).filter((line) => !spoken.has(line))).toEqual([]);
+});
+
+test("whoever can be a police officer or a passenger has all the lines for it", () => {
+  const voices = table("voices"),
+    missing = (pools, start) =>
+      pools
+        .flatMap((pool) => POOL[pool])
+        .flatMap((voice) =>
+          Object.keys(L)
+            .filter((line) => line.startsWith(start) && !voices[voice]?.[line])
+            .map((line) => `${voice}/${line}`),
+        );
+  expect(missing(["cm", "cf"], "tp_")).toEqual([]);
+  expect(missing(["f", "m", "fo", "mo"], "rd_")).toEqual([]);
+  expect(Object.values(POOL).flatMap((pool) => pool.filter((voice) => !voices[voice]))).toEqual([]);
 });

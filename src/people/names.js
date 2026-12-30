@@ -27,12 +27,12 @@ export const FEM = (b) => b[0] === "f" || (b[0] === "r" && b[1] === "_") || b.en
 export const POOL = {
   f: ["f1", "f2", "f3", "f5", "f6", "f7", "f8", "f9"],
   m: ["m1", "m2", "m3", "m5", "m6", "m7", "m8", "m9", "m10", "m11"],
-  fo: ["f4"],
-  mo: ["m4"],
-  tm: ["t1"],
-  tf: ["t2"],
+  fo: ["f4", "f10"],
+  mo: ["m4", "m12"],
+  tm: ["t1", "t3"],
+  tf: ["t2", "t4"],
   sm: ["m2", "m7"],
   sf: ["f2", "f6"],
-  cm: ["m3", "m8"],
-  cf: ["f5"],
+  cm: ["m3", "m8", "m11"],
+  cf: ["f5", "f7"],
 }; // recorded voices, by speaker

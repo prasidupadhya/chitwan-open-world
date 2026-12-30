@@ -16,7 +16,7 @@ We measured 978 building heights, some wall colours and the places of power pole
 
 ## Voices
 
-We wrote the Nepali and English lines for this game. They are spoken by 24 computer voices from [ElevenLabs](https://elevenlabs.io). The people in the game are invented.
+We wrote the Nepali and English lines for this game. They are spoken by 28 computer voices from [ElevenLabs](https://elevenlabs.io). The people in the game are invented.
 
 ## Music
 

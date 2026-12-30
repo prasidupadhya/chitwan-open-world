@@ -5,6 +5,7 @@ import os
 import re
 import json
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 R_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "")
@@ -21,35 +22,37 @@ CAST = dict(
     richa="BTUIboFmihb87sfmikzP",
     m1="9P6nFewEyR3y0aY0G6Bs",
     m2="VfsxF66VGZk4V1ei06Bi",
-    m3="y0MwmNFdzDdYeB1EYYkk",
-    m4="bLIkmHVstcH0OxehbwHE",
-    m5="lPHWMglbJDz6P4NtblyR",
+    m3="BGqA3479NgCWj2SjMZYU",
+    m4="iBRcUZbbi4hxPMzDCm71",
+    m5="SqYbswt8hyG77SnHoe7l",
     m6="eiNWvXoXBHpg1oOt2CG5",
     m7="dn3M2FqG5VIRePAJqGHz",
     m8="HwAb5mAxMzFMrBH8490U",
     m9="oApCMpi85VJaESPbEvd5",
     m10="rIHh4mABLlemWhytmHI6",
-    m11="imfXzrObhWf3aU8mZGik",
+    m11="KJoVndFL5L6d6P19lOUk",
     f1="FtX5TLLA2KyGZEgVeltJ",
     f2="UMlOiFJJEHgdHVoEl2wm",
-    f3="0cw7eBdmSZ2CmzAgOvm6",
-    f4="Mj7hx5I2CcHFdEk5Usby",
+    f3="G0oTBVURsNzRJ5isMDbH",
+    f4="NU0iY2ULYR4TzJYPOm31",
     f5="fiw9kju96cX8PEMvNnXQ",
     f6="0LrUVyXERVAOtO4CnEpg",
     f7="x6aRAxZDGNpg0sjxCgU9",
-    f8="Wo7PeARZInemS6bTT4xW",
+    f8="n0MOLNKA3iF53bhcIQ8y",
     f9="ljCTqT1biPnI7ZjS5gyi",
     t1="bIHbv24MWmeRgasZH58o",
     t2="cgSgspJ2msm6clMCkdW9",
+    m12="iLpGCYkFnnGoa4bBSlqm",
+    f10="wSMP2ehaozb5I36yi8vg",
+    t3="JBFqnCBsd6RMkjVDRZzb",
+    t4="Xb7hH8MSUJpSbSDYk0k2",
 )
-SERVE, COPS = (
-    ("m2", "m7", "f2", "f6"),
-    ("m3", "m8", "f5"),
-)  # who waits tables or keeps a shop, and who is police: as POOL in talk.js
+# who waits tables or keeps a shop, who is police, and who is old: as POOL in names.js
+SERVE, COPS, OLD = ("m2", "m7", "f2", "f6"), ("m3", "m8", "m11", "f5", "f7"), ("m4", "m12", "f4", "f10")
 
 
 def _stab_for(k):
-    if re.match(r"^(cop|no\d|run|help|fear|drv|ow|bump)", k):
+    if re.match(r"^(cop|tp|no\d|run|help|fear|drv|ow|bump)", k):
         return (0.30, 0.42, 0.55)
     if re.match(r"^(hi|jk|ty)", k):
         return (0.38, 0.50, 0.62)
@@ -66,7 +69,11 @@ def job(a):
     stabs = _stab_for(k)
     for n in range(3):
         g = f"{f}.{n}"
-        e = tts(CAST[v], t, "eleven_v4", g, st=stabs[n], lang="en" if en else "ne")
+        for wait in (2, 4, 8, 16, 0):  # too many at once: try again a little later
+            e = tts(CAST[v], t, "eleven_v4", g, st=stabs[n], lang="en" if en else "ne")
+            if e not in ("429", "409"):
+                break
+            time.sleep(wait)
         if e:
             return v, k, None, e + open(g, errors="replace").read()[:200]
         h = stt(g, "eng" if en else "nep")
@@ -123,23 +130,24 @@ for v in CAST:
         else [k for j, k in enumerate(EXTRA) if i in [(j * 3 + n * 5) % 20 for n in range(4)]]
     )  # lines by who the person is: four voices each
     ks += [k for k in L if k.startswith("g_")]  # whoever comes along to eat
+    if not t:  # passengers: what all of them say, and seven places each
+        ks += [k for k in L if k.startswith("rd_")] + some([k for k in L if k.startswith("to_")], 7, i)
+    if v in OLD:
+        ks += "hi6 ok7 nw8 ab7 jk5 jk11".split()
     if v in SERVE:
         ks += [k for k in L if k[:2] in ("w_", "s_")]
     if v in COPS:
-        ks += [k for k in L if k.startswith("cop")] + [k for k in ("ab1",) if k not in ks]
+        ks += [k for k in L if k.startswith(("cop", "tp_"))] + [k for k in ("ab1",) if k not in ks]
     A += [(v, k, T(L[k]), t) for k in dict.fromkeys(ks)] + [
         (v, "q_" + k + c, T(Q[k][n]), t) for k in some(Q, 6, i) for c, n in (("", 0), ("a", 2), ("b", 4))
     ]
 if sys.argv[1:]:
     A = [a for a in A if a[0] in sys.argv[1:]]
 if __name__ == "__main__":
-    import time
-
-    T0 = time.time()
     todo = [a for a in A if not os.path.exists(f"{W}{a[0]}_{a[1]}.json")]
     print(len(A), "lines,", len(todo), "to record,", sum(len(a[2]) for a in todo), "characters")
-    with ThreadPoolExecutor(5) as e:
-        for r in e.map(lambda a: job(a) if time.time() - T0 < 95 else (a[0], a[1], 0, 0), A):
+    with ThreadPoolExecutor(4) as e:
+        for r in e.map(job, A):
             if r[2] is None or r[2] > 0.3:
                 print("!", r[0], r[1], r[2], r[3])
     left = [a for a in A if not os.path.exists(f"{W}{a[0]}_{a[1]}.json")]

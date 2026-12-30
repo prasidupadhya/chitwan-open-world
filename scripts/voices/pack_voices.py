@@ -1,4 +1,4 @@
-# raw/voice_raw/*.mp3 -> trimmed, levelled, small mono MP3 -> public/audio/voices.bin + voices.json
+# raw/voice_raw/*.mp3 -> trimmed, levelled, small mono MP3 -> public/audio/voices.bin (one file of the website may have 25 MiB) + voices.json
 import os
 import glob
 import json
@@ -15,6 +15,33 @@ from record import A
 
 WANT = {f"{v}_{k}" for v, k, _, _ in A}
 F = [f for f in sorted(glob.glob(R + "raw/voice_raw/*.mp3")) if os.path.basename(f)[:-4] in WANT]
+# Pitch and pace of each speaker: the narrators all talk alike, people in the street do not.
+SOUND = dict(
+    m1=(1.02, 1.05),
+    m2=(0.98, 0.96),
+    m3=(0.92, 0.95),
+    m4=(0.87, 0.9),
+    m5=(1.0, 1.08),
+    m6=(0.88, 1.0),
+    m7=(1.05, 1.06),
+    m8=(1.0, 1.04),
+    m9=(0.88, 0.94),
+    m10=(1.02, 1.08),
+    m11=(0.88, 1.0),
+    m12=(0.87, 0.9),
+    f1=(0.92, 1.0),
+    f2=(0.96, 0.96),
+    f3=(0.9, 1.0),
+    f4=(0.88, 0.9),
+    f5=(0.93, 1.03),
+    f6=(1.05, 1.06),
+    f7=(1.0, 1.05),
+    f8=(0.88, 0.96),
+    f9=(1.05, 1.0),
+    t3=(0.95, 1.0),
+    t4=(0.94, 1.0),
+    f10=(0.87, 0.9),
+)
 T = "/tmp/vp/"
 os.makedirs(T, exist_ok=True)
 
@@ -22,9 +49,8 @@ os.makedirs(T, exist_ok=True)
 def one(f):
     v, k = os.path.basename(f)[:-4].split("_", 1)
     o = T + v + "_" + k + ".mp3"
-    old = (
-        ",asetrate=44100*0.93,aresample=44100,atempo=0.98" if v in ("f4", "m4") else ""
-    )  # the two oldest speakers sound a little deeper and slower
+    pitch, pace = SOUND.get(v, (1, 1))
+    old = f",asetrate=44100*{pitch},aresample=44100,atempo={pace / pitch:.3f}"
     cut = "silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.02,areverse,silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.07,areverse"
     m = subprocess.run(
         ["ffmpeg", "-hide_banner", "-i", f, "-af", cut + old + ",ebur128=framelog=quiet", "-f", "null", "-"],
@@ -47,8 +73,10 @@ def one(f):
             "1",
             "-ar",
             "24000",
+            "-abr",
+            "1",
             "-b:a",
-            "32k",
+            "26k",
             "-map_metadata",
             "-1",
             "-write_xing",
@@ -57,18 +85,17 @@ def one(f):
         ],
         check=True,
     )
-    d = float(
-        subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", o],
-            capture_output=True,
-            text=True,
-        ).stdout
-    )
+    n = subprocess.run(
+        ["ffprobe", "-v", "error", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", o],
+        capture_output=True,
+        text=True,
+    ).stdout
+    d = int(n.strip().strip(",")) * 576 / 24000  # samples in a packet, samples a second
     return v, k, open(o, "rb").read(), round(d, 2)
 
 
 b, J = b"", {}
-with ThreadPoolExecutor(4) as e:
+with ThreadPoolExecutor(8) as e:
     for v, k, d, s in e.map(one, F):
         J.setdefault(v, {})[k] = [len(b), len(d), s]
         b += d
