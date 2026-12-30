@@ -1,5 +1,5 @@
 // One place decides how the world looks: the quality preset, how wet everything is, and the storm. Weather tells it what falls from the sky,
-// the picture and the effects only ask it. It owns every texture, pass and mesh of these effects and can give all of them back.
+// the picture and the effects only ask it. It owns every texture, pass and mesh of these effects and gives all of them back when the preset changes.
 import * as THREE from "three";
 import { clamp, lerp } from "../world/world.js";
 import { setLacquer, stripPaint } from "../vehicles/vehicleParts.js";
@@ -12,8 +12,10 @@ import { EveningSky } from "./eveningSky.js";
 import { Mirror, wetU } from "./filmLook.js";
 import { gradeU, makeLut } from "./grading.js";
 import { Rain } from "./particles.js";
-import { EFFECTS, LEVELS, PRESET_OF, QualityPreset } from "./qualityPresets.js";
+import { LEVELS, QualityPreset, budgetOf } from "./qualityPresets.js";
+import { useShaders } from "./shaderVariant.js";
 import { night } from "./sharedUniforms.js";
+import { shine } from "./shiny.js";
 import { Windscreen } from "./windscreen.js";
 
 export { QualityPreset };
@@ -22,18 +24,25 @@ export { QualityPreset };
 export const humidHaze = (dark, wetness, rain) =>
   0.8e-4 * wetness + 1.6e-4 * dark * (0.4 + 0.6 * wetness) + 1.5e-4 * rain;
 
-export class GraphicsController {
-  constructor(level) {
-    this.level = level in LEVELS ? level : "medium";
-    this.preset = PRESET_OF[this.level];
-    this.q = { ...LEVELS[this.level] }; // the game lowers some of these when the computer is too slow
-    this.fx = EFFECTS[this.preset];
+export class GraphicsBudgetController {
+  constructor(level, touch = false) {
+    this.touch = touch;
     this.owned = new Set();
+    this.setLevel(level);
     this.cloud = 0;
     this.bolt = 0;
     this.dofOn = true;
     this.sky = null;
     this.mirror = null;
+  }
+
+  /** Another preset. What the old one owned must be gone (dispose) before the scene is built again with the new numbers. */
+  setLevel(level) {
+    if (this.owned.size) throw Error("dispose() first");
+    this.level = level in LEVELS ? level : "medium";
+    // the game lowers some of q when the computer is too slow
+    Object.assign(this, budgetOf(this.level, this.touch));
+    useShaders({ share: this.q.lens || 1, clouds: !!this.q.pbr });
   }
 
   /** 0 dry to 1 soaked. The same number is in every shader. */
@@ -162,7 +171,8 @@ export class GraphicsController {
   dispose() {
     for (const thing of this.owned) thing.dispose();
     this.owned.clear();
-    this.mirror = null;
+    this.mirror = this.sky = this.colour = null;
+    shine(null);
     gradeU.uLut.value = 0;
     gradeU.tLut.value = null;
   }

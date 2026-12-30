@@ -26,7 +26,7 @@
 
 ## The picture of a rainy evening
 
-`render/graphicsController.js` (`VIEW.gfx`) decides everything about it. It knows the preset (`QualityPreset`: `Low`, `Medium` or `High`), `wetness` and `rain` from 0 to 1, and `storm`. `world/weather.js` tells it what falls from the sky, everything else only asks it. What a preset may cost is one table: `EFFECTS` in `render/qualityPresets.js`. Eco and Low on the start screen are the preset Low, High and Ultra are High.
+`render/graphicsBudgetController.js` (`VIEW.gfx`) decides everything about it. It knows the preset (`QualityPreset`: `Low`, `Medium` or `High`), `wetness` and `rain` from 0 to 1, and `storm`. `world/weather.js` tells it what falls from the sky, everything else only asks it. What a preset may cost is one table: `EFFECTS` in `render/qualityPresets.js`. Eco and Low on the start screen are the preset Low, High and Ultra are High.
 
 | Effect                                                    | File                                                                 | Low                    | Medium            | High              |
 | --------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------- | ----------------- | ----------------- |
@@ -34,7 +34,7 @@
 | Clear lacquer on paint                                    | `vehicles/vehicleParts.js`                                           | thin                   | yes               | yes               |
 | Contact shade under vehicles, people and animals          | `vehicles/groundMarks.js`; the soft corners are in the two pipelines | 70                     | 110               | 150               |
 | HDRI skies of dusk and storm, also as light (PMREM)       | `render/eveningSky.js`                                               | sky, paint, glass      | everything        | everything        |
-| Rough and smooth spots of the road, puddles               | `render/roughnessMap.js`, `render/filmLook.js`                       | puddles                | yes               | yes               |
+| Rough and smooth spots of the road, puddles               | `render/ormMap.js`, `render/filmLook.js`                             | puddles                | yes               | yes               |
 | Mirror in puddles and rivers                              | `Mirror` in `render/filmLook.js`                                     | no: colours of the sky | every 4th picture | every 2nd picture |
 | Spray, splashes, rain, exhaust                            | `render/particles.js`, `vehicles/wheelSpray.js`                      | 300 drops              | 900               | 1800              |
 | Haze and headlight beams                                  | `render/fog.js`, `Beams` in `world/streetLamps.js`                   | 4 beams                | 10                | 16                |

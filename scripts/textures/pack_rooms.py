@@ -14,6 +14,6 @@ for i, n in enumerate(N):
 out = (
     sys.argv[2]
     if len(sys.argv) > 2
-    else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/textures/rooms.webp")
+    else os.path.join(os.path.dirname(os.path.abspath(__file__)), "sources/rooms.webp")
 )
 cv2.imwrite(out, sheet, [cv2.IMWRITE_WEBP_QUALITY, 88])

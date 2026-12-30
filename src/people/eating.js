@@ -5,7 +5,7 @@ import { EATEN } from "../gameplay/dishes.js";
 import { dine } from "./motion.js";
 import { std } from "../world/home.js";
 
-const steel = std(0xd9dcde, 0.25, 0.85),
+const steel = std(0xd9dcde, 0.25, 1),
   M = {},
   mat = (c) => (M[c] ||= std(c, 0.55));
 const HOW = {

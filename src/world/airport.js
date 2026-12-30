@@ -991,7 +991,6 @@ export function airport(view, w, statue) {
         alphaTest: 0.35,
         side: THREE.DoubleSide,
         roughness: 0.6,
-        metalness: 0.4,
       }),
     );
     m.receiveShadow = true;

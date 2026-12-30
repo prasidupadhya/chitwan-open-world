@@ -4,7 +4,7 @@ import { softness } from "../../src/render/depthOfField.js";
 import { skyMix } from "../../src/render/eveningSky.js";
 import { puddleAt } from "../../src/render/filmLook.js";
 import { gradeOf } from "../../src/render/grading.js";
-import { humidHaze } from "../../src/render/graphicsController.js";
+import { humidHaze } from "../../src/render/graphicsBudgetController.js";
 import { EFFECTS, LEVELS, PRESET_OF, QualityPreset } from "../../src/render/qualityPresets.js";
 import { reliefHeights } from "../../src/render/reliefMap.js";
 import { bladeAt, wiperPause } from "../../src/render/windscreen.js";

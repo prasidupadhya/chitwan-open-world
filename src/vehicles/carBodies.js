@@ -1,9 +1,9 @@
 // Detailed bodies for the vehicles you use most. Parts are merged per material, so a car is still only a handful of draw calls.
 import * as THREE from "three";
 import { bin } from "../engine/assets.js";
-import { look, night } from "../render/sharedUniforms.js";
+import { night } from "../render/sharedUniforms.js";
 import { rainyWindows } from "../render/windscreen.js";
-import { glass, headM, tintM } from "./vehicleParts.js";
+import { headM, tintM } from "./vehicleParts.js";
 const cache = new Map();
 export class Kit {
   constructor() {
@@ -638,8 +638,14 @@ export const isModel = (k) => as(k) in VH,
   };
 
 // Before the first vehicle is built: lamps with a reflector behind the lens, and on the better settings car paint under clear lacquer.
+let polished = false;
+/** `layers`: how many layers of rain drops the windows have. */
 export function polish(layers) {
-  rainyWindows(tintM, layers);
+  if (!polished) {
+    rainyWindows(tintM);
+    polished = true;
+  }
+  tintM.userData.layers = layers;
   headM.onBeforeCompile = (s) => {
     s.uniforms.uNight = night;
     s.vertexShader = s.vertexShader
@@ -655,7 +661,4 @@ export function polish(layers) {
         "{ float f=abs(dot(normalize(vLn),normalize(vLe))),rib=.5+.5*sin(vLp.x*170.); vec3 cup=mix(vec3(.12,.14,.16),vec3(.6,.64,.68),smoothstep(.3,1.,f)*(.7+.3*rib)); cup+=vec3(.45,.58,.72)*pow(1.-f,3.)+diffuseColor.rgb*.14; diffuseColor.rgb=mix(cup,diffuseColor.rgb*1.2,uNight); }",
       );
   };
-  if (!look.pbr) return;
-  glass.setValues({ color: 0x0f191e, roughness: 0.04, metalness: 0.6, envMapIntensity: 1.3 });
-  tintM.setValues({ color: 0x0a1519, roughness: 0.03, metalness: 0.45, envMapIntensity: 1.3 });
 }

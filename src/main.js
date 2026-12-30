@@ -4,16 +4,21 @@ import "./render/fog.js";
 import "./world/streetLamps.js";
 import { audio } from "./audio/audio.js";
 import { FILE } from "./engine/assets.js";
+import { device, firstLevel } from "./engine/device.js";
+import { FrameBudget } from "./engine/frameBudget.js";
 import { Input } from "./engine/input.js";
 import { load } from "./engine/loadWorld.js";
 import { keepOffline } from "./engine/offline.js";
+import { fitPictures, startPictures } from "./engine/pictures.js";
 import { Cool } from "./engine/powerSaver.js";
 import { Game } from "./gameplay/game.js";
 import { Missions } from "./gameplay/missions.js";
-import { Clouds, shadeAll } from "./render/clouds.js";
-import { finer } from "./render/filmLook.js";
-import { GraphicsController } from "./render/graphicsController.js";
+import { Clouds } from "./render/clouds.js";
+import { GraphicsBudgetController } from "./render/graphicsBudgetController.js";
 import { Lens } from "./render/mediumPipeline.js";
+import { LEVELS } from "./render/qualityPresets.js";
+import { release } from "./render/release.js";
+import { SmoothEdges } from "./render/smoothEdges.js";
 
 import { UI } from "./ui/hud.js";
 import { polish } from "./vehicles/carBodies.js";
@@ -26,7 +31,9 @@ import * as THREE from "three";
 
 const $ = (i) => document.getElementById(i),
   KEY = "narayanghat-save-v1",
-  touch = matchMedia("(pointer:coarse)").matches || (navigator.maxTouchPoints > 0 && innerWidth < 1100),
+  here = device(),
+  { touch } = here,
+  sharp = new FrameBudget(),
   STEP = 1 / 60; // the game always moves in steps of this length, whatever the screen does
 let g,
   view,
@@ -37,8 +44,6 @@ let g,
   inp,
   state = "load",
   last = 0,
-  slow = 0,
-  frames = 0,
   dpr,
   dprMax = 1,
   due = 0,
@@ -122,20 +127,6 @@ const snap = () =>
         playing: state === "play",
       }
     : {};
-// Pick settings that keep an ordinary laptop cool: Medium. Phones and very weak graphics chips get Eco, tablets and old ones Low.
-function guess() {
-  try {
-    const g = document.createElement("canvas").getContext("webgl2"),
-      e = g.getExtension("WEBGL_debug_renderer_info"),
-      n = g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER);
-    g.getExtension("WEBGL_lose_context")?.loseContext();
-    if (/swiftshader|llvmpipe|basic render|mali-[gt]?[4-6]\d|adreno \(tm\) [3-6]|powervr/i.test(n)) return "eco";
-    if (touch) return Math.min(screen.width, screen.height) < 600 ? "eco" : "low";
-    return /mali|adreno|HD Graphics [2-6]\d{2,3}\b/i.test(n) ? "low" : "medium";
-  } /* High is there to be chosen: it makes any laptop hot */ catch {
-    return touch ? "eco" : "medium";
-  }
-}
 let battery = false;
 let cool = null;
 const cap = () => {
@@ -149,7 +140,7 @@ const cap = () => {
               !(g.p.sp > 0.1) && !(Math.abs(g.p.veh?.v) > 0.3) && !g.talk.o && !g.places.meal && !g.p.pose,
             )) ||
           0;
-  return r ? Math.min(r, +c || 99) : c === "max" ? 0 : +c || (level === "eco" ? 30 : cool?.fps) || 30;
+  return r ? Math.min(r, +c || 99) : c === "max" ? 0 : +c || graphics.fps || (level === "eco" ? 30 : cool?.fps) || 30;
 };
 try {
   navigator
@@ -173,31 +164,27 @@ async function boot(hot) {
     if (cfg("fps") !== "30") cfg("fps", "");
   }
   /* once: back to the cool settings; High can be chosen again */ const save = hot?.money !== undefined ? hot : read();
-  level = gfx() || guess();
-  graphics = new GraphicsController(level);
+  graphics = new GraphicsBudgetController(gfx() || firstLevel(here), touch);
   level = graphics.level;
-  const Q = graphics.q;
   try {
     R = new THREE.WebGLRenderer({
       canvas: $("c"),
-      antialias: level === "low" && !touch,
-      powerPreference: Q.post ? "high-performance" : "default",
+      antialias: false, // the graphics setting decides: smoothEdges.js, mediumPipeline.js or highPipeline.js
+      powerPreference: graphics.q.post ? "high-performance" : "default",
     });
   } catch {
     return die(
       Error("this browser has no WebGL 2. Try Chrome, Edge, Firefox or Safari with graphics acceleration on."),
     );
   }
-  if (level === "medium") finer(0.68);
-  if (Q.pbr) shadeAll();
   R.debug.checkShaderErrors = !!navigator.webdriver;
   /* three questions to the graphics chip for every new shader, each of which waits for it: only the tests need the answers */ R.shadowMap.enabled = true;
   R.shadowMap.type = THREE.PCFShadowMap;
   R.toneMapping = THREE.CustomToneMapping;
   R.toneMappingExposure = 1.2;
-  dprMax = Math.min(devicePixelRatio, Q.dpr);
-  dpr = dprMax;
+  dpr = dprMax = Math.min(devicePixelRatio, graphics.q.dpr);
   R.shadowMap.autoUpdate = false;
+  startPictures(R, graphics.q.tex);
   cool = new Cool(R, dprMax);
   const { w, assets, rest } = await load((f) => {
     $("bar").style.width = f * 100 + "%";
@@ -213,17 +200,7 @@ async function boot(hot) {
   await fonts();
   view = new Scene3D(R, w, assets, graphics);
   await graphics.attach(view);
-  if (Q.post) {
-    const { Post } = await import("./render/highPipeline.js");
-    size();
-    view.post = graphics.own(new Post(R, view));
-  } else if (level === "medium") {
-    size();
-    view.post = graphics.own(new Lens(R, view));
-    size();
-  }
-  if (Q.pbr) view.clouds = new Clouds(view);
-  polish(graphics.fx.glass);
+  await lenses();
   ui = new UI(w, assets.map);
   view.garage = save.garage;
   view.wardrobe = save.wardrobe;
@@ -268,28 +245,23 @@ async function boot(hot) {
     e.preventDefault();
     lost = true;
     store(snap());
+    resume(state === "play" || state === "pause");
     audio.sleep(true);
     ui.toast("The graphics chip stopped. The game is saved and comes back in a moment.");
   });
-  addEventListener("pagehide", (e) => e.persisted || graphics.dispose()); // another quality is a fresh page: give everything back first
+  addEventListener("pagehide", (e) => {
+    if (e.persisted) return;
+    graphics.dispose();
+    view.dispose();
+  });
   $("c").addEventListener("webglcontextrestored", () => location.reload()); // what was uploaded is gone, and the game keeps no second copy of it
   setInterval(() => state === "play" && store(snap()), 8000);
   window.claude?.hot?.snapshot?.(snap);
-  if (R.extensions.has("KHR_parallel_shader_compile"))
-    try {
-      view.gfx.sky.filter(); // its light is part of every program
-      view.setTime(g.time);
-      g.camera(0.016);
-      view.update(g.p.x, g.p.z, 0.016);
-      R.setRenderTarget(view.post?.world.rt || null);
-      await Promise.race([R.compileAsync(view.scene, view.cam), new Promise((r) => setTimeout(r, 6000))]);
-    } catch (e) {
-      console.warn(e);
-    }
-  R.setRenderTarget(null);
-  /* all shader programs at once, on the graphics driver's own threads */ $("load").hidden = true;
+  await shaders();
+  $("load").hidden = true;
   $("go").hidden = false;
   rest();
+  const back = resume();
   {
     const who = (w) => {
       $("title")
@@ -325,17 +297,99 @@ async function boot(hot) {
   }
   $(save.money !== undefined ? "again" : "next").focus();
   state = "title";
-  Object.assign(window, { THREE_: THREE, G: g, MS: ms, VIEW: view, UIX: ui, STEP: tick });
+  Object.assign(window, { THREE_: THREE, G: g, MS: ms, VIEW: view, UIX: ui, STEP: tick, GRAPHICS: setGraphics });
   document.addEventListener("visibilitychange", () => {
-    last = performance.now();
-    acc = 0;
     audio.sleep(document.hidden || state !== "play");
     if (document.hidden) store(snap());
+    else wake();
   });
-  requestAnimationFrame(loop);
-  if (hot?.playing) play();
+  wake();
+  if (hot?.playing || back) play();
+}
+/** Remembers over a reload that you were in the middle of the game. Without an argument: were you? */
+function resume(on) {
+  try {
+    const was = sessionStorage.getItem(KEY + "-resume") === "1";
+    if (on) sessionStorage.setItem(KEY + "-resume", "1");
+    else sessionStorage.removeItem(KEY + "-resume");
+    return was;
+  } catch {
+    return false;
+  }
+}
+/** What the graphics setting puts between the scene and the screen. */
+async function lenses() {
+  const { q, fx } = graphics;
+  if (q.post) {
+    const { Post } = await import("./render/highPipeline.js");
+    size();
+    view.post = graphics.own(new Post(R, view));
+  } else if (q.lens) view.post = graphics.own(new Lens(R, view, q.lens));
+  else if (q.msaa) view.post = graphics.own(new SmoothEdges(R, view, q.msaa));
+  if (q.pbr) view.clouds = graphics.own(new Clouds(view));
+  polish(fx.glass);
+  size();
+}
+/** All shader programs at once, on the graphics driver's own threads. */
+async function shaders() {
+  if (R.extensions.has("KHR_parallel_shader_compile"))
+    try {
+      view.gfx.sky.filter(); // its light is part of every program
+      view.setTime(g.time);
+      g.camera(0.016);
+      view.update(g.p.x, g.p.z, 0.016);
+      R.setRenderTarget(view.post?.world.rt || null);
+      await Promise.race([R.compileAsync(view.scene, view.cam), new Promise((r) => setTimeout(r, 6000))]);
+    } catch (e) {
+      console.warn(e);
+    }
+  R.setRenderTarget(null);
+}
+/** Another graphics setting while the game goes on: everything of the old one is given back, then the scenery is built with the new numbers. */
+let changing = Promise.resolve();
+function setGraphics(wanted) {
+  changing = changing.then(async () => {
+    const next = wanted in LEVELS ? wanted : firstLevel(here);
+    if (next === level) return;
+    busy = true;
+    ui.fade(true);
+    await new Promise((r) => setTimeout(r, 60)); // let the dark screen appear first
+    try {
+      graphics.dispose();
+      view.dispose();
+      release(actorSurfaces());
+      graphics.setLevel(next);
+      level = graphics.level;
+      view.build();
+      await graphics.attach(view);
+      await fitPictures(graphics.q.tex);
+      dpr = dprMax = Math.min(devicePixelRatio, graphics.q.dpr);
+      sharp.scale = cool.scale = 1;
+      sharp.reset();
+      await lenses();
+      view.setTime(g.time);
+      g.places.redress();
+      await shaders();
+    } finally {
+      busy = false;
+      stale = true;
+      last = performance.now();
+      ui.fade(false);
+    }
+  });
+  return changing;
+}
+/** The surfaces of everybody who stays. Their shaders were made for the old setting. */
+function actorSurfaces() {
+  const found = new Set();
+  for (const root of [view.actors, g.places.scene])
+    root.traverse((o) => {
+      for (const m of [o.material].flat()) if (m) found.add(m);
+    });
+  return found;
 }
 let wide, tall;
+const SIZE = new THREE.Vector2();
 function size() {
   wide = innerWidth;
   tall = innerHeight;
@@ -346,8 +400,8 @@ function size() {
   R.setSize(wide, tall, false);
   view.resize(wide, tall);
   if (view.post) {
-    const s = R.getDrawingBufferSize(new THREE.Vector2());
-    view.post.size(s.x, s.y);
+    R.getDrawingBufferSize(SIZE);
+    view.post.size(SIZE.x, SIZE.y);
   }
 }
 function play() {
@@ -452,10 +506,25 @@ function advance(raw) {
   audio.ear(view.cam);
   ui.frame(g, ms, raw);
 }
-let fly = 0;
-function loop(t) {
+let fly = 0,
+  asked = false,
+  busy = false; // the graphics setting is changing
+/** Asks for the next picture, unless nobody can see it: a hidden page costs nothing. */
+function wake() {
+  if (asked || document.hidden || lost) return;
+  asked = true;
   requestAnimationFrame(loop);
-  if (document.hidden || lost) return void (last = t);
+}
+function loop(t) {
+  asked = false;
+  wake();
+  if (document.hidden || lost || busy) return void (last = t);
+  if (t - last > 1000) {
+    // the page was hidden
+    last = t;
+    acc = 0;
+    sharp.reset();
+  }
   cool.tick(t);
   if (!battery && level !== "eco") cool.i = 0; // plugged in, it stays at the full rate and only gets less sharp
   const C = cap();
@@ -491,38 +560,29 @@ function loop(t) {
   view.back();
   cool.end(performance.now() - c0);
   if (debug) report(raw);
-  if (state === "play" && !view.busy && cool.judge(raw, battery)) {
-    dpr = dprMax * cool.scale;
-    size();
-  }
   if (state === "play" && g.phone.on && g.phone.app === "camera") g.phone.view?.();
-  if (state === "play" && !view.busy && document.hasFocus()) {
-    frames++;
-    slow += raw;
-    if (frames >= 90) {
-      const f = frames / slow;
-      frames = slow = 0;
-      if (f < Math.min(27, (C || 60) * 0.8) && view.post && !view.post.keep) {
-        if (dpr > 1) dpr = 1;
-        else {
-          graphics.drop(view.post);
-          view.post = null;
-          graphics.noMirror();
-          ui.toast("Effects off to keep it smooth. Change graphics on the start screen.");
-        }
-        size();
-      } else if (f < Math.min(40, (C || 60) * 0.8) && dpr > 0.6) {
-        dpr = Math.max(0.6, dpr * 0.82);
-        size();
-      } else if (f < Math.min(30, (C || 60) * 0.8) && graphics.fx.planar) graphics.noMirror();
-      else if (f < Math.min(30, (C || 60) * 0.8) && view.q.near > 130) {
-        view.q.near -= 40;
-        view.q.cars = Math.max(10, view.q.cars - 5);
-      } else if (f > (C || 60) * 0.95 && dpr < dprMax * cool.scale) {
-        dpr = Math.min(dpr * 1.1, dprMax * cool.scale);
-        size();
-      }
+  if (state === "play" && !view.busy) {
+    const cooler = cool.judge(raw, battery),
+      step = document.hasFocus() ? sharp.push(raw * 1000, Math.max(graphics.frame, C ? 1000 / C : 0)) : 0;
+    if (step === -2) lighter();
+    if (cooler || step) {
+      dpr = dprMax * Math.min(cool.scale, sharp.scale);
+      size();
     }
+  }
+}
+/** Still too slow at the lowest resolution: one thing goes at a time. */
+function lighter() {
+  const { q, fx } = graphics;
+  if (q.post && view.post) {
+    graphics.drop(view.post);
+    view.post = null;
+    graphics.noMirror();
+    ui.toast("Effects off to keep it smooth. Choose another graphics setting in the menu.");
+  } else if (fx.planar) graphics.noMirror();
+  else if (q.near > 130) {
+    q.near -= 40;
+    q.cars = Math.max(10, q.cars - 5);
   }
 }
 function pause(m) {
@@ -553,6 +613,7 @@ function pause(m) {
 // F3 or ?debug=1: what the game is doing right now
 function toggleDebug() {
   R.info.autoReset = !!debug;
+  $("debugc").checked = !debug;
   if (debug) {
     debug.el.remove();
     debug = null;
@@ -569,10 +630,13 @@ function report(raw) {
   debug.n++;
   if ((debug.t += raw) < 0.5) return;
   const { calls, triangles } = R.info.render,
+    { geometries, textures } = R.info.memory,
     p = g.p;
   debug.el.textContent = [
-    `${Math.round(debug.n / debug.t)} fps  ${((debug.t / debug.n) * 1000).toFixed(1)} ms  ${level}  x${R.getPixelRatio().toFixed(2)}`,
+    `${Math.round(debug.n / debug.t)} fps  ${((debug.t / debug.n) * 1000).toFixed(1)} ms  budget ${graphics.frame} ms`,
+    `${graphics.preset} (${level})  DPR ${(R.getPixelRatio() * (view.post?.keep ? view.post.scale : 1)).toFixed(2)} of ${dprMax.toFixed(2)}`,
     `${calls} draw calls  ${Math.round(triangles / 1000)}K triangles`,
+    `memory: ${geometries} geometries  ${textures} textures  ${R.info.programs.length} programs`,
     `${g.vehicles.length} vehicles  ${g.peds.length} people  ${g.cops.length} police  ${g.animals.length} animals`,
     `${state}  ${p.mode}${p.veh ? ` ${p.veh.k} ${(p.veh.v * 3.6).toFixed(0)} km/h` : ""}  ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}  ${g.time.toFixed(2)} h`,
   ].join("\n");
@@ -601,12 +665,16 @@ function controls() {
       if (n) ui.toast(`${n} of your songs are on the radio now. Get in a vehicle and press R to change station.`);
     };
   }
-  $("gfx").value = gfx();
-  $("gfx").onchange = (e) => {
-    gfx(e.target.value);
-    store(snap());
-    location.reload();
-  };
+  // on the start screen and in the pause menu
+  for (const box of [$("gfx"), $("gfx2")]) {
+    box.value = gfx();
+    box.onchange = () => {
+      gfx(box.value);
+      $("gfx").value = $("gfx2").value = box.value;
+      store(snap());
+      setGraphics(box.value);
+    };
+  }
   $("fps").value = cfg("fps");
   $("fps").onchange = (e) => cfg("fps", e.target.value);
   $("day").value = cfg("day") || "120";
@@ -657,6 +725,7 @@ function controls() {
     e.preventDefault();
     toggleDebug();
   });
+  $("debugc").onchange = toggleDebug;
   if (new URLSearchParams(location.search).get("debug") === "1") toggleDebug();
   $("pmap").onclick = () => {
     pause("pause");

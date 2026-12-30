@@ -1,4 +1,4 @@
-// How much of everything each graphics setting draws. The controller (graphicsController.js) reads it, nothing else decides.
+// How much of everything each graphics setting draws and may keep in memory. The controller (graphicsBudgetController.js) reads it, nothing else decides.
 
 /** The three presets. The five settings of the start screen are steps inside them. */
 export const QualityPreset = Object.freeze({ Low: "Low", Medium: "Medium", High: "High" });
@@ -10,11 +10,53 @@ export const PRESET_OF = Object.freeze({
   ultra: QualityPreset.High,
 });
 
-// shR: metres of shadow around you. bare: only people, vehicles, trees and houses throw shadows. trim: window sills and balconies, roads: road surfaces, carFar: full car bodies, all up to so many metres. thin: coarser far ground, and landmarks without parts smaller than so many metres
+/**
+ * The hard limits of a preset. `budgetOf` cuts every setting down to them, whatever the tables below say.
+ * dpr: pixels per CSS pixel, on a phone or tablet dprTouch. texture: pixels on the longest side of a picture, on a phone or tablet textureTouch.
+ * shadow: the same for the shadow map. frame: milliseconds a picture may take before it gets less sharp. fpsTouch: most pictures a second on a phone, 0: no limit.
+ * planar, post: whether a mirror and passes after the scene are allowed at all.
+ */
+export const BUDGET = Object.freeze({
+  Low: Object.freeze({
+    dpr: 1,
+    dprTouch: 1,
+    texture: 1024,
+    textureTouch: 1024,
+    shadow: 1024,
+    planar: false,
+    post: false,
+    fpsTouch: 30,
+    frame: 25,
+  }),
+  Medium: Object.freeze({
+    dpr: 1.5,
+    dprTouch: 1.25,
+    texture: 1536,
+    textureTouch: 1024,
+    shadow: 2048,
+    planar: true,
+    post: true,
+    fpsTouch: 0,
+    frame: 20,
+  }),
+  High: Object.freeze({
+    dpr: 2,
+    dprTouch: 1.5,
+    texture: 2048,
+    textureTouch: 1536,
+    shadow: 3072,
+    planar: true,
+    post: true,
+    fpsTouch: 0,
+    frame: 25,
+  }),
+});
+
+// post: the full stack after the scene (High), lens: the light one (Medium). tex: the longest side of the pictures of people, bark and rooms. shR: metres of shadow around you. bare: only people, vehicles, trees and houses throw shadows. trim: window sills and balconies, roads: road surfaces, carFar: full car bodies, all up to so many metres. thin: coarser far ground, and landmarks without parts smaller than so many metres
 export const LEVELS = {
   eco: {
     dpr: 1,
-    shadow: 1024,
+    shadow: 768,
     shR: 25,
     bare: 1,
     near: 40,
@@ -34,6 +76,7 @@ export const LEVELS = {
     mat: 256,
     cell: 160,
     paint: 512,
+    tex: 256,
   },
   low: {
     dpr: 1,
@@ -56,9 +99,12 @@ export const LEVELS = {
     mat: 512,
     cell: 192,
     paint: 512,
+    tex: 512,
+    msaa: 4,
   },
   medium: {
     pbr: 1,
+    lens: 0.68,
     dpr: 1.25,
     shadow: 2048,
     shR: 58,
@@ -79,6 +125,7 @@ export const LEVELS = {
     mat: 512,
     cell: 224,
     paint: 768,
+    tex: 1024,
   },
   high: {
     pbr: 1,
@@ -102,6 +149,7 @@ export const LEVELS = {
     mat: 512,
     cell: 256,
     paint: 1024,
+    tex: 1024,
   },
   ultra: {
     pbr: 1,
@@ -125,6 +173,7 @@ export const LEVELS = {
     mat: 512,
     cell: 256,
     paint: 1024,
+    tex: 1024,
   },
 };
 
@@ -183,3 +232,18 @@ export const EFFECTS = Object.freeze({
     glass: 2,
   }),
 });
+
+/** The settings of a level, inside the limits of its preset and of the device. */
+export function budgetOf(level, touch = false) {
+  const preset = PRESET_OF[level];
+  const max = BUDGET[preset];
+  const q = { ...LEVELS[level] };
+  const texture = touch ? max.textureTouch : max.texture;
+  q.dpr = Math.min(q.dpr, touch ? max.dprTouch : max.dpr);
+  q.shadow = Math.min(q.shadow, max.shadow, touch ? 2048 : Infinity);
+  for (const name of ["sat", "mat", "paint", "tex"]) q[name] = Math.min(q[name], texture);
+  if (touch) q.msaa = 0; // four samples of every pixel are too much memory for a phone
+  if (!max.post) q.post = q.lens = 0;
+  const fx = max.planar ? EFFECTS[preset] : { ...EFFECTS[preset], planar: null };
+  return { preset, q, fx, texture, frame: max.frame, fps: touch ? max.fpsTouch : 0 };
+}

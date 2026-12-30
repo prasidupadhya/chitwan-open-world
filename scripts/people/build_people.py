@@ -881,12 +881,12 @@ def build(id):
     assert d > 0.75, f"{id} not dressed: {d:.2f}"
     m, b, A = finish(id, s, S, 0, tr)
     cv2.imwrite(
-        f"{O}public/textures/people/{id}.webp",
+        f"{O}scripts/textures/sources/people/{id}.webp",
         (A.clip(0, 1) * 255).astype(np.uint8),
         [cv2.IMWRITE_WEBP_QUALITY, 84 if S > 600 else 80],
     )
     pickle.dump((m, b), open(C + id, "wb"))
-    return id, m["v"], m["i"] // 3, m["sc"], len(b), os.path.getsize(f"{O}public/textures/people/{id}.webp")
+    return id, m["v"], m["i"] // 3, m["sc"], len(b), os.path.getsize(f"{O}scripts/textures/sources/people/{id}.webp")
 
 
 if __name__ == "__main__":

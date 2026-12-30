@@ -4,7 +4,8 @@
 // Local axes: -z looks at visitors coming from Tandi, +z at the bridge. Seen from Tandi, -x is on the right.
 
 import * as THREE from "three";
-import { look, night, power } from "../render/sharedUniforms.js";
+import { night, power } from "../render/sharedUniforms.js";
+import { mirrors } from "../render/shiny.js";
 import { Build, V3, ball, box, canvas, lit, shine } from "./landmarkParts.js";
 import { CHITRASARI } from "./landmarkSites.js";
 import { TAU, clamp, lerp, rngOf } from "./world.js";
@@ -1594,8 +1595,7 @@ export function chitrasariGate(view, w, statuePair) {
   );
   B.done(G, true);
   const steel = rails.done(new THREE.Group(), true).children[0];
-  // the plain graphics settings have no surroundings to mirror: full metal would be black there
-  steel.material = new THREE.MeshStandardMaterial({ color: 0xc9d0d4, roughness: 0.16, metalness: look.pbr ? 1 : 0.2 });
+  steel.material = mirrors(new THREE.MeshStandardMaterial({ color: 0xc9d0d4, roughness: 0.16, metalness: 1 }));
   G.add(steel);
   // the halos of lit() are placed without the turn of the gate, so their group turns back
   const halos = new THREE.Group();

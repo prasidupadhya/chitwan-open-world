@@ -2,6 +2,8 @@
 
 import * as THREE from "three";
 import { clock, night, power } from "../render/sharedUniforms.js";
+import { mirrors } from "../render/shiny.js";
+import { fitted } from "./materials.js";
 import { haloMat } from "./streetLamps.js";
 import { TAU, clamp, lerp, rngOf } from "./world.js";
 
@@ -19,10 +21,10 @@ const MAT = {
   matte: mk(0.92),
   satin: mk(0.5),
   gloss: mk(0.16),
-  gold: mk(0.34, 0.75),
-  metal: mk(0.4, 0.7),
+  gold: mirrors(mk(0.34, 1)),
+  metal: mirrors(mk(0.4, 1)),
   leaf: null,
-  glass: new THREE.MeshStandardMaterial({ color: 0x1d3038, roughness: 0.08, metalness: 0.5 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x1d3038, roughness: 0.08 }),
   lamp: new THREE.MeshBasicMaterial({ color: 0xffffff }),
 };
 
@@ -115,7 +117,7 @@ export const canvas = (w, h, f) => {
   c.width = w;
   c.height = h;
   f(c.getContext("2d"), w, h);
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(fitted(c));
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;

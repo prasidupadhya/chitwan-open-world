@@ -3,7 +3,9 @@
 import "../render/fog.js";
 import * as THREE from "three";
 import { FILE } from "../engine/assets.js";
+import { picture } from "../engine/pictures.js";
 import { wetU } from "../render/filmLook.js";
+import { release } from "../render/release.js";
 import { clock, look, night, power } from "../render/sharedUniforms.js";
 import { simpler } from "../vehicles/carBodies.js";
 import { facadeAtlas, litPatch, mat4, mats, usePhotos } from "./facadeTextures.js";
@@ -78,11 +80,83 @@ const split = (m, size) => {
   m.removeFromParent();
 };
 
+// What is left when the scenery is taken down for another graphics setting: the two empty scenes with their cameras, whoever moves, and what the game put here.
+const STAYS = new Set(
+  "w assets renderer gfx loader scene bg cam bgCam actors extras camP camQ moved nMoved open who garage wardrobe phone friends reducedMotion noBlur pushR foamC statue parked parkStep parkTri indoor".split(
+    " ",
+  ),
+);
+
+// Fetches and unpacks a picture, three tries.
+const imageLoader = () => {
+  const loader = {
+    img: async (u, o = {}) => {
+      for (let i = 0; ; i++)
+        try {
+          const r = await fetch(FILE(u));
+          if (!r.ok) throw Error(u);
+          return await createImageBitmap(await r.blob(), {
+            imageOrientation: "flipY",
+            premultiplyAlpha: "none",
+            colorSpaceConversion: "none",
+            ...o,
+          });
+        } catch (e) {
+          if (i > 1) throw e;
+          await new Promise((r) => setTimeout(r, 500));
+        }
+    },
+    load: async (u, ok) => {
+      try {
+        const b = await loader.img(u),
+          t = new THREE.Texture(b);
+        t.flipY = false;
+        t.needsUpdate = true;
+        t.onUpdate = () => {
+          b.close?.();
+          t.onUpdate = null;
+        };
+        ok(t);
+      } catch {
+        new THREE.TextureLoader().load(u, ok);
+      }
+    },
+  };
+  return loader;
+};
+
 export class Scene3D {
   constructor(renderer, w, assets, gfx) {
-    const { q } = gfx;
-    Object.assign(this, { w, q, assets, renderer, gfx });
+    Object.assign(this, { w, assets, renderer, gfx });
     usePhotos(assets.mats);
+    this.moved = [];
+    this.nMoved = 0;
+    this.camP = new THREE.Vector3();
+    this.camQ = new THREE.Quaternion();
+    this.scene = new THREE.Scene();
+    this.bg = new THREE.Scene();
+    this.cam = new THREE.PerspectiveCamera(62, 1, 0.22, 4200);
+    this.bgCam = new THREE.PerspectiveCamera(62, 1, 400, 260000);
+    this.actors = new THREE.Group(); // people, animals, vehicles and effects: they outlive a change of the setting
+    this.scene.add(this.actors);
+    this.extras = [];
+    this.loader = imageLoader();
+    w.offTile = (T) => this.dropTile(T);
+    this.build();
+  }
+
+  /** `add` puts things of the game into the scenery: now, and again whenever it is built anew. */
+  always(add) {
+    this.extras.push(add);
+    add();
+  }
+
+  /** Everything that does not move, with the numbers of the graphics setting. */
+  build() {
+    const { gfx } = this,
+      { q } = gfx,
+      S = this.scene;
+    this.q = q;
     this.woodT =
       mats &&
       tex(
@@ -90,14 +164,7 @@ export class Scene3D {
         true,
       );
     look.pbr = !!q.pbr;
-    this.moved = [];
-    this.nMoved = 0;
-    this.camP = new THREE.Vector3();
-    this.camQ = new THREE.Quaternion();
-    const S = (this.scene = new THREE.Scene());
-    this.bg = new THREE.Scene();
-    this.cam = new THREE.PerspectiveCamera(62, 1, 0.22, 4200);
-    this.bgCam = new THREE.PerspectiveCamera(62, 1, 400, 260000);
+    look.texture = gfx.texture;
     S.fog = this.bg.fog = new THREE.Fog(0xcfd8dc, 1e-4, 180);
     this.hemi = new THREE.HemisphereLight(0xdfeaf5, 0x8a7a62, 1.2);
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3);
@@ -112,50 +179,9 @@ export class Scene3D {
     this.bgSun = new THREE.DirectionalLight();
     this.bgHemi = new THREE.HemisphereLight();
     this.bg.add(this.bgSun, this.bgSun.target, this.bgHemi);
-    this.loader = {
-      img: async (u, o = {}) => {
-        for (let i = 0; ; i++)
-          try {
-            const r = await fetch(FILE(u));
-            if (!r.ok) throw Error(u);
-            return await createImageBitmap(await r.blob(), {
-              imageOrientation: "flipY",
-              premultiplyAlpha: "none",
-              colorSpaceConversion: "none",
-              ...o,
-            });
-          } catch (e) {
-            if (i > 1) throw e;
-            await new Promise((r) => setTimeout(r, 500));
-          }
-      },
-      load: async (u, ok) => {
-        try {
-          const b = await this.loader.img(u),
-            t = new THREE.Texture(b);
-          t.flipY = false;
-          t.needsUpdate = true;
-          t.onUpdate = () => {
-            b.close?.();
-            t.onUpdate = null;
-          };
-          ok(t);
-        } catch {
-          new THREE.TextureLoader().load(u, ok);
-        }
-      },
-    };
     this.solid = surf({ vertexColors: true });
     [this.atlas, this.atlasN] = facadeAtlas(q.cell || 256);
-    {
-      const t = (roomU.value = new THREE.Texture());
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 2;
-      this.loader.img("textures/rooms.webp").then((i) => {
-        t.image = i;
-        t.needsUpdate = true;
-      });
-    }
+    roomU.value = picture("rooms", { anisotropy: 2 }).texture;
     this.wallMat = deep(
       litPatch(
         surf({
@@ -174,7 +200,7 @@ export class Scene3D {
     this.makeMats();
     this.cube.setIndex([...this.cube.index.array].filter((_, i) => i < 18 || i > 23)); // nobody sees the underside of a house
     this.tilesOn = new Map();
-    this.cells ||= [];
+    this.cells = [];
     this.nearC = new Map();
     this.lum = new Map();
     this.props = [];
@@ -200,7 +226,33 @@ export class Scene3D {
     this.makeLampBits();
     this.makePoleBits();
     this.makeProps();
-    w.offTile = (T) => this.dropTile(T);
+    for (const add of this.extras) add();
+  }
+
+  /** Gives all of the scenery back to the graphics chip and the memory. `build` makes it again. */
+  dispose() {
+    const { w } = this;
+    for (const k of [...this.nearC.keys()]) this.dropNear(k);
+    for (const T of [...this.tilesOn.values()]) this.dropTile(T);
+    for (const p of this.props) if (p.o) p.off?.(p.o);
+    const own = new Set();
+    this.scene.remove(this.actors);
+    for (const scene of [this.scene, this.bg]) {
+      scene.traverse((o) => own.add(o));
+      scene.clear();
+    }
+    // landmarks that are out of sight, and all that is kept by name
+    for (const holder of [this, this.nature, this.terrain, this.terrain.u, this.lampMap])
+      for (const key in holder) if (holder !== this || !STAYS.has(key)) own.add(holder[key]);
+    for (const { m } of this.lum.values()) own.add(m);
+    release(own);
+    this.terrain.lay.clear(); // pictures of the ground that are still on their way
+    this.renderer.setRenderTarget(null);
+    this.scene.add(this.actors);
+    this.scene.environment = null;
+    w.onRegion = w.offRegion = null;
+    for (const T of w.tiles.values()) for (const key of ["g", "lines", "halo", "rng", "iB", "w0"]) delete T[key];
+    for (const key of Object.keys(this)) if (!STAYS.has(key)) delete this[key];
   }
   world2(t) {
     t.colorSpace = THREE.SRGBColorSpace;

@@ -227,7 +227,7 @@ export function roadMat(m, kind) {
     s.fragmentShader = s.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec3 vRw; varying float vEd; varying vec2 vRu; float pud=0.,wetK=0.,polish=0.;\n${WET}`,
+        `#include <common>\nvarying vec3 vRw; varying float vEd; varying vec2 vRu; float pud=0.,wetK=0.,polish=0.,iron=0.; vec3 orm=vec3(1.,1.,0.);\n${WET}`,
       )
       .replace(
         "#include <map_fragment>",
@@ -244,7 +244,7 @@ if(vRu.y<20.&&vRu.y>2.2){ // what a driver sees: wheel tracks, oil between them,
  float c1=floor(al/9.),h1=wh(vec2(c1,ln+floor(hw*9.))),h2=wh(vec2(c1+31.,ln)),h3=wh(vec2(c1,ln+57.)); if(h1>.72){ vec2 c=vec2((c1+.5)*9.+(h2-.5)*4.,.5*lw+(h3-.5)*lw*.35),hs=vec2(.6+1.7*h3,lw*(.18+.26*h2)),dd=abs(vec2(al,q*lw)-c)-hs; float dst=max(dd.x,dd.y)+(wn(vRw.xz*3.)-.5)*.06+(wn(vRw.xz*17.)-.5)*.035; float ins=smoothstep(px+.015,-px-.015,dst),rim=(1.-smoothstep(.0,.05+px*1.5,abs(dst)))*(.55+.9*wn(vRw.xz*5.+3.))*vis; diffuseColor.rgb*=mix(1.,h2>.45?.78:1.12,ins); diffuseColor.rgb*=1.-.22*rim; polish*=1.-ins; }
  float c2=floor(al/17.),jx=(c2+.5)*17.+(wh(vec2(c2,hw))-.5)*9.; float jd=abs(al-jx+(wn(vec2(ac*1.3,c2))-.5)*.35); diffuseColor.rgb*=1.-.5*(1.-smoothstep(.022,.022+px*1.6,jd))*min(1.,.05/px)*step(.35,wh(vec2(c2,5.)));
  float sd=abs(q-floor(q+.5))*lw; if(nl>1.5&&ed<.8) diffuseColor.rgb*=1.-.35*(1.-smoothstep(.02,.02+px*1.5,sd+(wn(vec2(al*1.1,ln))-.5)*.06))*min(1.,.045/px)*step(.42,wn(vec2(al*.12,ln+9.)));
- float c3=floor(al/43.); if(wh(vec2(c3,ln+71.))>.8){ vec2 m=vec2(al-(c3+.3+.4*wh(vec2(c3,2.)))*43.,(q-.5)*lw-.2); float r=length(m),lid=1.-smoothstep(.33,.33+px,r),ring=1.-smoothstep(.02,.02+px,abs(r-.35)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.072,.07)*(.8+.5*step(.5,fract(m.x*11.))*step(.5,fract(m.y*11.))*vis),lid*.9); diffuseColor.rgb*=1.-.5*ring; polish=max(polish,lid); } }`
+ float c3=floor(al/43.); if(wh(vec2(c3,ln+71.))>.8){ vec2 m=vec2(al-(c3+.3+.4*wh(vec2(c3,2.)))*43.,(q-.5)*lw-.2); float r=length(m),lid=1.-smoothstep(.33,.33+px,r),ring=1.-smoothstep(.02,.02+px,abs(r-.35)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.072,.07)*(.8+.5*step(.5,fract(m.x*11.))*step(.5,fract(m.y*11.))*vis),lid*.9); diffuseColor.rgb*=1.-.5*ring; polish=max(polish,lid); iron=lid; } }`
 }
 wetK=uWet; if(uWet>.01){ float low=${kind ? ".05*smoothstep(.25,.55,ed)*(1.-smoothstep(.55,.8,ed))+.02" : ".075*smoothstep(.45,.9,ed)"}; pud=pudOf(vRw.xz,low)*(1.-smoothstep(.93,1.,ed)); float dry=smoothstep(.0,.35,uWet-.38*wn(vRw.xz*.5+31.)); wetK=dry; diffuseColor.rgb*=mix(1.,${kind ? ".55" : ".5"},dry); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.6,.55,.48),pud); }`,
       )
@@ -254,7 +254,15 @@ wetK=uWet; if(uWet>.01){ float low=${kind ? ".05*smoothstep(.25,.55,ed)*(1.-smoo
       )
       .replace(
         "#include <roughnessmap_fragment>",
-        `float roughnessFactor=roughness;\n#ifdef USE_ROUGHNESSMAP\nroughnessFactor*=mix(textureLod(roughnessMap,vRoughnessMapUv,6.).g,texture2D(roughnessMap,vRoughnessMapUv).g,${kind ? "1." : "crk"});\n#endif\nroughnessFactor=mix(roughnessFactor-.13*polish,mix(.5,.32,uWet)*mix(.75,1.15,roughnessFactor),wetK*.9); roughnessFactor=mix(roughnessFactor,.05,pud);`,
+        `float roughnessFactor=roughness;\n#ifdef USE_ROUGHNESSMAP\norm=mix(textureLod(roughnessMap,vRoughnessMapUv,6.).rgb,texture2D(roughnessMap,vRoughnessMapUv).rgb,${kind ? "1." : "crk"}); roughnessFactor*=orm.g;\n#endif\nroughnessFactor=mix(roughnessFactor-.13*polish,mix(.5,.32,uWet)*mix(.75,1.15,roughnessFactor),wetK*.9); roughnessFactor=mix(roughnessFactor,.05,pud);`,
+      )
+      .replace(
+        "#include <metalnessmap_fragment>",
+        "iron*=1.-pud; float metalnessFactor=max(metalness+orm.b,iron); diffuseColor.rgb*=1.+3.5*iron;",
+      )
+      .replace(
+        "#include <aomap_fragment>",
+        "reflectedLight.indirectDiffuse*=mix(orm.r,1.,pud);\n#include <aomap_fragment>", // cracks and gaps get less of the light from all round
       )
       .replace(
         "#include <normal_fragment_maps>",

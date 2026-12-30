@@ -96,11 +96,16 @@ export class Places {
     this.scene.background = new THREE.Color(0x0c0e10);
     this.hemi = new THREE.HemisphereLight(0xfff4e2, 0x8a7660, 1.35);
     this.key = new THREE.SpotLight(0xfff0d8, 60, 16, 1.15, 0.6, 1.4);
-    this.key.castShadow = !!g.view.q.pbr;
     this.key.shadow.mapSize.set(1024, 1024);
     this.key.shadow.bias = -0.0006;
     this.fill = [new THREE.PointLight(0xffe2b8, 14, 14, 1.5), new THREE.PointLight(0xffe2b8, 14, 14, 1.5)];
     this.scene.add(this.hemi, this.key, this.key.target, ...this.fill);
+    this.redress();
+  }
+  /** Another graphics setting, or another room: shadows and the light of the sky. */
+  redress() {
+    this.key.castShadow = !!this.g.view.q.pbr;
+    this.scene.environment = this.g.view.env?.texture || null;
   }
   pads() {
     const geo = new THREE.TorusGeometry(0.55, 0.035, 6, 28);
@@ -229,7 +234,7 @@ export class Places {
       R.G.position.set(0, 0, 0);
       R.in.position.set(R.ox, 6000, R.oz);
       g.view.indoor = this.scene;
-      this.scene.environment = g.view.env?.texture || null;
+      this.redress();
       this.scene.environmentIntensity = 0.22;
       p.x = R.ox + (R.start?.[0] ?? 0);
       p.z = R.oz + (R.start?.[1] ?? 1.1);

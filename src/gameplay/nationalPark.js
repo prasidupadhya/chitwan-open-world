@@ -63,57 +63,59 @@ export class Park {
       "Tharu Cultural Museum",
       "Ratnanagar Tandi",
     ]);
-    for (const l of PLACES)
-      if (!HAS_OWN_SIGN.has(l[0]))
+    this.pier();
+    view.always(() => {
+      for (const l of PLACES)
+        if (!HAS_OWN_SIGN.has(l[0]))
+          view.props.push({
+            x: l[1],
+            z: l[2],
+            r: 420,
+            build: () => {
+              const q = w.nearestRoad(l[1], l[2], 6, 3),
+                s = q ? q.r.w / 2 + 2.2 : 0,
+                x = q ? q.x + q.dz * s : l[1],
+                z = q ? q.z - q.dx * s : l[2],
+                yw = q ? Math.atan2(-q.dz, q.dx) : 0,
+                y = w.height(x, z),
+                G = new Geo([x, y, z]),
+                o = new THREE.Group();
+              for (const k of [-2.03, 2.03])
+                G.box(x + Math.cos(yw) * k, y - 0.3, z - Math.sin(yw) * k, 0.14, 3, 0.14, 0, U, wood);
+              o.add(
+                G.mesh(view.solid),
+                view.board(
+                  [l[0]],
+                  x,
+                  y + 2.15,
+                  z,
+                  yw,
+                  3.9,
+                  0.95,
+                  w.inPark(l[1], l[2]) || (l[1] > 3000 && l[2] > 11000) ? "#5a3a1c" : "#0a5a36",
+                ),
+              );
+              return o;
+            },
+          });
+      for (const [x, z] of TOWERS) view.props.push({ x, z, r: 700, build: () => this.tower(x, z) });
+      view.props.push({
+        x: P["Elephant Breeding Centre"][0],
+        z: P["Elephant Breeding Centre"][1],
+        r: 500,
+        build: () => this.sheds(3400, 11806),
+      });
+      if (w.W.cable?.[0])
         view.props.push({
-          x: l[1],
-          z: l[2],
-          r: 420,
-          build: () => {
-            const q = w.nearestRoad(l[1], l[2], 6, 3),
-              s = q ? q.r.w / 2 + 2.2 : 0,
-              x = q ? q.x + q.dz * s : l[1],
-              z = q ? q.z - q.dx * s : l[2],
-              yw = q ? Math.atan2(-q.dz, q.dx) : 0,
-              y = w.height(x, z),
-              G = new Geo([x, y, z]),
-              o = new THREE.Group();
-            for (const k of [-2.03, 2.03])
-              G.box(x + Math.cos(yw) * k, y - 0.3, z - Math.sin(yw) * k, 0.14, 3, 0.14, 0, U, wood);
-            o.add(
-              G.mesh(view.solid),
-              view.board(
-                [l[0]],
-                x,
-                y + 2.15,
-                z,
-                yw,
-                3.9,
-                0.95,
-                w.inPark(l[1], l[2]) || (l[1] > 3000 && l[2] > 11000) ? "#5a3a1c" : "#0a5a36",
-              ),
-            );
-            return o;
+          x: 16632,
+          z: -20780,
+          r: 1500,
+          build: () => this.cable(),
+          off: () => {
+            this.cabins = null;
           },
         });
-    for (const [x, z] of TOWERS) view.props.push({ x, z, r: 700, build: () => this.tower(x, z) });
-    view.props.push({
-      x: P["Elephant Breeding Centre"][0],
-      z: P["Elephant Breeding Centre"][1],
-      r: 500,
-      build: () => this.sheds(3400, 11806),
     });
-    this.pier();
-    if (w.W.cable?.[0])
-      view.props.push({
-        x: 16632,
-        z: -20780,
-        r: 1500,
-        build: () => this.cable(),
-        off: () => {
-          this.cabins = null;
-        },
-      });
   }
   pier() {
     // a small boat jetty below the riverside promenade
@@ -155,43 +157,45 @@ export class Park {
       [A[0] + dz * 1.7, A[1] - dx * 1.7],
       [b[0] + dz * 1.2 - dx * 0.5, b[1] - dx * 1.2 - dz * 0.5],
     ];
-    for (const [x, z] of LP) view.lamps.push({ x, z });
-    view.props.push({
-      x: b[0],
-      z: b[1],
-      r: 600,
-      build: () => {
-        const G = new Geo([b[0], Y, b[1]]),
-          o = new THREE.Group(),
-          an = Math.atan2(dz, dx),
-          J = makeJetty(view.woodT);
-        J.position.set(A[0], Y, A[1]);
-        J.rotation.y = Math.atan2(dx, dz);
-        o.add(J);
-        const hd = [];
-        for (const [X, Z] of LP) {
-          const y = Math.max(w.height(X, Z), Y - 0.1);
-          G.box(X, y, Z, 0.1, 4.2, 0.1, an, U, dark);
-          const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.24), view.lampMat);
-          m.position.set(X, y + 4.2, Z);
-          hd.push(m);
-        }
-        o.add(
-          ...hd,
-          G.mesh(view.solid),
-          view.board(
-            ["नारायणी जल विहार", "Narayani boats"],
-            A[0] - dz * 2.4,
-            Y + 2.1,
-            A[1] + dx * 2.4,
-            Math.atan2(-dx, -dz),
-            3.6,
-            1.1,
-            "#13457f",
-          ),
-        );
-        return o;
-      },
+    view.always(() => {
+      for (const [x, z] of LP) view.lamps.push({ x, z });
+      view.props.push({
+        x: b[0],
+        z: b[1],
+        r: 600,
+        build: () => {
+          const G = new Geo([b[0], Y, b[1]]),
+            o = new THREE.Group(),
+            an = Math.atan2(dz, dx),
+            J = makeJetty(view.woodT);
+          J.position.set(A[0], Y, A[1]);
+          J.rotation.y = Math.atan2(dx, dz);
+          o.add(J);
+          const hd = [];
+          for (const [X, Z] of LP) {
+            const y = Math.max(w.height(X, Z), Y - 0.1);
+            G.box(X, y, Z, 0.1, 4.2, 0.1, an, U, dark);
+            const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.24), view.lampMat);
+            m.position.set(X, y + 4.2, Z);
+            hd.push(m);
+          }
+          o.add(
+            ...hd,
+            G.mesh(view.solid),
+            view.board(
+              ["नारायणी जल विहार", "Narayani boats"],
+              A[0] - dz * 2.4,
+              Y + 2.1,
+              A[1] + dx * 2.4,
+              Math.atan2(-dx, -dz),
+              3.6,
+              1.1,
+              "#13457f",
+            ),
+          );
+          return o;
+        },
+      });
     });
   }
   tower(x, z) {

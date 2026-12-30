@@ -85,11 +85,12 @@ export class Eye {
   }
 }
 export class Lens {
-  constructor(R, view) {
+  /** `share`: samples of the scene for each pixel of the screen, along one side. */
+  constructor(R, view, share) {
     this.R = R;
     this.view = view;
     this.keep = 1;
-    this.share = 0.68;
+    this.share = share;
     this.scale = 1;
     this.n = 0;
     this.cut = 1;

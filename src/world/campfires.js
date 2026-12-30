@@ -2,6 +2,7 @@
 // many thin upright sheets, each with its own root on the wood, height and timing; low swell, neck, tip that breaks off; the whole place breathes with the light.
 import * as THREE from "three";
 import { audio } from "../audio/audio.js";
+import { picture } from "../engine/pictures.js";
 import { makePed } from "../people/cast.js";
 import { posePerson } from "../people/poses.js";
 import { NOISE } from "../render/filmLook.js";
@@ -72,7 +73,7 @@ const FT = { value: 0 },
   UW = { value: new THREE.Vector2() };
 let G0;
 export class Fire {
-  constructor(view, size = 1, seed = 1) {
+  constructor(size = 1, seed = 1) {
     const g = (this.g = new THREE.Group()),
       r = rngOf(seed * 131 + 7),
       a = new Float32Array(NS * 4),
@@ -84,18 +85,7 @@ export class Fire {
       new THREE.MeshStandardMaterial({
         roughness: 0.95,
         vertexColors: true,
-        map: (Fire.bark ||= (() => {
-          const t = new THREE.Texture();
-          t.wrapS = t.wrapT = THREE.RepeatWrapping;
-          t.colorSpace = THREE.SRGBColorSpace;
-          t.anisotropy = 4;
-          view.loader.img("textures/bark.webp").then((i) => {
-            t.image = i;
-            t.flipY = false;
-            t.needsUpdate = true;
-          });
-          return t;
-        })()),
+        map: picture("bark", { repeat: true }).texture,
       }),
     );
     this.mat = mat;
@@ -351,7 +341,7 @@ export class Fires {
     this.list.splice(this.list.indexOf(S), 1);
   }
   build(S) {
-    const F = (S.F = new Fire(this.g.view, 0.95 + ((S.i * 0.37) % 1) * 0.25, S.i + 1));
+    const F = (S.F = new Fire(0.95 + ((S.i * 0.37) % 1) * 0.25, S.i + 1));
     F.g.position.set(S.x, S.y, S.z);
     F.g.rotation.y = S.i * 1.9;
     F.bed.material.uniforms.uD.value = 0.5;
@@ -371,7 +361,10 @@ export class Fires {
       if (k % 3 === 1) {
         const l = new THREE.Mesh(
           new THREE.CylinderGeometry(0.17, 0.19, 0.8, 14).rotateZ(Math.PI / 2),
-          (Fire.sit ||= new THREE.MeshStandardMaterial({ map: Fire.bark, roughness: 0.95 })),
+          (Fire.sit ||= new THREE.MeshStandardMaterial({
+            map: picture("bark", { repeat: true }).texture,
+            roughness: 0.95,
+          })),
         );
         l.position.set(x - Math.sin(A) * 0.02, m.position.y + 0.16, z - Math.cos(A) * 0.02);
         l.rotation.y = A;

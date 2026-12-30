@@ -95,7 +95,7 @@ const PAINT = {
 const TILE = {
   // metres that one picture covers, colour of the joints, roughness, metalness
   stone: [2.4, 2.4, "#b3aea4", 0.8, 0],
-  sheet: [2.4, 2.4, "#8d9296", 0.38, 0.25],
+  sheet: [2.4, 2.4, "#8d9296", 0.38, 0],
   brick: [1.2, 1.28, "#a49a92", 0.9, 0],
   tiles: [1.76, 1.6, "#5d5048", 0.72, 0],
   wall: [5.2, 2.1, "#ffffff", 0.94, 0],
@@ -116,9 +116,9 @@ const skin = (k) => {
     t.anisotropy = 8;
     return (SKIN[k] = std({ map: t, roughness, metalness }));
   }
-  if (k === "pane") SKIN[k] = std({ roughness: 0.07, metalness: 0.6 });
+  if (k === "pane") SKIN[k] = std({ roughness: 0.07 });
   // rooms behind this glass have their lights on at night
-  if (k === "room") SKIN[k] = std({ roughness: 0.09, metalness: 0.5, emissive: 0xffc27c });
+  if (k === "room") SKIN[k] = std({ roughness: 0.09, emissive: 0xffc27c });
   if (k === "frost") SKIN[k] = std({ roughness: 0.34, emissive: 0xe4efff });
   if (k === "vault")
     SKIN[k] = std({ roughness: 0.22, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });

@@ -5,7 +5,7 @@ import { makeVehicle } from "./makeVehicle.js";
 import { hyp } from "../world/world.js";
 
 const lods = new Map(),
-  lodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15 });
+  lodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
 
 export function lodOf(m) {
   // the whole vehicle as one mesh with painted-on colours, for anything beyond 45 m
@@ -232,7 +232,7 @@ export function parkedBikes(view, w) {
         m.receiveShadow = n === 0;
         m.frustumCulled = false;
         m.count = 0;
-        view.scene.add(m);
+        view.actors.add(m);
         return m;
       });
     });

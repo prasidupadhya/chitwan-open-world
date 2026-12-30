@@ -2,15 +2,15 @@
 import * as THREE from "three";
 const M = (color, roughness, metalness = 0, o = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
-const steel = M(0xd3d8dc, 0.24, 0.92, { vertexColors: true, side: THREE.DoubleSide }),
-  brass = M(0xc49a45, 0.3, 0.9),
+const steel = M(0xd3d8dc, 0.24, 1, { vertexColors: true, side: THREE.DoubleSide }),
+  brass = M(0xc49a45, 0.3, 1),
   wood = M(0x4a2816, 0.46),
   darkWood = M(0x2b1710, 0.5),
-  gunSteel = M(0x1c1f23, 0.38, 0.75),
+  gunSteel = M(0x1c1f23, 0.38, 1),
   polymer = M(0x15171a, 0.72),
   leather = M(0x1a1411, 0.62),
   skin = M(0xa56c3c, 0.8),
-  glass = M(0x1d3342, 0.06, 0.5),
+  glass = M(0x1d3342, 0.06),
   walnut = M(0x5b351c, 0.42);
 const add = (g, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
   const m = new THREE.Mesh(geo, mat);
@@ -316,7 +316,7 @@ export function helmet(c = 0xb5161c) {
   s(new THREE.SphereGeometry(Rr * 1.012, 5, 14, T * 1.5 - 0.16, 0.32, 0, T * 0.62), band);
   const v = s(
     new THREE.SphereGeometry(Rr * 1.03, 14, 5, T / 2 - gap / 2 - 0.1, gap + 0.2, T * 0.34, T * 0.2),
-    M(0x9fb6c2, 0.05, 0.1, { transparent: true, opacity: 0.28, side: THREE.DoubleSide }),
+    M(0x9fb6c2, 0.05, 0, { transparent: true, opacity: 0.28, side: THREE.DoubleSide }),
   );
   v.castShadow = false;
   return g;
