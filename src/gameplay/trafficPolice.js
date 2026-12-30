@@ -341,8 +341,8 @@ export class TrafficPolice {
       if (o.gone) {
         g.scene.remove(retire(o.m));
         g.peds.splice(g.peds.indexOf(o), 1);
-      } else if (g.stars() && !(o.sleep > 0) && g.dist(o) < 60) {
-        // now they come after you like the others
+      } else if (g.stars() && !(o.sleep > 0) && g.dist(o) < 35 && (g.stars() > 1 || o.hp < 90)) {
+        // for something serious they come after you like the others
         g.peds.splice(g.peds.indexOf(o), 1);
         Object.assign(o, { duty: 0, post: null, quest: 0, fear: 0 });
         g.cops.push(o);
