@@ -368,7 +368,7 @@ export const Houses = {
           fl = hyp(b.p[fj] - b.p[front], b.p[fj + 1] - b.p[front + 1]),
           q = !shop && !mud && s !== "tin" && fl > 3.4 && w.nearestRoad(fx, fz, 3),
           z = ((b.i * 7919) >>> 3) % 100;
-        if (q && q.d < (q.r.kind ? 24 : 40) && z < [92, 86, 58, 20][q.r.kind]) shop = 2;
+        if (q && q.d < (q.r.kind ? 24 : 40) && (sg || z < [92, 86, 58, 20][q.r.kind])) shop = 2;
       }
       for (let i = 0; i < n; i += 2) {
         const j = (i + 2) % n,
