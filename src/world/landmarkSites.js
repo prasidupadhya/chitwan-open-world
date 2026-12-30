@@ -2,6 +2,7 @@
 export const CHOWK = { x: 389, z: 706 };
 export const BUDDHA = { x: -223.5, z: -1367.2, yaw: 0.533 };
 export const CHITRASARI = { x: 7510.5, z: 10271.6, yaw: 0.89 };
+export const PARK_ARCH = { x: 7242, z: 6942.7, yaw: 2.833 }; // over the road that leaves the highway for Sauraha, west of Tandi
 export const SAURAHA_RHINO = { x: 6477, z: 12404 };
 export const TANDI_RHINO = { x: 8297.5, z: 7373.5 };
 export const THARU_MUSEUM = { x: 7811, z: 11870 };
@@ -83,6 +84,7 @@ export const noPole = (x, z) =>
   Math.hypot(x - CHOWK.x, z - CHOWK.z) < 19.5 ||
   Math.hypot(x - BUDDHA.x, z - BUDDHA.z) < 20 ||
   Math.hypot(x - CHITRASARI.x, z - CHITRASARI.z) < 18 ||
+  Math.hypot(x - PARK_ARCH.x, z - PARK_ARCH.z) < 9 ||
   Math.hypot(x - SAURAHA_RHINO.x, z - SAURAHA_RHINO.z) < 12 ||
   Math.hypot(x - TANDI_RHINO.x, z - TANDI_RHINO.z) < 9 ||
   Math.hypot(x - THARU_MUSEUM.x, z - THARU_MUSEUM.z) < 18 ||
@@ -96,6 +98,7 @@ export const noTree = (x, z) =>
   Math.hypot(x - CHOWK.x, z - CHOWK.z) < 26 ||
   Math.hypot(x - BUDDHA.x, z - BUDDHA.z) < 22 ||
   Math.hypot(x - CHITRASARI.x, z - CHITRASARI.z) < 16 ||
+  Math.hypot(x - PARK_ARCH.x, z - PARK_ARCH.z) < 10 ||
   Math.hypot(x - SAURAHA_RHINO.x, z - SAURAHA_RHINO.z) < 12 ||
   Math.hypot(x - TANDI_RHINO.x, z - TANDI_RHINO.z) < 10 ||
   Math.hypot(x - THARU_MUSEUM.x, z - THARU_MUSEUM.z) < 18 ||

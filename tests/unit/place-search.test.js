@@ -61,3 +61,11 @@ test("a place of the list is found in English, in Nepali and with the other spel
   for (const query of ["dharma chowk", "Dharma Chok", "धर्म चोक", "धर्मचोक"])
     expect(searchPlaces(spots, query, nearGate, 8)[0][0], query).toBe("Dharma Chowk");
 });
+
+test("the Sauraha gate is the nearer of the two arches on the way there", () => {
+  const first = (query, x, z) => searchPlaces([...LANDMARKS, ...MORE_PLACES], query, { x, z }, 8)[0][0];
+  for (const query of ["Sauraha gate", "सौराहा गेट"]) {
+    expect(first(query, 389, 706)).toBe("National Park Arch, Tandi");
+    expect(first(query, 6477, 12404)).toBe("Chitrasari Park Gate");
+  }
+});

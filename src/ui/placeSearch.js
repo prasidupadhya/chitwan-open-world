@@ -2,6 +2,7 @@
 import { LANDMARKS } from "../gameplay/missions.js";
 import { MORE_PLACES } from "../world/morePlaces.js";
 
+const SAURAHA_GATE = ["Sauraha Gate", "सौराहा गेट"]; // both arches on the way there; the nearer one comes first
 const localNames = {
   "Narayani Bridge": ["नारायणी पुल"],
   Pulchowk: ["पुलचोक", "Pul Chok"],
@@ -22,9 +23,10 @@ const localNames = {
   "Central Bus Terminal": ["केन्द्रीय बस टर्मिनल", "भरतपुर बसपार्क"],
   "BP Koirala Cancer Hospital": ["बीपी कोइराला क्यान्सर अस्पताल"],
   "Pokhara Bus Park": ["पोखरा बसपार्क"],
-  "Chitrasari Park Gate": ["चित्रसारी गेट", "चितवन राष्ट्रिय निकुञ्ज प्रवेशद्वार", "Chitrasari Gate"],
+  "Chitrasari Park Gate": ["चित्रसारी गेट", "चितवन राष्ट्रिय निकुञ्ज प्रवेशद्वार", "Chitrasari Gate", ...SAURAHA_GATE],
+  "National Park Arch, Tandi": ["राष्ट्रिय निकुञ्ज गेट टाँडी", ...SAURAHA_GATE],
   Sauraha: ["सौराहा"],
-  "Park Gate, Sauraha": ["सौराहा निकुञ्ज प्रवेशद्वार", "सौराहा गेट"],
+  "Park Gate, Sauraha": ["सौराहा निकुञ्ज प्रवेशद्वार"],
   "Elephant Breeding Centre": ["हात्ती प्रजनन केन्द्र"],
   "Tharu Cultural Museum": ["थारू सांस्कृतिक संग्रहालय", "थारु सांस्कृतिक संग्रहालय"],
   "Sauraha Watchtower": ["सौराहा मचान", "सौराहा भ्यू टावर"],

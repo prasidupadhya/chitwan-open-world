@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 import { Build, ball, box, canvas, clump, cyl, flag, lit, shine, sign, tube } from "./landmarkParts.js";
-import { EBC_SITE, HARIHAR, RAPTI_GHAT, SAURAHA_RHINO, TANDI_RHINO, THARU_MUSEUM } from "./landmarkSites.js";
+import { EBC_SITE, HARIHAR, PARK_ARCH, RAPTI_GHAT, SAURAHA_RHINO, TANDI_RHINO, THARU_MUSEUM } from "./landmarkSites.js";
 import { TAU, rngOf } from "./world.js";
 
 function starPoints(R = 1.45, r = 0.62) {
@@ -816,4 +816,77 @@ export function elephantBreedingWalkway(view, w) {
   S.G = G;
   S.step = () => {};
   return S;
+}
+
+// 9. The arch of the national park over the western road to Sauraha, where it leaves the highway (7242, 6943)
+// From photographs of November 2024: green pillars and a yellow beam that steps up over the road.
+export function parkArch(view, w) {
+  const { x, z, yaw } = PARK_ARCH,
+    PILLAR = 4.95, // metres from the middle of the road
+    TOP = 4.1,
+    DEEP = 0.5,
+    y0 = w.height(x, z),
+    G = new THREE.Group(),
+    B = new Build();
+  G.position.set(x, y0, z);
+  G.rotation.y = yaw;
+  for (const s of [-1, 1]) {
+    const px = x + Math.cos(yaw) * s * PILLAR,
+      pz = z - Math.sin(yaw) * s * PILLAR,
+      foot = w.height(px, pz) - y0;
+    B.add("matte", box(0.68, TOP - foot + 0.3, DEEP), 0x2f7a5c, s * PILLAR, (TOP + foot - 0.3) / 2, 0);
+    B.add("matte", box(0.95, 0.75, 0.8), 0xb9c4bd, s * PILLAR, foot + 0.2, 0);
+    w.addPost(px, pz, 0.5);
+  }
+  // [x, y] of the right half: along the top from the middle, down the slope, and back along the underside
+  const half = [
+      [3.3, 5.95],
+      [4.4, 4.75],
+      [5.3, 4.75],
+      [5.3, TOP],
+      [3.5, TOP],
+      [2.85, 4.95],
+    ],
+    outline = [...half, ...half.map(([a, b]) => [-a, b]).reverse()].map((p) => new THREE.Vector2(...p));
+  B.add(
+    "matte",
+    new THREE.ExtrudeGeometry(new THREE.Shape(outline), { depth: DEEP, bevelEnabled: false }),
+    0xd9b83c,
+    0,
+    0,
+    -DEEP / 2,
+  );
+  const words = new THREE.MeshStandardMaterial({
+    roughness: 0.8,
+    map: canvas(1024, 160, (g, W, H) => {
+      g.fillStyle = "#e6c74e";
+      g.fillRect(0, 0, W, H);
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillStyle = "#3a2c1c";
+      g.font = "bold 24px serif";
+      g.fillText("WELCOME", W / 2, 22);
+      g.fillText("SAURAHA, CHITWAN", W / 2, H - 20);
+      g.font = "bold 62px serif";
+      g.fillText("CHITWAN NATIONAL PARK", W / 2, H / 2 + 2, W - 250);
+      for (const a of [66, W - 66]) {
+        g.fillStyle = "#4f9c94";
+        g.beginPath();
+        g.arc(a, H / 2, 46, 0, TAU);
+        g.fill();
+        g.fillStyle = "#d8e6cf";
+        g.beginPath();
+        g.ellipse(a, H / 2 + 4, 27, 15, 0, 0, TAU);
+        g.fill();
+      }
+    }),
+  });
+  for (const s of [1, -1]) {
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 0.92), words);
+    face.position.set(0, 5.45, s * (DEEP / 2 + 0.01));
+    if (s < 0) face.rotation.y = Math.PI;
+    G.add(face);
+  }
+  B.done(G, true);
+  return { G };
 }

@@ -10,6 +10,7 @@ import {
   elephantBreedingWalkway,
   hariharMandir,
   narayaniSeaBeach,
+  parkArch,
   saurahaRaptiGhat,
   saurahaRhinoChowk,
   tandiRhinoChowk,
@@ -28,6 +29,7 @@ import {
   HARIHAR,
   KL_MALL,
   NARAYANI_GANTRY,
+  PARK_ARCH,
   RAPTI_GHAT,
   SAURAHA_RHINO,
   TANDI_RHINO,
@@ -481,6 +483,7 @@ export const StreetObjects = {
         keep: 1,
         build: () => (this.chitrasari ||= chitrasariGate(this, w, this.statue?.())).G,
       },
+      { x: PARK_ARCH.x, z: PARK_ARCH.z, r: 700, keep: 1, build: () => (this.parkArch ||= parkArch(this, w)).G },
       {
         x: 7545,
         z: 10305,

@@ -25,6 +25,12 @@ export const SIGHTS = [
   ["Chitwan Medical College", 452, 304, "Teaching hospital on the highway."],
   ["Chitwan District Court", 1179, 840, "The court of the district."],
   ["District Administration Office", 1135, 1786, "Citizenship papers and passports start here."],
+  [
+    "National Park Arch, Tandi",
+    7242,
+    6943,
+    "The yellow welcome arch where the western road to Sauraha leaves the highway.",
+  ],
   ["Harihar Mandir, Tandi", 7602, 7110, "Temple on the western edge of Tandi."],
 ];
 
