@@ -54,16 +54,20 @@ export const test = base.extend({
   },
 });
 
-// Runs in the page. While the game prepares its graphics, nothing is really drawn. `ever`: afterwards neither.
+// Runs in the page. The first pictures, which the game draws while it loads, are left out. Without a graphics card they keep
+// the browser busy for a minute. `ever`: later ones too.
 export function noDrawing(ever) {
-  const gl = WebGL2RenderingContext.prototype;
-  for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
-    const draw = gl[name];
-    gl[name] = function (...numbers) {
-      if ((window.G && !ever) || !/^(Preparing|Ready)/.test(document.getElementById("lt")?.textContent))
-        draw.apply(this, numbers);
-    };
-  }
+  let view;
+  Object.defineProperty(window, "VIEW", {
+    get: () => view,
+    set(scene) {
+      view = scene;
+      const { render } = Object.getPrototypeOf(scene);
+      scene.render = function (...a) {
+        if (window.G && !ever) render.apply(this, a);
+      };
+    },
+  });
 }
 
 // Runs in the page.

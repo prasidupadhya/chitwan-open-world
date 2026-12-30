@@ -205,7 +205,7 @@ async function boot(hot) {
     (share) => bar.reach("clothes", share),
   ).then(() => bar.done("clothes"));
   await fonts();
-  view = new Scene3D(R, w, assets, graphics);
+  window.VIEW = view = new Scene3D(R, w, assets, graphics);
   await graphics.attach(view);
   await lenses();
   ui = new UI(w, assets.map);
@@ -305,7 +305,7 @@ async function boot(hot) {
   }
   $(save.money !== undefined ? "again" : "next").focus();
   state = "title";
-  Object.assign(window, { THREE_: THREE, G: g, MS: ms, VIEW: view, UIX: ui, STEP: tick, GRAPHICS: setGraphics });
+  Object.assign(window, { THREE_: THREE, G: g, MS: ms, UIX: ui, STEP: tick, GRAPHICS: setGraphics });
   document.addEventListener("visibilitychange", () => {
     audio.sleep(document.hidden || state !== "play");
     if (document.hidden) store(snap());
@@ -335,7 +335,6 @@ async function everything(bar, straight) {
       view.rush = 0;
     };
   for (let i = 0; i < spots.length; i++) await build(spots[i], i);
-  view.gfx.sky.filter();
   bar.done("streets");
   for (let i = 0; i < spots.length; i++) {
     await build(spots[i], i);
