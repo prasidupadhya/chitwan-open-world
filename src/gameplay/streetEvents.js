@@ -157,7 +157,7 @@ export class Events {
       if (!q) return null;
       const f = q.r.w / 2 + 1,
         o = { x: q.q.x - q.q.dz * f, z: q.q.z + q.q.dx * f, yaw: Math.atan2(q.q.dz, -q.q.dx) };
-      if (openLand(g.w, o.x, o.z) && !g.w.canalAt(o.x, o.z, 1) && !g.inView(o, 18)) return o;
+      if (openLand(g.w, o.x, o.z) && !g.w.canalAt(o.x, o.z, 1) && !g.inView(o)) return o;
     }
     return null;
   }
@@ -167,7 +167,7 @@ export class Events {
       a = this.side(9, 24);
     if (!a) return;
     const b = { x: a.x - Math.cos(a.yaw) * 1.4, z: a.z + Math.sin(a.yaw) * 1.4 }; // further along the road
-    if (!openLand(g.w, b.x, b.z) || g.inView(b, 18)) return;
+    if (!openLand(g.w, b.x, b.z) || g.inView(b)) return;
     const v = g.addPed(a.x, a.z, 1),
       t = g.addPed(b.x, b.z, 1);
     v.stay = 1;

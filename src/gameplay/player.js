@@ -82,17 +82,24 @@ export const Player = {
     }, 420);
   },
 
-  // in the 90 degrees that the camera looks at, and nearer than far
-  inView(o, far = 55) {
-    const dx = o.x - this.p.x,
-      dz = o.z - this.p.z,
+  // Would you see somebody appear or vanish here? Not behind you, not behind a house, and not farther than far
+  inView(o, far = 105) {
+    const c = this.view.cam.position,
+      dx = o.x - c.x,
+      dz = o.z - c.z,
       d = hyp(dx, dz);
-    return d < far && -dx * Math.sin(this.camYaw) - dz * Math.cos(this.camYaw) > 0.7071 * d;
+    if (d > far || -dx * Math.sin(this.camYaw) - dz * Math.cos(this.camYaw) < 0.55 * d) return false;
+    const y = this.w.surface(o.x, o.z, 99) + 1.5;
+    for (let t = 3; t < d - 1; t += 3) {
+      const b = this.w.buildingAt(c.x + (dx * t) / d, c.z + (dz * t) / d);
+      if (b && b.top > lerp(c.y, y, t / d)) return false;
+    }
+    return true;
   },
 
   spot(min, max, maxK, first) {
-    // a place on a road. Better one that you do not see, and never right in front of you, unless the street is being filled for the first time
-    const seen = (q, late) => !first && this.inView(q, late ? 18 : 55);
+    // a place on a road that you do not see, unless the street is being filled for the first time
+    const seen = (q) => !first && this.inView(q, max > 200 ? 200 : 105);
     if (max < 60) {
       for (let i = 0; i < 30; i++) {
         const a = R() * TAU,
@@ -104,7 +111,7 @@ export const Player = {
           e < min ||
           e > max ||
           !openLand(this.w, n.x, n.z) ||
-          seen(n, i > 14) ||
+          seen(n) ||
           this.vehicles.some((v) => hyp(v.x - n.x, v.z - n.z) < 5)
         )
           continue;
@@ -121,14 +128,17 @@ export const Player = {
       }
       return null;
     }
-    const L = this.roadsNear(300, maxK);
+    const L = this.roadsNear(300, maxK),
+      fast = !first && this.p.mode === "veh" && this.p.sp > 5;
     for (let i = 0; i < 24 && L.length; i++) {
       let r = pick(L);
       if (r.kind > 2 && R() < 0.5) r = pick(L);
       const d = R() * r.len,
         q = this.w.along(r, d),
         D = this.dist(q);
-      if (D < min || D > max || (r.bridge && r.len > 100) || !openLand(this.w, q.x, q.z) || seen(q, i > 11)) continue;
+      if (D < min || D > max || (r.bridge && r.len > 100) || !openLand(this.w, q.x, q.z) || seen(q)) continue;
+      if (fast && (q.x - this.p.x) * Math.sin(this.camYaw) + (q.z - this.p.z) * Math.cos(this.camYaw) > 0 && R() < 0.8)
+        continue; // whoever is behind you now, you never meet
       if (this.vehicles.some((v) => hyp(v.x - q.x, v.z - q.z) < 9)) continue;
       return { r, d, q };
     }

@@ -444,9 +444,8 @@ export const Townspeople = {
       const d = this.dist(v);
       if (v.ttl !== undefined) v.ttl -= 0.25;
       if (
-        v.kill ||
-        (v.ttl < 0 && d > 30) ||
-        (d > 290 && !(v.keep && !v.dead && d < 1e9 && !v.was)) ||
+        ((v.kill || (v.ttl < 0 && d > 30)) && !this.inView(v, 200)) ||
+        (d > 310 && !(v.keep && !v.dead && d < 1e9 && !v.was)) ||
         (d > 420 && v.was)
       ) {
         if (v.keep && !v.dead && !v.was) {
@@ -458,7 +457,7 @@ export const Townspeople = {
     }
     let n = this.vehicles.filter((v) => v.drv && v.drv !== "police").length;
     for (let i = 0; i < (first ? NV : 2) && n < NV * rate; i++) {
-      const q = this.spot(first ? 18 : 95, 240, 4, first);
+      const q = this.spot(first ? 18 : 95, 270, 4, first);
       if (!q) break;
       const K = q.r.kind,
         k = R();
@@ -502,12 +501,8 @@ export const Townspeople = {
       Object.assign(v, { ri: q.r.i, fw, d, v: 4 });
       n++;
     }
-    const C = this.view.cam.position,
-      unseen = (o) => {
-        const dx = o.x - C.x,
-          dz = o.z - C.z;
-        return this.dist(o) > 45 || -dx * Math.sin(this.camYaw) - dz * Math.cos(this.camYaw) < -0.1 * hyp(dx, dz);
-      },
+    const unseen = (o) => !this.inView(o),
+      reach = p.mode === "foot" ? 135 : 165,
       dead = [...this.peds, ...this.cops].filter((o) => o.dead),
       extra = new Set(
         dead
@@ -522,7 +517,7 @@ export const Townspeople = {
         if (
           o.dead
             ? extra.has(o) || (o.ttl < 0 && unseen(o))
-            : this.dist(o) > (L === this.cops ? 260 : p.mode === "foot" ? 112 : 150) || o.ttl < 0
+            : this.dist(o) > (L === this.cops ? 260 : reach) || (o.ttl < 0 && unseen(o))
         ) {
           this.scene.remove(retire(o.m));
           L.splice(i, 1);
@@ -543,17 +538,20 @@ export const Townspeople = {
       for (const o of this.peds)
         if (o.post) {
           n++;
-          if (this.dist(o) > 78 && !o.quest && !o.talk) o.ttl = -1;
+          if (this.dist(o) > 100 && !o.quest && !o.talk) o.ttl = -1;
         }
       if (n < M) {
         const L = [];
         for (const P of this.w.posts_.values())
           for (const s of P) {
             const d = hyp(s[0] - p.x, s[1] - p.z);
-            if (d < 64 && (first || d > 9 || !s.seen) && !s.used && ((s[5] >> 3) & 15) < 16 * open) L.push([d, s]);
+            if (d < 95 && !s.used && ((s[5] >> 3) & 15) < 16 * open) L.push([d, s]);
           }
         L.sort((a, b) => a[0] - b[0]);
-        for (const [, s] of L.slice(0, first ? M : Math.min(3, M - n))) {
+        let free = first ? M : Math.min(3, M - n);
+        for (const [, s] of L) {
+          if (!first && this.inView({ x: s[0], z: s[1] }, 88)) continue;
+          if (free-- < 1) break;
           const fem = s[5] % 5 < 2 || s[4] === 7,
             o = this.addPed(
               s[0],
@@ -567,7 +565,6 @@ export const Townspeople = {
             );
           o.post = s;
           s.used = o;
-          s.seen = 1;
           o.yaw = s[2];
           o.walk = s[5] % 7;
           if (s[3] === "keeper") o.keeper = 1;
