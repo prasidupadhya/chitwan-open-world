@@ -12,6 +12,7 @@ const LICENCES = {
   "three.txt": "node_modules/three/LICENSE",
   "fonts.txt": "src/styles/fonts/LICENSE.txt",
   "open-city-streets.txt": "licenses/open-city-streets.txt",
+  "basis-universal.txt": "licenses/basis-universal.txt",
 };
 
 export const walk = (dir) =>

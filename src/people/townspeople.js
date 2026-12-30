@@ -15,7 +15,23 @@ import { TAU, angDiff, clamp, hyp } from "../world/world.js";
 const R = Math.random,
   pick = (a) => a[(R() * a.length) | 0],
   approach = (a, b, d) => (a < b ? Math.min(a + d, b) : Math.max(a - d, b)),
-  BODIES = 12; // dead people who may lie around at the same time
+  BODIES = 12, // dead people who may lie around at the same time
+  AT = {}, // a place on a road, filled again for every walker
+  standing = (o) => {
+    const at = (o.root ||= [0, 0, 0]);
+    at[0] = o.x;
+    at[1] = o.z;
+    at[2] = o.yaw;
+    return at;
+  },
+  aside = (o, S, C, q, far) => {
+    // how much o, heading (S, C), turns to walk round q
+    const dx = q.x - o.x,
+      dz = q.z - o.z,
+      d = hyp(dx, dz);
+    if (q === o || d > far || d < 0.01 || dx * S + dz * C < 0.25 * d) return 0;
+    return (dx * C - dz * S > 0 ? -1 : 1) * 0.95 * (1 - d / far);
+  };
 
 export const Townspeople = {
   // ---------- wildlife ----------
@@ -47,17 +63,10 @@ export const Townspeople = {
       S = Math.sin(ty),
       C = Math.cos(ty);
     let t = 0;
-    const see = (q, R) => {
-      const dx = q.x - o.x,
-        dz = q.z - o.z,
-        d = hyp(dx, dz);
-      if (q === o || d > R || d < 0.01 || dx * S + dz * C < 0.25 * d) return;
-      t += (dx * C - dz * S > 0 ? -1 : 1) * 0.95 * (1 - d / R);
-    };
-    for (const q of this.peds) if (!q.dead) see(q, 1.7);
-    if (p.mode === "foot") see(p.mount || p, p.mount ? 3.5 : 1.9);
+    for (const q of this.peds) if (!q.dead) t += aside(o, S, C, q, 1.7);
+    if (p.mode === "foot") t += aside(o, S, C, p.mount || p, p.mount ? 3.5 : 1.9);
     for (const v of this.vehicles)
-      if (Math.abs(v.v) < 1 && Math.abs(v.x - o.x) + Math.abs(v.z - o.z) < 9) see(v, v.s.L / 2 + 1.3);
+      if (Math.abs(v.v) < 1 && Math.abs(v.x - o.x) + Math.abs(v.z - o.z) < 9) t += aside(o, S, C, v, v.s.L / 2 + 1.3);
     return ty + clamp(t, -1.2, 1.2);
   },
 
@@ -233,7 +242,7 @@ export const Townspeople = {
           sit ? "sit" : "idle",
           T,
           0,
-          sit ? { eat: T } : { talk: says && !me ? T : 0, listen: !says, root: d < 14 && [o.x, o.z, o.yaw] },
+          sit ? { eat: T } : { talk: says && !me ? T : 0, listen: !says, root: d < 14 && standing(o) },
         );
         continue;
       }
@@ -265,7 +274,7 @@ export const Townspeople = {
         o.fw = R() < 0.5 ? 1 : 0;
         let bd = 1e9;
         for (let d = 0; d <= q.r.len; d += 3) {
-          const a = w.along(q.r, d, o.fw),
+          const a = w.along(q.r, d, o.fw, AT),
             e = hyp(a.x - o.x, a.z - o.z);
           if (e < bd) {
             bd = e;
@@ -278,7 +287,7 @@ export const Townspeople = {
         o.pause -= dt;
         this.walker(o, dt, 0, null);
         posePerson(o.m, o.v > 0.15 ? "walk" : "idle", o.v > 0.15 ? o.walk : this.t + o.sp * 9, o.v, {
-          root: this.dist(o) < 14 && [o.x, o.z, o.yaw],
+          root: this.dist(o) < 14 && standing(o),
         });
         continue;
       }
@@ -297,7 +306,7 @@ export const Townspeople = {
         o.d = 0;
       }
       const q = w.roads[o.ri],
-        a = w.along(q, Math.min(q.len, o.d + 2), o.fw),
+        a = w.along(q, Math.min(q.len, o.d + 2), o.fw, AT),
         f = (q.w / 2 + (q.kind < 3 ? 0.9 : -0.35)) * o.side,
         tx = a.x - a.dz * f,
         tz = a.z + a.dx * f,

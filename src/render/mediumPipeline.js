@@ -13,6 +13,9 @@ import { clamp } from "../world/world.js";
 const VS = "varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }",
   G3 = THREE.GLSL3,
   HF = THREE.HalfFloatType;
+const VP_ = new THREE.Matrix4(),
+  OFF = new THREE.Matrix4(),
+  TURN = new THREE.Matrix4(); // used again for every picture
 const mat = (u, f, o = {}) =>
   new THREE.ShaderMaterial({
     uniforms: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v?.isU ? v : { value: v }])),
@@ -201,11 +204,11 @@ void main(){ vec2 tx=1./vec2(textureSize(tP,0)); vec3 c=vec3(0.); for(int i=0;i<
         { glslVersion: G3 },
       ),
     );
-    // 4. glow, from smaller and smaller copies read through a wide soft filter
+    // 4. glow of lamps, fire and wet highlights only: what comes near white on the screen, from smaller and smaller copies read through a wide soft filter
     this.h = new FullScreenQuad(
       mat(
-        { t: null },
-        `varying vec2 vUv; uniform sampler2D t; vec3 wide(int l){ vec2 s=vec2(textureSize(t,l)),p=vUv*s-.5,c=floor(p),f=p-c,g=1.-f,a=g*g*g/6.,d=f*f*f/6.,b=2./3.-f*f*(1.-.5*f),k=a+b,u=1.-k; vec4 o=vec4(c-.5+b/k,c+1.5+d/u)/s.xyxy; float L=float(l); return k.y*(k.x*textureLod(t,o.xy,L).rgb+u.x*textureLod(t,o.zy,L).rgb)+u.y*(k.x*textureLod(t,o.xw,L).rgb+u.x*textureLod(t,o.zw,L).rgb); } void main(){ gl_FragColor=vec4(.45*wide(1)+.3*wide(2)+.15*wide(3)+.1*wide(4),1.); }`,
+        { t: null, uE: 1 },
+        `varying vec2 vUv; uniform sampler2D t; uniform float uE; vec3 bright(vec2 u,float L){ vec3 c=textureLod(t,u,L).rgb; float p=max(c.r,max(c.g,c.b))*uE,k=clamp(p-.75,0.,.5); return c*max(k*k,p-1.)/max(p,.0001); } vec3 wide(int l){ vec2 s=vec2(textureSize(t,l)),p=vUv*s-.5,c=floor(p),f=p-c,g=1.-f,a=g*g*g/6.,d=f*f*f/6.,b=2./3.-f*f*(1.-.5*f),k=a+b,u=1.-k; vec4 o=vec4(c-.5+b/k,c+1.5+d/u)/s.xyxy; float L=float(l); return k.y*(k.x*bright(o.xy,L)+u.x*bright(o.zy,L))+u.y*(k.x*bright(o.xw,L)+u.x*bright(o.zw,L)); } void main(){ gl_FragColor=vec4(.45*wide(1)+.3*wide(2)+.15*wide(3)+.1*wide(4),1.); }`,
       ),
     );
     // 5. sharpen what stands out, never past its neighbours; soft where the lens is not focused; glow; exposure; film curve; the colours of the evening
@@ -227,7 +230,7 @@ void main(){ vec2 tx=1./vec2(textureSize(tP,0)); vec3 c=vec3(0.); for(int i=0;i<
 ${THREE.ShaderChunk.tonemapping_pars_fragment}
 ${TAME}
 vec3 lens(vec3 c){ float z=textureLod(tZ,vUv,0.).r; z=z>=.99999?6e4:metres(z); float k=softness(z); if(k<.03) return c; float turn=ign(gl_FragCoord.xy)*6.283,W=0.,asp=uR1.y/uR1.x; vec3 s=vec3(0.); for(int i=0;i<10;i++){ float a=float(i)*2.39996+turn,r=sqrt((float(i)+.5)/10.)*k*uDof.z; vec4 t=textureLod(tC,vUv+vec2(cos(a)*asp,sin(a))*r,.5); float g=max(smoothstep(.02,.2,softness(t.a)),step(5e4,t.a)); g=max(g,.01); s+=min(t.rgb,vec3(16.))*g; W+=g; } return mix(c,s/W,smoothstep(.06,.42,k)); }
-void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod(tP,vUv+vec2(e.x,0.),0.).g,b=textureLod(tP,vUv-vec2(e.x,0.),0.).g,g=textureLod(tP,vUv+vec2(0.,e.y),0.).g,h=textureLod(tP,vUv-vec2(0.,e.y),0.).g,lo=min(min(a,b),min(g,h)),hi=max(max(a,b),max(g,h)),k=.6*lo/(hi+.002),s=c.g+k*(4.*c.g-a-b-g-h)*.5; c*=(clamp(s,min(lo,c.g),max(hi,c.g))+.002)/(c.g+.002); c=wild(c*c); if(uDof.y>.01) c=lens(c); c=mix(c,textureLod(tG,vUv,0.).rgb,uGlow); c=CustomToneMapping(c*uE); c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c)); c=grade(c); gl_FragColor=vec4(c+(ign(gl_FragCoord.xy+uN*5.588)-.5)/255.,1.); }`,
+void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod(tP,vUv+vec2(e.x,0.),0.).g,b=textureLod(tP,vUv-vec2(e.x,0.),0.).g,g=textureLod(tP,vUv+vec2(0.,e.y),0.).g,h=textureLod(tP,vUv-vec2(0.,e.y),0.).g,lo=min(min(a,b),min(g,h)),hi=max(max(a,b),max(g,h)),k=.6*lo/(hi+.002),s=c.g+k*(4.*c.g-a-b-g-h)*.5; c*=(clamp(s,min(lo,c.g),max(hi,c.g))+.002)/(c.g+.002); c=wild(c*c); if(uDof.y>.01) c=lens(c); c+=textureLod(tG,vUv,0.).rgb*uGlow; c=CustomToneMapping(c*uE); c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c)); c=grade(c); gl_FragColor=vec4(c+(ign(gl_FragCoord.xy+uN*5.588)-.5)/255.,1.); }`,
       ),
     );
     Object.assign(this.f.material.uniforms, dofU, gradeU); // shared with the controller
@@ -270,7 +273,7 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
     this.fit();
     c.clearViewOffset();
     c.updateMatrixWorld();
-    const VP = new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse),
+    const VP = VP_.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse),
       near = c.near,
       far = c.far;
     this.oc.copy(this.lc);
@@ -282,7 +285,7 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
     this.ind = ind;
     this.lc.copy(this.cam);
     this.nf.set(near, far);
-    const off = new THREE.Matrix4().makeTranslation(this.cam.x, this.cam.y, this.cam.z);
+    const off = OFF.makeTranslation(this.cam.x, this.cam.y, this.cam.z);
     this.prev.copy(this.cut ? VP : this.last).multiply(off);
     this.last.copy(VP); // everything is measured from the eye: far from the origin the numbers get coarse
     if (p) {
@@ -297,7 +300,11 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
           p.veh ? Math.max(2.2, (p.veh.s.H || 1.6) + 0.7) : 2.1,
         );
       else this.move.set(0, 0, 0, 2.1);
-      this.lp = { o, x: q.x, y: q.y, z: q.z };
+      const lp = (this.lp ||= {});
+      lp.o = o;
+      lp.x = q.x;
+      lp.y = q.y;
+      lp.z = q.z;
       this.me.set(q.x - this.cam.x, q.y - this.cam.y, q.z - this.cam.z, r);
       wetU.uOwn.value.set(q.x, q.y, q.z, r);
       wetU.uOwnV.value.set(this.move.x, this.move.y, this.move.z);
@@ -307,7 +314,7 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
       jx = halton(i, 2),
       jy = halton(i, 3);
     {
-      const V = c.matrixWorldInverse.clone().setPosition(0, 0, 0);
+      const V = TURN.copy(c.matrixWorldInverse).setPosition(0, 0, 0);
       c.setViewOffset(R0.x, R0.y, jx, jy, R0.x, R0.y);
       this.inv.multiplyMatrices(c.projectionMatrix, V).invert();
     }
@@ -354,6 +361,7 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
       wetU.uLast.value = glassU.uSeen.value = t;
       wetU.uLastM.value.copy(VP);
       this.h.material.uniforms.t.value = t;
+      this.h.material.uniforms.uE.value = (v.gain || 1) * R.toneMappingExposure;
       R.setRenderTarget(this.halo);
       this.h.render(R);
       this.eye.look(R, t, 4);
@@ -365,7 +373,7 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
     F.tC.value = this.copy[this.ci].textures[0];
     F.uE.value = v.gain;
     F.toneMappingExposure.value = ex;
-    F.uGlow.value = ind ? 0.03 : 0.045 + 0.05 * dark;
+    F.uGlow.value = ind ? 0.08 : 0.16 + 0.2 * dark;
     F.uN.value = this.n % 64;
     R.setRenderTarget(tgt);
     const ac = R.autoClear;

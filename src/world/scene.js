@@ -24,6 +24,27 @@ const EXPO = 1.42;
 const V = new THREE.Vector3(),
   Q = new THREE.Quaternion();
 // how far it is to the nearest edge of a square of the map
+const shade = (g, on) => {
+  for (const o of g.children) o.castShadow = (o.userData.cast ??= o.castShadow) && on;
+};
+const RINGS = [0, 14, 40, 90, 170], // m, where the river is looked for
+  STEPPING = [
+    "buddha",
+    "seaBeach",
+    "harihar",
+    "narayaniGantry",
+    "klMall",
+    "cgLandmark",
+    "ganeshsthan",
+    "bharatpurHosp",
+    "chitrasari",
+    "chitrasariBridge",
+    "ebcWalkway",
+    "saurahaChowk",
+    "raptiGhat",
+    "tandiChowk",
+    "tharuMuseum",
+  ]; // landmarks with something that moves or lights up
 const gap = (a, b, size, x, z) =>
     hyp(Math.max(a * size - x, 0, x - a * size - size), Math.max(b * size - z, 0, z - b * size - size)),
   gapOf = (key, x, z) => {
@@ -381,8 +402,13 @@ export class Scene3D {
         }
       }
     }
-    const n = this.want.find((a) => !this.nearC.has(a[1])),
-      t0 = performance.now(),
+    let n = null;
+    for (const a of this.want)
+      if (!this.nearC.has(a[1])) {
+        n = a;
+        break;
+      }
+    const t0 = performance.now(),
       ms = this.rush ? 60 : 2.6;
     if (n) {
       if (this.jobK !== n[1]) {
@@ -458,24 +484,7 @@ export class Scene3D {
     }
     if (this.airport?.G.parent) this.airport.step(dt);
     if (this.chowk?.G.parent) this.chowk.step(dt, this.lastH || 12, this.skyU.hor.value, this.sun.color);
-    for (const lm of [
-      this.buddha,
-      this.seaBeach,
-      this.harihar,
-      this.narayaniGantry,
-      this.klMall,
-      this.cgLandmark,
-      this.ganeshsthan,
-      this.bharatpurHosp,
-      this.chitrasari,
-      this.chitrasariBridge,
-      this.ebcWalkway,
-      this.saurahaChowk,
-      this.raptiGhat,
-      this.tandiChowk,
-      this.tharuMuseum,
-    ])
-      if (lm?.G.parent) lm.step();
+    for (const name of STEPPING) if (this[name]?.G.parent) this[name].step();
     if (this.foamC) {
       const H = this.skyU.hor.value,
         L = this.sun.color,
@@ -486,7 +495,7 @@ export class Scene3D {
       let L = null,
         d = 1e9;
       for (let i = 0; i < 40; i++) {
-        const r = [0, 14, 40, 90, 170][i >> 3],
+        const r = RINGS[i >> 3],
           a = i * 0.785,
           X = x + Math.cos(a) * r,
           Z = z + Math.sin(a) * r,
@@ -531,8 +540,10 @@ export class Scene3D {
           Math.max(Math.abs(A.iO.getX(i) + half + from.position.x - x) - half, 0),
           Math.max(Math.abs(A.iO.getY(i) + half + from.position.z - z) - half, 0),
         ),
-        [T, k] = d > 450 ? [B, far++] : [A, near++];
-      for (const n of ["iO", "iL"]) T[n].setXYZ(k, A[n].getX(i), A[n].getY(i), A[n].getZ(i));
+        T = d > 450 ? B : A,
+        k = d > 450 ? far++ : near++;
+      T.iO.setXYZ(k, A.iO.getX(i), A.iO.getY(i), A.iO.getZ(i));
+      T.iL.setXYZ(k, A.iL.getX(i), A.iL.getY(i), A.iL.getZ(i));
     }
     from.geometry.instanceCount = near;
     to.geometry.instanceCount = far;
@@ -544,10 +555,7 @@ export class Scene3D {
     const { q } = this,
       at = this.sun.target.position,
       s = this.sunDir,
-      cast = this.shR + Math.min(45, (10 * hyp(s.x, s.z)) / Math.max(s.y, 0.1)), // the lower the sun, the longer the shadows
-      shade = (g, on) => {
-        for (const o of g.children) o.castShadow = (o.userData.cast ??= o.castShadow) && on;
-      };
+      cast = this.shR + Math.min(45, (10 * hyp(s.x, s.z)) / Math.max(s.y, 0.1)); // the lower the sun, the longer the shadows
     for (const [k, g] of this.nearC) {
       const d = gapOf(k, x, z),
         m = g.userData.trim;
@@ -673,7 +681,7 @@ export class Scene3D {
     R.clear();
     b.fov = cam.fov;
     b.aspect = cam.aspect;
-    b.view = cam.view && { ...cam.view };
+    b.view = cam.view && Object.assign((this.bgView ||= {}), cam.view);
     b.updateProjectionMatrix();
     b.quaternion.copy(cam.quaternion);
     b.position.copy(cam.position);

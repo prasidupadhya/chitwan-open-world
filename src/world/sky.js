@@ -7,10 +7,15 @@ import { HAZE } from "../render/fog.js";
 import { reliefMap } from "../render/reliefMap.js";
 import { clock, look, night } from "../render/sharedUniforms.js";
 import { shine } from "../render/shiny.js";
-import { C } from "./materials.js";
 import { TAU, clamp, lerp } from "./world.js";
 
 const SUN = 5.4;
+// one of each colour for the whole game: the sky is mixed again many times a second
+const colours = {},
+  C = (hex) => (colours[hex] ||= new THREE.Color(hex)),
+  MIX = new THREE.Color(),
+  AVERAGE = new Float32Array(3),
+  bright = (c) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 
 export const Sky = {
   // ---------- sky and the real horizon ----------
@@ -20,9 +25,9 @@ export const Sky = {
       uClT: { value: null },
       uClM: { value: new THREE.Matrix4() },
       sunDir: { value: new THREE.Vector3(0, 1, 0) },
-      top: { value: C("#3b78b8") },
-      hor: { value: C("#cfd8dc") },
-      sunC: { value: C("#fff1d0") },
+      top: { value: new THREE.Color("#3b78b8") },
+      hor: { value: new THREE.Color("#cfd8dc") },
+      sunC: { value: new THREE.Color("#fff1d0") },
       uNight: night,
       t: clock,
       fogK: { value: new THREE.Vector2(1e-4, 180) },
@@ -147,8 +152,8 @@ export const Sky = {
       u = this.skyU,
       tw = (u.uTw.value = clamp((el + 0.03) / 0.1, 0, 1));
     if (!D || !tw) return void (u.uTw.value = 0);
-    const q = new Uint16Array(D, 0, 40 * 48 * 24 * 3),
-      sun = new Float32Array(D, 40 * 48 * 24 * 6, 120),
+    const q = (this.skyQ ||= new Uint16Array(D, 0, 40 * 48 * 24 * 3)),
+      sun = (this.skySun ||= new Float32Array(D, 40 * 48 * 24 * 6, 120)),
       e = clamp(((el * 57.2958 + 12) / 72) ** (1 / 1.6) * 39, 0, 38.999),
       i = e | 0,
       f = e - i,
@@ -156,10 +161,9 @@ export const Sky = {
       d = this.skyT.image.data,
       H = u.hor.value,
       T = u.top.value,
-      L = (r, g, b) => r * 0.2126 + g * 0.7152 + b * 0.0722,
-      k = L(H.r, H.g, H.b) * 0.5 + L(T.r, T.g, T.b) * 0.6,
+      k = bright(H) * 0.5 + bright(T) * 0.6,
       half = THREE.DataUtils.toHalfFloat,
-      a = [0, 0, 0];
+      a = AVERAGE.fill(0);
     for (let j = 0; j < n; j++) {
       const x = q[i * n + j] / 65535,
         y = q[i * n + n + j] / 65535,
@@ -169,10 +173,11 @@ export const Sky = {
       d[((j / 3) | 0) * 4 + (j % 3)] = half(v);
     }
     this.skyT.needsUpdate = true;
-    H.lerp(new THREE.Color(...a), 0.5 * tw * (1 - u.uMist.value * 0.75));
-    const c = [0, 1, 2].map((j) => (sun[i * 3 + j] * (1 - f) + sun[i * 3 + 3 + j] * f) / sun[90 + j]),
-      m = Math.max(...c) || 1;
-    u.sunC.value.lerp(new THREE.Color(...c.map((v, j) => Math.max(v / m, [1, 0.42, 0.16][j]))), 0.75 * tw);
+    H.lerp(MIX.setRGB(a[0], a[1], a[2]), 0.5 * tw * (1 - u.uMist.value * 0.75));
+    const c = a;
+    for (let j = 0; j < 3; j++) c[j] = (sun[i * 3 + j] * (1 - f) + sun[i * 3 + 3 + j] * f) / sun[90 + j];
+    const m = Math.max(c[0], c[1], c[2]) || 1;
+    u.sunC.value.lerp(MIX.setRGB(Math.max(c[0] / m, 1), Math.max(c[1] / m, 0.42), Math.max(c[2] / m, 0.16)), 0.75 * tw);
   },
 
   setTime(h) {
@@ -209,8 +214,8 @@ export const Sky = {
         T = u.top.value,
         l = H.r * 0.3 + H.g * 0.5 + H.b * 0.2;
       u.uCov.value = ov;
-      H.lerp(new THREE.Color(l * 0.62, l * 0.66, l * 0.7), k);
-      T.lerp(new THREE.Color(l * 0.34, l * 0.38, l * 0.43), k);
+      H.lerp(MIX.setRGB(l * 0.62, l * 0.66, l * 0.7), k);
+      T.lerp(MIX.setRGB(l * 0.34, l * 0.38, l * 0.43), k);
       u.uTw.value *= 1 - k;
       if (this.bolt) {
         H.lerp(C("#cfdcff"), this.bolt * 0.6);
@@ -225,7 +230,9 @@ export const Sky = {
     this.sun.intensity = up
       ? SUN * clamp(dir.y * 6.5 + 0.05, 0.04, 1) ** 0.8 * (1 - mist * 0.4) * (1 - ov * ov * 0.93)
       : 0.8;
-    this.sunDir = up ? dir.clone() : new THREE.Vector3(-0.35, 0.72, 0.45).normalize();
+    this.sunDir ||= new THREE.Vector3();
+    if (up) this.sunDir.copy(dir);
+    else this.sunDir.set(-0.35, 0.72, 0.45).normalize();
     this.hemi.intensity = lerp(look.pbr ? 1.35 : 1.55, 1.5, d);
     this.hemi.color.copy(C(look.pbr ? "#6d88be" : "#88a4d6")).lerp(C("#e2ecf6"), d);
     this.hemi.groundColor.copy(C(look.pbr ? "#343646" : "#4a5064")).lerp(C("#8f8266"), d);

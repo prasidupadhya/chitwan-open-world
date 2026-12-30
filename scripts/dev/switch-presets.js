@@ -7,7 +7,7 @@ const { page, errors, close } = await openGame({ graphics: levels[0], width: 320
 for (const level of levels) {
   const row = await page.evaluate(async (next) => {
     const t0 = performance.now();
-    await window.GRAPHICS(next);
+    await GRAPHICS(next);
     const seconds = (performance.now() - t0) / 1000;
     VIEW.rush = 1;
     for (let i = 0; i < 400 && (i < 30 || !VIEW.settled()); i++) {

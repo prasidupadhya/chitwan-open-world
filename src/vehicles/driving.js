@@ -13,6 +13,10 @@ import { angDiff, clamp, hyp, lerp } from "../world/world.js";
 const R = Math.random,
   KIND = ["field", "forest", "forest", "grass", "field", "dirt", "gravel", "gravel", "grass", "grass", "rock"];
 
+const CRUISE = [15.5, 13, 11, 8, 5.5], // m/s in traffic, by kind of road
+  PULL = { bus: 0.9, truck: 0.7, tractor: 0.6, safari: 0.9 }, // m/s2
+  HERE = {},
+  NEXT = {}; // places on a road, filled again for every vehicle
 const SPORT = {
   hatch: 1.3,
   sedan: 1.34,
@@ -542,13 +546,13 @@ export const Drive = {
   // ---------- everyday traffic: Intelligent Driver Model for gaps, comfortable cornering speed, and wheels that roll where they point ----------
   follow(v, dt, r, gap, lead) {
     const { w } = this,
-      a = w.along(r, v.d, v.fw),
+      a = w.along(r, v.d, v.fw, HERE),
       look = 3.2 + v.s.L * 0.35 + v.v * 0.55,
       rest = r.len - v.d;
-    let b = w.along(r, v.d + look, v.fw);
+    let b = w.along(r, v.d + look, v.fw, NEXT);
     if (rest < look) {
       const n = this.peekRoad(v);
-      if (n) b = w.along(w.roads[n[0]], look - rest, n[1]);
+      if (n) b = w.along(w.roads[n[0]], look - rest, n[1], NEXT);
     }
     const off = r.one ? ((v.seed < 0.5 ? -1 : 1) * r.w) / 4 : r.w > 4.2 ? r.w * 0.24 : 0,
       tx = b.x + b.dz * off,
@@ -556,13 +560,13 @@ export const Drive = {
     const S = v.s,
       turn = Math.abs(angDiff(Math.atan2(a.dx, a.dz), Math.atan2(b.dx, b.dz))),
       κ = turn / look;
-    let v0 = [15.5, 13, 11, 8, 5.5][r.kind] * (0.78 + v.seed * 0.4);
+    let v0 = CRUISE[r.kind] * (0.78 + v.seed * 0.4);
     v0 = Math.min(v0, S.max * 0.8, Math.sqrt((S.L > 6 ? 1.4 : 2.4) / Math.max(κ, 0.004)));
     if (v.wait > 0) {
       v.wait -= dt;
       v0 = 0;
     }
-    const amx = { bus: 0.9, truck: 0.7, tractor: 0.6, safari: 0.9 }[v.k] || (S.two ? 2.4 : 1.7),
+    const amx = PULL[v.k] || (S.two ? 2.4 : 1.7),
       bc = 2.4,
       dv = v.v - lead,
       ss = 1.8 + Math.max(0, v.v * 1.15 + (v.v * dv) / (2 * Math.sqrt(amx * bc))),
@@ -580,7 +584,7 @@ export const Drive = {
     v.ay = lerp(v.ay || 0, v.v * yr, 1 - Math.exp(-dt * 5));
     v.x += Math.sin(v.yaw) * v.v * dt;
     v.z += Math.cos(v.yaw) * v.v * dt;
-    const P = w.along(r, v.d, v.fw),
+    const P = w.along(r, v.d, v.fw, HERE),
       ox = P.x + P.dz * off - v.x,
       oz = P.z - P.dx * off - v.z,
       al = ox * P.dx + oz * P.dz,

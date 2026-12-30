@@ -236,8 +236,41 @@
 .touch.in-veh #bW {
   display: none !important;
 }
+/* At the wheel: gas under the thumb, the brake beside it, the rest out of the way above them */
+.touch.in-veh {
+  --thumb-r: max(12px, calc(env(safe-area-inset-right) + 8px));
+  --thumb-b: max(12px, calc(env(safe-area-inset-bottom) + 8px));
+}
 .touch.in-veh #bA {
+  right: var(--thumb-r);
+  bottom: var(--thumb-b);
+  width: 76px;
+  height: 76px;
+  font-size: 15px;
   background: rgba(34, 148, 86, 0.82);
+}
+.touch.in-veh #bJ {
+  right: calc(var(--thumb-r) + 86px);
+  bottom: var(--thumb-b);
+  width: 66px;
+  height: 66px;
+  font-size: 14px;
+  background: rgba(216, 52, 42, 0.78);
+}
+.touch.in-veh #bAim {
+  right: calc(var(--thumb-r) + 14px);
+  bottom: calc(var(--thumb-b) + 86px);
+}
+.touch.in-veh #bE {
+  right: calc(var(--thumb-r) + 94px);
+  bottom: calc(var(--thumb-b) + 76px);
+}
+.touch.in-veh #bRadio {
+  right: calc(var(--thumb-r) + 98px);
+  bottom: calc(var(--thumb-b) + 130px);
+}
+.touch.in-veh #stick {
+  --stick-sz: clamp(108px, 28vmin, 140px);
 }
 
 /* Top utility row: 5 buttons (44x44 min) right-aligned strictly below .tr and to the right of .bl */

@@ -12,6 +12,24 @@ import { angDiff, clamp, hyp, lerp } from "../world/world.js";
 
 const R = Math.random;
 
+const AT = {};
+// how far in front of vehicle v (heading S, C) the round thing o is, 99 if it is not in the way
+const ahead = (v, S, C, o, r) => {
+    const dx = o.x - v.x,
+      dz = o.z - v.z,
+      f = dx * S + dz * C,
+      l = Math.abs(dx * C - dz * S);
+    return f > 0 && f < 4 + v.v * 0.95 + v.s.L / 2 + r && l < v.s.W / 2 + r + 0.25 ? f - v.s.L / 2 - r : 99;
+  },
+  speedOf = (v) => hyp(v.v, v.b && v.v === v.bv ? v.b.lat : 0),
+  touches = (a, o, r) => {
+    if (Math.abs((o.y ?? a.y) - a.y) > 1.8) return false;
+    const dx = o.x - a.x,
+      dz = o.z - a.z,
+      S = Math.sin(a.yaw),
+      C = Math.cos(a.yaw);
+    return Math.abs(dx * S + dz * C) < a.s.L / 2 + r && Math.abs(dx * C - dz * S) < a.s.W / 2 + r;
+  };
 export const Traffic = {
   roadsNear(rad, maxK = 4) {
     const { p, w } = this;
@@ -378,7 +396,7 @@ export const Traffic = {
       v.fw = q.dx * Math.sin(v.yaw) + q.dz * Math.cos(v.yaw) > 0 ? 1 : 0;
       let b = 1e9;
       for (let d = 0; d < q.r.len; d += 3) {
-        const a = w.along(q.r, d, v.fw),
+        const a = w.along(q.r, d, v.fw, AT),
           e = hyp(a.x - v.x, a.z - v.z);
         if (e < b) {
           b = e;
@@ -388,30 +406,23 @@ export const Traffic = {
     }
     const r = w.roads[v.ri];
     const S = Math.sin(v.yaw),
-      C = Math.cos(v.yaw),
-      ahead = (o, rr) => {
-        const dx = o.x - v.x,
-          dz = o.z - v.z,
-          f = dx * S + dz * C,
-          l = Math.abs(dx * C - dz * S);
-        return f > 0 && f < 4 + v.v * 0.95 + v.s.L / 2 + rr && l < v.s.W / 2 + rr + 0.25 ? f - v.s.L / 2 - rr : 99;
-      };
+      C = Math.cos(v.yaw);
     let gap = 99,
       who;
     for (const o of this.vehicles)
       if (o !== v && Math.abs(o.x - v.x) + Math.abs(o.z - v.z) < 34) {
-        const f = ahead(o, o.s.L * 0.35);
+        const f = ahead(v, S, C, o, o.s.L * 0.35);
         if (f < gap) {
           gap = f;
           who = o;
         }
       }
     for (const o of this.peds)
-      if (!o.dead && Math.abs(o.x - v.x) + Math.abs(o.z - v.z) < 24) gap = Math.min(gap, ahead(o, 0.4));
+      if (!o.dead && Math.abs(o.x - v.x) + Math.abs(o.z - v.z) < 24) gap = Math.min(gap, ahead(v, S, C, o, 0.4));
     for (const o of this.animals)
-      if (o.on && Math.abs(o.x - v.x) + Math.abs(o.z - v.z) < 28) gap = Math.min(gap, ahead(o, o.s.r));
+      if (o.on && Math.abs(o.x - v.x) + Math.abs(o.z - v.z) < 28) gap = Math.min(gap, ahead(v, S, C, o, o.s.r));
     if (p.mode !== "veh") {
-      const f = ahead(p, 0.5);
+      const f = ahead(v, S, C, p, 0.5);
       if (f < gap) {
         gap = f;
         who = p;
@@ -448,7 +459,8 @@ export const Traffic = {
         n = this.peekRoad(v);
       v.nx = null;
       if (n) {
-        [v.ri, v.fw] = n;
+        v.ri = n[0];
+        v.fw = n[1];
         v.d = 0;
       } else {
         v.fw = v.fw ? 0 : 1;
@@ -471,28 +483,12 @@ export const Traffic = {
         if (hyp(a.x - b.x, a.z - b.z) > (a.s.L + b.s.L) / 2 + 0.6 || Math.abs(a.y - b.y) > 2.5) continue;
         this.strike2(a, b);
       }
-      const [vx, vz] = this.vel(a),
-        sp = hyp(vx, vz);
+      const sp = speedOf(a);
       if (sp < 2.2) continue;
-      const hit = (o, r) => {
-        if (Math.abs((o.y ?? a.y) - a.y) > 1.8) return false;
-        const dx = o.x - a.x,
-          dz = o.z - a.z,
-          S = Math.sin(a.yaw),
-          C = Math.cos(a.yaw),
-          f = dx * S + dz * C,
-          l = dx * C - dz * S;
-        return Math.abs(f) < a.s.L / 2 + r && Math.abs(l) < a.s.W / 2 + r;
-      };
-      for (const o of [...this.peds, ...this.cops])
-        if (!o.dead && !o.hitT && hit(o, 0.25)) {
-          o.hitT = 0.6;
-          this.how = "car";
-          this.hurt(o, sp * 8.5, a.x, a.z, me.veh === a ? "player" : "npc", sp);
-          this.setSpeed2(a, 0.97);
-        }
+      this.runInto(a, sp, this.peds);
+      this.runInto(a, sp, this.cops);
       for (const o of this.animals)
-        if (o.on && !o.dead && !o.hitT && me.mount !== o && hit(o, o.s.r * 0.7)) {
+        if (o.on && !o.dead && !o.hitT && me.mount !== o && touches(a, o, o.s.r * 0.7)) {
           o.hitT = 0.7;
           this.hurt(o, sp * 5, a.x, a.z, me.veh === a ? "player" : "npc", sp / (1 + o.s.mass * 2));
           const k = clamp(o.s.mass / a.s.m, 0.05, 1);
@@ -500,23 +496,30 @@ export const Traffic = {
           this.hurtVehicle(a, sp * k * 2.2);
           if (me.veh === a) this.shake = 0.3;
         }
-      if (me.mode !== "veh" && a !== me.veh && !(me.inv > 0) && hit(me.mount || me, 0.3)) {
+      if (me.mode !== "veh" && a !== me.veh && !(me.inv > 0) && touches(a, me.mount || me, 0.3)) {
         me.inv = 0.8;
         if (!me.mount) this.hurtPlayer(sp * 3.2, a.x, a.z, sp);
       }
     }
   },
 
-  vel(v) {
-    const S = Math.sin(v.yaw),
-      C = Math.cos(v.yaw),
-      l = v.b && v.v === v.bv ? v.b.lat : 0;
-    return [S * v.v + C * l, C * v.v - S * l];
+  runInto(a, sp, people) {
+    for (let i = 0; i < people.length; i++) {
+      const o = people[i];
+      if (o.dead || o.hitT || !touches(a, o, 0.25)) continue;
+      o.hitT = 0.6;
+      this.how = "car";
+      this.hurt(o, sp * 8.5, a.x, a.z, this.p.veh === a ? "player" : "npc", sp);
+      this.setSpeed2(a, 0.97);
+    }
   },
 
   setSpeed2(v, k) {
     if (v.b && v.v === v.bv) {
-      if (v.b.p) for (const i of [0, 2]) v.b.v[i] *= k;
+      if (v.b.p) {
+        v.b.v[0] *= k;
+        v.b.v[2] *= k;
+      }
       v.b.vf *= k;
       v.v = v.bv = v.b.vf;
     } else v.v *= k;

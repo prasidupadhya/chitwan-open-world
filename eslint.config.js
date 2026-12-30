@@ -28,7 +28,10 @@ export default [
     rules: { "no-unused-vars": "off" }, // many tests measure more than they check
     languageOptions: {
       globals: Object.fromEntries(
-        ["G", "VIEW", "MS", "UIX", "STEP", "FRAME", "sim", "tp", "near", "FRIEND"].map((name) => [name, "readonly"]),
+        ["G", "VIEW", "MS", "UIX", "GRAPHICS", "STEP", "FRAME", "sim", "tp", "near", "FRIEND"].map((name) => [
+          name,
+          "readonly",
+        ]),
       ),
     },
   },
