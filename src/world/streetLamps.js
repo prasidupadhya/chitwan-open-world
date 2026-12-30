@@ -104,7 +104,7 @@ const WHITE = [1, 0.93, 0.78],
   RED = [0.8, 0.05, 0.03];
 export class Beams {
   // headlights and tail lights of traffic: two draw calls for all of it
-  constructor(scene) {
+  constructor(scene, cones) {
     const N = (this.N = 16),
       tx = (() => {
         const c = document.createElement("canvas");
@@ -151,19 +151,44 @@ export class Beams {
     this.s = new THREE.Points(h, haloMat(0.95, true));
     this.s.frustumCulled = false;
     this.s.renderOrder = 5;
-    scene.add(this.m, this.s);
+    // the beam itself, where drops and haze catch it: hollow cones that only add light
+    this.air = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(2.5, 0.09, 15, 20, 1, true).rotateX(Math.PI / 2).translate(0, 0, 7.5),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+        uniforms: { uDense: { value: 0 }, uClk: { value: 0 } },
+        vertexShader: `varying float vL,vF; varying vec3 vN,vE,vW; void main(){ vL=position.z/15.; vF=instanceColor.r; mat4 m=viewMatrix*modelMatrix*instanceMatrix; vec4 p=m*vec4(position,1.); vE=p.xyz; vN=mat3(m)*normal; vW=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*p; }`,
+        fragmentShader: `uniform float uDense,uClk; varying float vL,vF; varying vec3 vN,vE,vW;
+void main(){ float edge=abs(dot(normalize(vN),normalize(vE))),near=smoothstep(1.5,8.,-vE.z),drift=.82+.18*sin(vW.x*1.7+vW.y*3.1+uClk*1.3)*sin(vW.z*1.3-uClk*.9); float a=vF*uDense*pow(1.-vL,2.1)*smoothstep(0.,.03,vL)*edge*edge*near*drift; if(a<.0008) discard; gl_FragColor=vec4(vec3(1.,.87,.64)*a,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`,
+      }),
+      cones * 2,
+    );
+    this.air.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cones * 6), 3);
+    this.air.frustumCulled = false;
+    this.air.renderOrder = 5;
+    scene.add(this.m, this.s, this.air);
     this.M = new THREE.Matrix4();
     this.E = new THREE.Euler(0, 0, 0, "YXZ");
     this.Q = new THREE.Quaternion();
     this.V1 = new THREE.Vector3();
     this.V2 = new THREE.Vector3();
   }
-  step(list, me, on, x, z) {
-    const v = on > 0.15;
-    this.m.visible = this.s.visible = v;
+  step(list, me, on, x, z, g) {
+    const v = on > 0.15,
+      { gfx } = g.view;
+    this.m.visible = this.s.visible = this.air.visible = v;
     if (!v) return;
     let n = 0,
-      k = 0;
+      k = 0,
+      a = 0;
+    const cones = this.air.instanceMatrix.count;
     const S = this.s;
     S.position.set(Math.round(x), 0, Math.round(z));
     for (const o of list) {
@@ -180,11 +205,24 @@ export class Beams {
         this.V2.set(o.s.two ? 0.6 : 1, 1, 1),
       );
       this.m.setMatrixAt(n++, this.M);
+      const lamp = g.flicker(o);
+      for (let i = o.s.two || o.s.L < 3 ? 1 : 0; i < 2 && a < cones; i++) {
+        const side = o.s.two || o.s.L < 3 ? 0 : i ? W : -W;
+        this.M.compose(
+          this.V1.set(o.x + s * L + c * side, y - 0.08, o.z + c * L - s * side),
+          this.Q.setFromEuler(this.E.set((o.pitch || 0) + 0.035, o.yaw, 0)),
+          this.V2.set(1, 1, o.s.two ? 0.75 : 1),
+        );
+        this.air.setMatrixAt(a, this.M);
+        this.air.instanceColor.array[a++ * 3] = lamp;
+      }
       for (let i = 0; i < 4; i++) {
         const f = i < 2 ? 1 : -1,
           q = i & 1 ? -W : W;
         this.pa.setXYZ(k, o.x + s * L * f + c * q - S.position.x, y, o.z + c * L * f - s * q - S.position.z);
-        this.ca.setXYZ(k++, ...(f > 0 ? WHITE : RED));
+        const [red, green, blue] = f > 0 ? WHITE : RED,
+          l = f > 0 ? lamp : 1;
+        this.ca.setXYZ(k++, red * l, green * l, blue * l);
       }
     }
     this.m.count = n;
@@ -193,6 +231,20 @@ export class Beams {
     this.pa.needsUpdate = this.ca.needsUpdate = true;
     this.m.material.opacity = 0.55 * on;
     S.material.opacity = on;
+    this.air.count = a;
+    this.air.instanceMatrix.needsUpdate = this.air.instanceColor.needsUpdate = true;
+    this.air.material.uniforms.uDense.value = on * (0.05 + 0.1 * gfx.wetness + 0.3 * gfx.rain);
+    this.air.material.uniforms.uClk.value = g.t % 1000;
+  }
+  dispose() {
+    this.m.material.map.dispose();
+    this.m.dispose();
+    this.air.dispose();
+    for (const o of [this.m, this.s, this.air]) {
+      o.removeFromParent();
+      o.geometry.dispose();
+      o.material.dispose();
+    }
   }
 }
 let ht;

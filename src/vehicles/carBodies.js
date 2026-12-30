@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { bin } from "../engine/assets.js";
 import { look, night } from "../render/sharedUniforms.js";
-import { CARC, glass, headM, paints, tintM } from "./vehicleParts.js";
+import { rainyWindows } from "../render/windscreen.js";
+import { glass, headM, tintM } from "./vehicleParts.js";
 const cache = new Map();
 export class Kit {
   constructor() {
@@ -637,8 +638,8 @@ export const isModel = (k) => as(k) in VH,
   };
 
 // Before the first vehicle is built: lamps with a reflector behind the lens, and on the better settings car paint under clear lacquer.
-const COATED = [...CARC, 0x15171a, 0x1d4fa0, 0x9aa0a5, 0x1d3f7d, 0x4a5b32];
-export function polish() {
+export function polish(layers) {
+  rainyWindows(tintM, layers);
   headM.onBeforeCompile = (s) => {
     s.uniforms.uNight = night;
     s.vertexShader = s.vertexShader
@@ -655,17 +656,6 @@ export function polish() {
       );
   };
   if (!look.pbr) return;
-  for (const color of COATED)
-    paints.set(
-      color,
-      new THREE.MeshPhysicalMaterial({
-        color,
-        metalness: 0.22,
-        roughness: 0.34,
-        clearcoat: 0.65,
-        clearcoatRoughness: 0.16,
-      }),
-    );
   glass.setValues({ color: 0x0f191e, roughness: 0.04, metalness: 0.6, envMapIntensity: 1.3 });
   tintM.setValues({ color: 0x0a1519, roughness: 0.03, metalness: 0.45, envMapIntensity: 1.3 });
 }

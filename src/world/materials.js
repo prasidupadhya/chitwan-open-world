@@ -8,7 +8,7 @@ import { clamp, lerp } from "./world.js";
 export const C = (h) => new THREE.Color(h);
 
 export const surf = (o) => {
-  const { bumpMap, bumpScale, roughness = 0.93, metalness = 0, ...k } = o;
+  const { bumpMap, bumpScale, roughnessMap, roughness = 0.93, metalness = 0, ...k } = o;
   return look.pbr ? new THREE.MeshStandardMaterial({ ...o, roughness, metalness }) : new THREE.MeshLambertMaterial(k);
 };
 

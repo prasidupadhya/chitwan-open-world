@@ -2,6 +2,7 @@
 // Right is always right: the view stays behind you, also in reverse, and a turning vehicle is seen to turn before the view follows.
 import * as THREE from "three";
 import { audio } from "../audio/audio.js";
+import { newFeel, speedFov, speedShake, stepFeel } from "../vehicles/drivingFeel.js";
 import { angDiff, clamp, hyp, lerp } from "../world/world.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
@@ -22,6 +23,14 @@ export const dampA = (s, k, to, T, dt) => {
   return damp(s, k, c + angDiff(c, to), T, dt);
 };
 export const VIEWS = ["Normal view", "Far view", "First person", "Cinematic"];
+const SEAT = { y: 0, z: 0 }, // where the eye is in a car, for the windscreen
+  felt = { ax: 0, ay: 0, jolt: 0 },
+  FELT = (ax, ay, jolt) => {
+    felt.ax = ax || 0;
+    felt.ay = ay;
+    felt.jolt = jolt || 0;
+    return felt;
+  };
 const a_ = V(),
   b_ = V(),
   q0 = new THREE.Quaternion();
@@ -120,7 +129,7 @@ export const Camera = {
       return;
     }
     this.tk = 0;
-    this.shot = null;
+    this.shot = this.seat = null;
     if (this.arrive) {
       if (this.enterShot(dt, p, cam)) return;
     }
@@ -391,11 +400,12 @@ export const Camera = {
       "fov",
       (aim ? 46 : o ? 54 : room ? 58 : 53) +
         up * 9 +
-        15 * clamp(as / 38, 0, 1) ** 1.4 +
+        speedFov(as) * (this.reducedMotion ? 0.4 : 1) +
         (o || aim ? 0 : 6 * clamp((as - 3.6) / 3.6, 0, 1)),
       0.5,
       dt,
     );
+    this.feelRoad(dt, v, cam, 0.5);
     p.mesh.visible = hyp(c, s) > 0.6 || !!o;
     if (p.mode === "dead") {
       this.dt_ = (this.dt_ || 0) + dt;
@@ -410,6 +420,18 @@ export const Camera = {
     cam.updateProjectionMatrix();
     audio.listen(cam.position.x, cam.position.z, ry);
   },
+  // squat, dive, roll and potholes of your vehicle, and the trembling at speed, passed on to the eye
+  feelRoad(dt, v, cam, share) {
+    const f = (this.feel ||= newFeel());
+    if (!v || v.s.boat) return void (this.feel = null);
+    stepFeel(f, v.b?.w ? FELT(v.ax, v.b.w[1] * v.v, v.jolt) : FELT(v.ax, 0, v.jolt), dt);
+    if (this.camShake === false || this.reducedMotion) return;
+    const t = this.t,
+      s = speedShake(Math.abs(v.v)) * share;
+    cam.position.y += f.heave.x * share;
+    cam.rotation.x += f.pitch.x * share + s * Math.sin(t * 43) * Math.sin(t * 17.3);
+    cam.rotation.z += f.roll.x * share + s * Math.sin(t * 37 + 1) * Math.sin(t * 13.1);
+  },
   firstPerson(dt, p, cam, v, a, ry, pt) {
     const B = p.mesh.userData.B,
       k = p.mesh.scale.y;
@@ -419,7 +441,9 @@ export const Camera = {
         C = Math.cos(v.yaw),
         h = v.s.L > 6 ? 2.35 : v.s.seat[1] < -0.2 ? 1.22 : 1.55;
       cam.position.set(v.x + S * f + C * -0.02, v.y + h, v.z + C * f);
-      for (const c of v.m.children) void c;
+      SEAT.y = h;
+      SEAT.z = f;
+      this.seat = SEAT;
     } else {
       p.mesh.updateWorldMatrix(true, false);
       B.head.updateWorldMatrix(true, false);
@@ -435,7 +459,14 @@ export const Camera = {
     const C = this.cs;
     damp(C, "roll", v?.s.two ? -(v.b?.φ || 0) * 0.45 : 0, 0.18, dt);
     cam.rotation.set(-pt + (v ? 0.14 : 0.1), ry, C.roll, "YXZ");
-    cam.fov = damp(C, "fov", p.aim > 0 && p.weapon > 1 ? 50 : 72, 0.3, dt);
+    cam.fov = damp(
+      C,
+      "fov",
+      p.aim > 0 && p.weapon > 1 ? 50 : 72 + (v && !this.reducedMotion ? speedFov(Math.abs(v.v)) * 0.5 : 0),
+      0.3,
+      dt,
+    );
+    this.feelRoad(dt, v, cam, 1);
     C.d = 1;
     cam.updateProjectionMatrix();
     audio.listen(cam.position.x, cam.position.z, ry);

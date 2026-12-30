@@ -104,9 +104,9 @@ export class Game {
     this.birds = new Birds(this.scene);
     this.makeFx();
     this.skids = new Skids(this.scene);
-    this.blobs = new Blobs(this.scene);
+    this.blobs = view.gfx.own(new Blobs(this.scene, view.gfx.fx.blobs));
     parkedBikes(view, w);
-    this.beams = new Beams(this.scene);
+    this.beams = view.gfx.own(new Beams(this.scene, view.gfx.fx.cones));
     this.wake = new Wake(this.scene);
     view.foamC = this.wake.uL;
     view.statue = () => {
@@ -212,6 +212,7 @@ export class Game {
       this.talk.step(dt);
       this.stepPlayer(dt);
       this.stepFx(dt);
+      this.view.gfx.play(dt, this);
       audio.drive(null);
       audio.others([]);
       audio.siren(0);
@@ -284,6 +285,7 @@ export class Game {
     const v = p.veh;
     this.sounds(dt, v);
     this.lights();
+    this.view.gfx.play(dt, this);
   }
 }
 

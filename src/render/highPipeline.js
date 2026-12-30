@@ -1,6 +1,9 @@
-// High-quality picture: HDR frame, contact shadows (GTAO), sunbeams in the haze, smoothing over time (TAA), speed blur, glow, film curve.
+// High-quality picture: HDR frame, contact shadows (GTAO), sunbeams in the haze, smoothing over time (TAA), speed blur, soft background, glow, film curve, the colours of the evening.
 import * as THREE from "three";
+import { DOF, dofU } from "./depthOfField.js";
+import { GRADE, gradeU } from "./grading.js";
 import { Eye } from "./mediumPipeline.js";
+import { glassU } from "./windscreen.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { Pass, FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { CopyShader } from "three/addons/shaders/CopyShader.js";
@@ -37,6 +40,7 @@ class WorldPass extends Pass {
   }
   dispose() {
     this.rt.dispose();
+    this.q.material.dispose();
     this.q.dispose();
   }
 }
@@ -63,6 +67,7 @@ class Full extends Pass {
     );
   }
   dispose() {
+    this.q.material.dispose();
     this.q.dispose();
   }
 }
@@ -154,6 +159,7 @@ void main(){ vec3 c=T(texture2D(tDiffuse,vUv).rgb),m=c,q=c*c,lo=c,hi=c; float dn
     super.dispose();
     this.a.dispose();
     this.b.dispose();
+    this.cp.material.dispose();
     this.cp.dispose();
   }
 }
@@ -182,6 +188,43 @@ void main(){ vec4 c=texture2D(tDiffuse,vUv); float me,d=texture2D(tDepth,vUv).r;
     this.u.tDepth.value = this.P.depth;
     this.u.uK.value = this.P.shut;
     R.setRenderTarget(write);
+    this.q.render(R);
+  }
+}
+class DofPass extends Full {
+  // a lens that is focused on you: far lamps become soft discs. What is sharp never runs into the softness around it
+  constructor(P) {
+    super(
+      { tDiffuse: null, tDepth: null, uNF: new THREE.Vector2(), uAsp: 1 },
+      `varying vec2 vUv; uniform sampler2D tDiffuse; uniform highp sampler2D tDepth; uniform vec2 uNF; uniform float uAsp; ${DOF}
+float metres(vec2 u){ float z=textureLod(tDepth,u,0.).r; return z>=.99999?6e4:uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x)); }
+void main(){ vec4 c=texture2D(tDiffuse,vUv); float k=softness(metres(vUv)); if(k<.03){ gl_FragColor=c; return; } float turn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283,W=1.; vec3 s=min(c.rgb,vec3(20.));
+  for(int i=0;i<22;i++){ float a=float(i)*2.39996+turn,r=sqrt((float(i)+.5)/22.)*k*uDof.z; vec2 u=vUv+vec2(cos(a)*uAsp,sin(a))*r; float z=metres(u),g=max(smoothstep(.02,.2,softness(z)),step(5e4,z)); s+=min(textureLod(tDiffuse,u,0.).rgb,vec3(20.))*g; W+=g; } gl_FragColor=vec4(mix(c.rgb,s/W,smoothstep(.03,.2,k)),c.a); }`,
+    );
+    Object.assign(this.u, dofU);
+    this.P = P;
+  }
+  render(R, write, read) {
+    const { cam } = this.P.view;
+    this.u.tDiffuse.value = read.texture;
+    this.u.tDepth.value = this.P.depth;
+    this.u.uNF.value.set(cam.near, cam.far);
+    this.u.uAsp.value = 1 / cam.aspect;
+    R.setRenderTarget(write);
+    this.q.render(R);
+  }
+}
+class GradePass extends Full {
+  constructor() {
+    super(
+      { tDiffuse: null },
+      `varying vec2 vUv; uniform sampler2D tDiffuse; ${GRADE} void main(){ gl_FragColor=vec4(grade(texture2D(tDiffuse,vUv).rgb),1.); }`,
+    );
+    Object.assign(this.u, gradeU);
+  }
+  render(R, write, read) {
+    this.u.tDiffuse.value = read.texture;
+    R.setRenderTarget(this.renderToScreen ? null : write);
     this.q.render(R);
   }
 }
@@ -245,9 +288,12 @@ export class Post {
     c.addPass(this.taa);
     this.blur = new BlurPass(this);
     c.addPass(this.blur);
+    this.dof = new DofPass(this);
+    c.addPass(this.dof);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(s.x / 2, s.y / 2), 0.16, 0.55, 1.05);
     c.addPass(this.bloom);
     c.addPass(new OutputPass());
+    c.addPass(new GradePass());
   }
   size(w, h) {
     this.c.setSize(w, h);
@@ -259,6 +305,8 @@ export class Post {
     for (const p of this.c.passes) p.dispose?.();
     this.c.dispose();
     this.eye.dispose();
+    glassU.uSeen.value = null;
+    glassU.uSeenOn.value = 0;
   }
   render(dt, dark) {
     const v = this.view,
@@ -309,6 +357,9 @@ export class Post {
       !v.reducedMotion && !v.noBlur && this.shut > 0 && this.move.lengthSq() - this.move.w ** 2 > 0.004;
     this.bloom.strength = ind ? 0.05 : 0.14 + dark * 0.16;
     this.bloom.threshold = ind ? 1.3 : 1.05 - dark * 0.2;
+    this.dof.enabled = dofU.uDof.value.y > 0.01;
+    glassU.uSeen.value = this.taa.a.texture;
+    glassU.uSeenOn.value = this.cut ? 0 : 1;
     const ex = this.R.toneMappingExposure;
     if (this.cut) this.eye.cut = 1;
     v.gain = this.eye.adapt(dt, ex, dark, !!ind);

@@ -1,9 +1,12 @@
 // Sun, sky colours, the hour of the day and the Himalaya on the horizon.
 
 import * as THREE from "three";
+import { HDRI } from "../render/eveningSky.js";
 import { wetU } from "../render/filmLook.js";
 import { HAZE } from "../render/fog.js";
+import { reliefMap } from "../render/reliefMap.js";
 import { clock, look, night } from "../render/sharedUniforms.js";
+import { shine } from "../vehicles/vehicleParts.js";
 import { C } from "./materials.js";
 import { TAU, clamp, lerp } from "./world.js";
 
@@ -35,6 +38,8 @@ export const Sky = {
       },
       uTw: { value: 1 },
       uCov: { value: 0 },
+      tRelief: { value: this.gfx.own(reliefMap()) },
+      uRelief: { value: this.gfx.fx.relief },
     });
     this.skyT.minFilter = this.skyT.magFilter = THREE.LinearFilter;
     const dome = (this.dome = new THREE.Mesh(
@@ -46,18 +51,21 @@ export const Sky = {
         uniforms: u,
         vertexShader:
           "varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-        fragmentShader: `varying vec3 d; uniform vec3 sunDir,top,hor,sunC; uniform float uNight,t,uMist,uTw,uCov,uClOn; uniform sampler2D uSky,uClT; uniform highp mat4 uClM;
+        fragmentShader: `varying vec3 d; uniform vec3 sunDir,top,hor,sunC; uniform float uNight,t,uMist,uTw,uCov,uClOn; uniform sampler2D uSky,uClT; uniform highp mat4 uClM; ${HDRI}
       float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);} float fb(vec2 p){float a=0.,s=.5;for(int i=0;i<5;i++){a+=s*n(p);p=mat2(1.62,1.18,-1.18,1.62)*p+7.;s*=.5;}return a;}
       void main(){ vec3 v=normalize(d); float y=max(v.y,0.); float mu=max(dot(v,sunDir),0.); vec3 c=mix(hor,top,pow(y,.5)); { float az=length(v.xz)*length(sunDir.xz); az=az>1e-4?acos(clamp(dot(v.xz,sunDir.xz)/az,-1.,1.))/3.14159:.5; vec3 s=texture2D(uSky,vec2(az*(23./24.)+.5/24.,sqrt(y)*(47./48.)+.5/48.)).rgb; c=mix(c,mix(s,hor,.45*exp(-y*16.)),uTw); } // real scattering of sunlight in air (scripts/textures/sky.py)
+      if(uHdr.x>.004) c=mix(c,hdri(tDusk,v,uHdr.w)*uHdr.z,uHdr.x*smoothstep(0.,.05,v.y)); // the photographed dusk, turned so that its sun is ours
       float cl=1.-uCov*uCov; c+=sunC*(pow(mu,1800.)*26.+pow(mu,220.)*.55+pow(mu,24.)*.3+pow(mu,5.)*.1)*(1.-uNight)*cl;
       if(v.y>.012){ vec2 p=v.xz/(v.y+.14); vec2 q=p*1.05+vec2(t*.0035,t*.0014); vec4 C3=vec4(0.); float a=0.,k=0.; if(uClOn>0.){ highp vec4 cp=uClM*vec4(v*50000.,0.); C3=textureLod(uClT,cp.xy/max(cp.w,1e-3)*.5+.5,0.)*uClOn; } if(uClOn<1.){ a=fb(q+fb(q*1.7)*.55); k=smoothstep(mix(.53,.2,uCov),mix(.74,.52,uCov),a)*(1.-uClOn); } vec2 sd=normalize(sunDir.xz+1e-4)*.16; float a2=fb(q+sd+fb((q+sd)*1.7)*.55), lit=clamp(.55+(a-a2)*4.2,0.,1.), th=smoothstep(.5,1.,a); vec3 sk=mix(hor,top,.45)*.8; vec3 cc=mix(sk*(1.-.25*th),mix(vec3(1.),sunC,.75)*(.55+.75*max(hor.r,.15)),lit*(1.-.55*th)*cl+.12)*mix(vec3(1.),vec3(.1,.115,.16),uNight)+sunC*(pow(mu,9.)*.9*(1.-th)+pow(mu,60.)*1.4*(1.-k))*(1.-uNight)*cl; c=mix(c,cc,k*mix(.86,.97,uCov)*smoothstep(.01,.16,v.y)); if(C3.a>0.) k=max(k,C3.a); float ci=smoothstep(.52,.9,fb(vec2(p.x*.5+p.y*.22,p.y*2.1)*.7+3.))*.25; c=mix(c,vec3(1.)*mix(1.,.08,uNight),ci*(1.-k)*cl*smoothstep(.05,.4,v.y)); vec2 gp=v.xz/(v.y+.4)*210.,g=floor(gp); float sr=h(g+3.),tw=.75+.25*sin(t*(2.+sr*5.)+sr*40.); c+=step(.9965,h(g))*uNight*(1.-k)*smoothstep(.42,.05,length(fract(gp)-.5-(vec2(h(g+1.),h(g+2.))-.5)*.3))*mix(vec3(1.,.86,.7),vec3(.8,.9,1.),h(g+5.))*(.25+1.1*sr*sr*sr)*tw; float m=dot(v,normalize(vec3(-.35,.62,.45))); c+=uNight*(smoothstep(.99955,.9997,m)*vec3(1.,.97,.88)*(.75+.25*n(v.xz*160.))+pow(max(m,0.),260.)*.18); c=c*(1.-C3.a)+C3.rgb; }
+      if(uHdr.y>.004) c=mix(c,hdri(tStorm,v,0.)*uHdr.z,uHdr.y*smoothstep(0.,.08,v.y));
       c=mix(c,hor,uMist*(1.-smoothstep(.0,.42,y))); gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
       }`,
       }),
     ));
-    dome.renderOrder = -9;
+    this.gfx.own(this.skyT);
+    this.gfx.ownMesh(dome).renderOrder = -9;
     dome.frustumCulled = false;
     this.bg.add(dome);
     this.hillG = new THREE.BufferGeometry();
@@ -66,17 +74,18 @@ export const Sky = {
       new THREE.ShaderMaterial({
         fog: false,
         uniforms: u,
-        vertexShader:
-          "attribute vec3 color; varying vec3 vc,vn,vw; void main(){vc=color;vn=normal;vec4 w=modelMatrix*vec4(position,1.);vw=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
-        fragmentShader: `varying vec3 vc,vn,vw; uniform vec3 sunDir,top,hor,sunC; uniform vec2 fogK; uniform float uNight; ${HAZE}
+        vertexShader: `attribute vec3 color; varying vec3 vc,vn,vw; varying float vFold; uniform sampler2D tRelief; uniform float uRelief;
+      void main(){ vc=color; vn=normal; vec4 w=modelMatrix*vec4(position,1.); float d=distance(w.xz,cameraPosition.xz),alt=w.y+d*d/14863000.; vFold=smoothstep(260.,1300.,alt); // the plain stays flat, the hills get crests and gullies
+        w.y+=(textureLod(tRelief,w.xz/7300.,0.).r*.65+textureLod(tRelief,w.xz/2100.,0.).r*.35-.55)*2.*uRelief*vFold*(1.+alt/4000.); vw=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+        fragmentShader: `varying vec3 vc,vn,vw; varying float vFold; uniform sampler2D tRelief; uniform vec3 sunDir,top,hor,sunC; uniform vec2 fogK; uniform float uNight; ${HAZE}
       float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-      void main(){ vec3 N=normalize(vn); float r=n(vw.xz*.0011)+.5*n(vw.xz*.0037)+.25*n(vw.xz*.011); N=normalize(N+vec3(n(vw.xz*.0021)-.5,0.,n(vw.xz*.0021+40.)-.5)*.8); float l=max(dot(N,sunDir),0.)*1.7+.3; float dist=distance(vw,cameraPosition),alt=vw.y+dist*dist/14863000.; vec3 c=vc*(.75+.4*r); float sn=smoothstep(4300.,5300.,alt+(r-.8)*900.-N.y*300.); c=mix(c,vec3(.93,.95,1.),sn); c*=l*mix(vec3(1.),sunC,.6)*mix(1.,.07,uNight); vec3 fc=mix(hor,mix(hor,top,.45),smoothstep(300.,5200.,alt)); c=hazeOf(c,fc,fogK.x,fogK.y,dist,vw.y,cameraPosition.y); c=mix(c,fc,1.-exp(-dist/95000.)); gl_FragColor=vec4(c,1.);
+      void main(){ vec3 N=normalize(vn); float r=n(vw.xz*.0011)+.5*n(vw.xz*.0037)+.25*n(vw.xz*.011); vec2 fall=(texture2D(tRelief,vw.xz/7300.).gb-.5)*1.1+(texture2D(tRelief,vw.xz/2100.).gb-.5)*.9+(texture2D(tRelief,vw.xz/610.).gb-.5)*.5; N=normalize(N-vec3(fall.x,0.,fall.y)*(.35+1.5*vFold)); float l=max(dot(N,sunDir),0.)*1.7+.3; float dist=distance(vw,cameraPosition),alt=vw.y+dist*dist/14863000.; vec3 c=vc*(.75+.4*r); float sn=smoothstep(4300.,5300.,alt+(r-.8)*900.-N.y*300.); c=mix(c,vec3(.93,.95,1.),sn); c*=l*mix(vec3(1.),sunC,.6)*mix(1.,.07,uNight); vec3 fc=mix(hor,mix(hor,top,.45),smoothstep(300.,5200.,alt)); c=hazeOf(c,fc,fogK.x,fogK.y,dist,vw.y,cameraPosition.y); c=mix(c,fc,1.-exp(-dist/95000.)); gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
       }`,
       }),
     );
-    this.hills.frustumCulled = false;
+    this.gfx.ownMesh(this.hills).frustumCulled = false;
     this.hills.renderOrder = -5;
     this.bg.add(this.hills);
     this.hx = 1e9;
@@ -86,7 +95,7 @@ export const Sky = {
     // the land beyond the loaded regions, out to the Himalaya, with the curve of the earth
     this.hx = x;
     this.hz = z;
-    const NA = 360,
+    const NA = this.gfx.fx.ridge,
       R = [
         4600, 5200, 5800, 6500, 7300, 8200, 9400, 11200, 13400, 16000, 19000, 22500, 26500, 31000, 36000, 42000, 48000,
         55000, 62000, 69000, 76000, 84000, 92000, 101000, 112000, 126000, 142000,
@@ -210,7 +219,7 @@ export const Sky = {
     }
     const S = this.scene;
     S.fog.color.copy(this.skyU.hor.value);
-    S.fog.near = lerp(2.1e-4, 1.1e-3, mist);
+    this.clearAir = S.fog.near = lerp(2.1e-4, 1.1e-3, mist); // the controller adds what the evening and the rain bring
     const up = dir.y > -0.01;
     this.sun.color.copy(up ? this.skyU.sunC.value : C("#8fa9d8"));
     this.sun.intensity = up
@@ -222,7 +231,7 @@ export const Sky = {
     this.hemi.groundColor.copy(C(look.pbr ? "#343646" : "#4a5064")).lerp(C("#8f8266"), d);
     if (look.pbr) {
       this.hemi.intensity *= lerp(0.62, 0.34, d);
-      S.environmentIntensity = lerp(0.85, 0.68, d);
+      S.environmentIntensity = lerp(0.85, 0.68, d) * (1 + 1.6 * (this.bolt || 0));
     } /* by day the sky picture gives most of the soft light; at night people between two lamps need more of it */
     wetU.uSkT.value.copy(this.skyU.top.value);
     wetU.uSkH.value.copy(this.skyU.hor.value);
@@ -237,7 +246,7 @@ export const Sky = {
     if (look.pbr && (this.envT === undefined || Math.abs(h - this.envT) > 0.4 || Math.abs(ov - this.envO) > 0.14)) {
       this.envT = h;
       this.envO = ov;
-      this.pm ||= new THREE.PMREMGenerator(this.renderer);
+      this.pm ||= this.gfx.own(new THREE.PMREMGenerator(this.renderer));
       const o = this.env,
         E = (this.envS ||= (() => {
           const s = new THREE.Scene(),
@@ -249,17 +258,23 @@ export const Sky = {
             new THREE.MeshBasicMaterial({ color: 0x6d6a50, fog: false }),
           );
           g.position.y = -4000;
-          s.add(m, g);
+          s.add(this.gfx.ownMesh(m), this.gfx.ownMesh(g));
           s.userData.g = g;
           return s;
         })());
       E.userData.g.material.color.copy(C("#101410")).lerp(C("#77735a"), d);
-      const cl = this.skyU.uClOn.value;
-      this.skyU.uClOn.value = 0;
+      const cl = this.skyU.uClOn.value,
+        { x: dusk, y: storm } = this.skyU.uHdr.value;
+      this.skyU.uClOn.value = this.skyU.uHdr.value.x = this.skyU.uHdr.value.y = 0;
       this.env = this.pm.fromScene(E, 0.02, 10, 300000);
       this.skyU.uClOn.value = cl;
-      S.environment = this.env.texture;
-      o?.dispose();
+      this.skyU.uHdr.value.x = dusk;
+      this.skyU.uHdr.value.y = storm;
+      this.gfx.drop(o);
+      this.gfx.own(this.env);
     }
+    const lit = this.gfx.sky.step(this.skyU, this.env?.texture, ov, this.gfx.rain, !!this.bolt);
+    if (look.pbr) S.environment = lit;
+    else if (lit) shine(lit, lerp(0.35, 0.8, d));
   },
 };

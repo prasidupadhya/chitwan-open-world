@@ -4,7 +4,10 @@
 // The method follows picture.js of Open City Streets by Rami Maalouf (MIT, see licenses): reduced samples built up over time, the copy with distances, metering by a mean of logarithms.
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
+import { DOF, dofU } from "./depthOfField.js";
 import { wetU } from "./filmLook.js";
+import { GRADE, gradeU } from "./grading.js";
+import { glassU } from "./windscreen.js";
 import { clamp } from "../world/world.js";
 
 const VS = "varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }",
@@ -204,16 +207,29 @@ void main(){ vec2 tx=1./vec2(textureSize(tP,0)); vec3 c=vec3(0.); for(int i=0;i<
         `varying vec2 vUv; uniform sampler2D t; vec3 wide(int l){ vec2 s=vec2(textureSize(t,l)),p=vUv*s-.5,c=floor(p),f=p-c,g=1.-f,a=g*g*g/6.,d=f*f*f/6.,b=2./3.-f*f*(1.-.5*f),k=a+b,u=1.-k; vec4 o=vec4(c-.5+b/k,c+1.5+d/u)/s.xyxy; float L=float(l); return k.y*(k.x*textureLod(t,o.xy,L).rgb+u.x*textureLod(t,o.zy,L).rgb)+u.y*(k.x*textureLod(t,o.xw,L).rgb+u.x*textureLod(t,o.zw,L).rgb); } void main(){ gl_FragColor=vec4(.45*wide(1)+.3*wide(2)+.15*wide(3)+.1*wide(4),1.); }`,
       ),
     );
-    // 5. sharpen what stands out, never past its neighbours; glow; exposure; film curve
+    // 5. sharpen what stands out, never past its neighbours; soft where the lens is not focused; glow; exposure; film curve; the colours of the evening
     this.f = new FullScreenQuad(
       mat(
-        { tP: null, tG: this.halo.texture, uR1: this.R1, uGlow: 0.05, uE: 1, uN: 0, toneMappingExposure: 1 },
-        `varying vec2 vUv; uniform sampler2D tP,tG; uniform vec2 uR1; uniform float uGlow,uE,uN;
+        {
+          tP: null,
+          tG: this.halo.texture,
+          uR1: this.R1,
+          uGlow: 0.05,
+          uE: 1,
+          uN: 0,
+          toneMappingExposure: 1,
+          tC: null,
+          tZ: rt.depthTexture,
+          uNF: this.nf,
+        },
+        `varying vec2 vUv; uniform sampler2D tP,tG,tC; uniform highp sampler2D tZ; uniform vec2 uR1; uniform float uGlow,uE,uN; ${FAR}${DOF}${GRADE}
 ${THREE.ShaderChunk.tonemapping_pars_fragment}
 ${TAME}
-void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod(tP,vUv+vec2(e.x,0.),0.).g,b=textureLod(tP,vUv-vec2(e.x,0.),0.).g,g=textureLod(tP,vUv+vec2(0.,e.y),0.).g,h=textureLod(tP,vUv-vec2(0.,e.y),0.).g,lo=min(min(a,b),min(g,h)),hi=max(max(a,b),max(g,h)),k=.6*lo/(hi+.002),s=c.g+k*(4.*c.g-a-b-g-h)*.5; c*=(clamp(s,min(lo,c.g),max(hi,c.g))+.002)/(c.g+.002); c=wild(c*c); c=mix(c,textureLod(tG,vUv,0.).rgb,uGlow); c=CustomToneMapping(c*uE); c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c)); gl_FragColor=vec4(c+(ign(gl_FragCoord.xy+uN*5.588)-.5)/255.,1.); }`,
+vec3 lens(vec3 c){ float z=textureLod(tZ,vUv,0.).r; z=z>=.99999?6e4:metres(z); float k=softness(z); if(k<.03) return c; float turn=ign(gl_FragCoord.xy)*6.283,W=0.,asp=uR1.y/uR1.x; vec3 s=vec3(0.); for(int i=0;i<10;i++){ float a=float(i)*2.39996+turn,r=sqrt((float(i)+.5)/10.)*k*uDof.z; vec4 t=textureLod(tC,vUv+vec2(cos(a)*asp,sin(a))*r,.5); float g=max(smoothstep(.02,.2,softness(t.a)),step(5e4,t.a)); g=max(g,.01); s+=min(t.rgb,vec3(16.))*g; W+=g; } return mix(c,s/W,smoothstep(.06,.42,k)); }
+void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod(tP,vUv+vec2(e.x,0.),0.).g,b=textureLod(tP,vUv-vec2(e.x,0.),0.).g,g=textureLod(tP,vUv+vec2(0.,e.y),0.).g,h=textureLod(tP,vUv-vec2(0.,e.y),0.).g,lo=min(min(a,b),min(g,h)),hi=max(max(a,b),max(g,h)),k=.6*lo/(hi+.002),s=c.g+k*(4.*c.g-a-b-g-h)*.5; c*=(clamp(s,min(lo,c.g),max(hi,c.g))+.002)/(c.g+.002); c=wild(c*c); if(uDof.y>.01) c=lens(c); c=mix(c,textureLod(tG,vUv,0.).rgb,uGlow); c=CustomToneMapping(c*uE); c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c)); c=grade(c); gl_FragColor=vec4(c+(ign(gl_FragCoord.xy+uN*5.588)-.5)/255.,1.); }`,
       ),
     );
+    Object.assign(this.f.material.uniforms, dofU, gradeU); // shared with the controller
   }
   size(w, h) {
     this.w = w;
@@ -232,8 +248,8 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
       q.dispose();
     }
     this.eye.dispose();
-    wetU.uLast.value = null;
-    wetU.uLastOn.value = 0;
+    wetU.uLast.value = glassU.uSeen.value = null;
+    wetU.uLastOn.value = glassU.uSeenOn.value = 0;
   }
   fit() {
     const s = this.share * this.scale,
@@ -298,6 +314,7 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
     // the mirror of the wet road reads the copy of a picture or two ago
     wetU.uLastOn.value = this.hasCopy && !this.cut && !ind ? 1 : 0;
     if (this.cut) this.hasCopy = 0;
+    glassU.uSeenOn.value = wetU.uLastOn.value;
     R.setRenderTarget(this.world.rt);
     v.draw();
     c.clearViewOffset();
@@ -333,7 +350,7 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
       this.copyM.copy(VP);
       this.hasCopy = 1;
       const t = this.copy[n].textures[0];
-      wetU.uLast.value = t;
+      wetU.uLast.value = glassU.uSeen.value = t;
       wetU.uLastM.value.copy(VP);
       this.h.material.uniforms.t.value = t;
       R.setRenderTarget(this.halo);
@@ -344,6 +361,7 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
       ex = R.toneMappingExposure;
     v.gain = this.eye.adapt(dt, ex, dark, !!ind);
     F.tP.value = this.hist[k].texture;
+    F.tC.value = this.copy[this.ci].textures[0];
     F.uE.value = v.gain;
     F.toneMappingExposure.value = ex;
     F.uGlow.value = ind ? 0.03 : 0.045 + 0.05 * dark;
