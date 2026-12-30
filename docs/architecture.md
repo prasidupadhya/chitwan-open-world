@@ -24,6 +24,8 @@
 
 `Game` is large, so its methods are in topic files that are joined with `Object.assign(Game.prototype, …)` at the end of `game.js`: `player`, `fighting`, `police`, `effects`, `camera`, `ballistics`, `traffic`, `driving`, `townspeople`, `wildlife`, `boats`, `companion`. In those files `this` is the game.
 
+Some things keep their own state and get one `step()` a frame from `Game`: `g.patrol` (traffic police, `trafficPolice.js`), `g.rides` (passengers), `g.close` (close calls), `g.today` (tasks of the day), `g.events` and `g.stalls`.
+
 ## The picture of a rainy evening
 
 `render/graphicsBudgetController.js` (`VIEW.gfx`) decides everything about it. It knows the preset (`QualityPreset`: `Low`, `Medium` or `High`), `wetness` and `rain` from 0 to 1, and `storm`. `world/weather.js` tells it what falls from the sky, everything else only asks it. What a preset may cost is in `render/qualityPresets.js`: `BUDGET` holds the hard limits, `EFFECTS` and `LEVELS` the amounts inside them. Eco and Low on the start screen are the preset Low, High and Ultra are High.
@@ -100,14 +102,15 @@ When you work on a file, replacing a short name with a clear one is welcome.
 
 ## How to add …
 
-| …                | Do this                                                                                                                                                                |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a line of speech | Add it to `people/lines.js`. Without a recording the text is still shown. Recording needs an ElevenLabs key: `scripts/voices/record.py`, then `pack_voices.py`         |
-| a dish           | `gameplay/dishes.js`, its look in `models/plates.js`, who sells it in `gameplay/restaurantMenus.js`                                                                    |
-| a vehicle        | A row in `vehicles/vehicleData.js`, its body in `vehicles/makeVehicle.js`, its weight and engine in `vehicles/physics.js`, and a check in `tests/unit/physics.test.js` |
-| an animal        | A row in `animals/speciesData.js`, its body in `animals/species.js`, how it walks in `animals/animalPoses.js`                                                          |
-| a job            | `gameplay/moreJobs.js`: copy a short one. Play it to the end in `tests/e2e/more-jobs.spec.js`                                                                          |
-| a sound          | The file into `public/audio`, a row in `audio/soundList.js`, and its author in `CREDITS.md`                                                                            |
+| …                 | Do this                                                                                                                                                                |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a line of speech  | Add it to `people/lines.js`. Without a recording the text is still shown. Recording needs an ElevenLabs key: `scripts/voices/record.py`, then `pack_voices.py`         |
+| a dish            | `gameplay/dishes.js`, its look in `models/plates.js`, who sells it in `gameplay/restaurantMenus.js`                                                                    |
+| a vehicle         | A row in `vehicles/vehicleData.js`, its body in `vehicles/makeVehicle.js`, its weight and engine in `vehicles/physics.js`, and a check in `tests/unit/physics.test.js` |
+| an animal         | A row in `animals/speciesData.js`, its body in `animals/species.js`, how it walks in `animals/animalPoses.js`                                                          |
+| a job             | `gameplay/moreJobs.js`: copy a short one. Play it to the end in `tests/e2e/more-jobs.spec.js`                                                                          |
+| a task of the day | A row in `TASKS` in `gameplay/today.js`, and `g.today.did("name")` where it happens                                                                                    |
+| a sound           | The file into `public/audio`, a row in `audio/soundList.js`, and its author in `CREDITS.md`                                                                            |
 
 ## Trying things out
 

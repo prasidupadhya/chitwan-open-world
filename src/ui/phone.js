@@ -6,6 +6,7 @@ import { LANDMARKS } from "../gameplay/missions.js";
 import { FEED, NEWS, PEOPLE, POSTS, REPLY, VIDEOS, WIKI } from "./phoneContent.js";
 import { hyp } from "../world/world.js";
 import { searchPlaces } from "./placeSearch.js";
+import { TASKS } from "../gameplay/today.js";
 
 const $ = (i) => document.getElementById(i),
   any = (a) => a[(Math.random() * a.length) | 0],
@@ -42,6 +43,7 @@ const I = {
   swap: "M7 7h11l-3-3 1.500-1.500L22 8l-5.500 5.500L15 12l3-3H7zm10 10H6l3 3-1.500 1.500L2 16l5.500-5.500L9 12l-3 3h11z",
   people:
     "M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a3.500 3.500 0 1 0 0-7v7zM1 20c0-4 3-7 7-7s7 3 7 7zm15 0h7c0-4-3-6.500-7-6.500 1 2 1.500 4 0 6.500z",
+  work: "M9 4h6v3h6v13H3V7h6zm2 3h2V6h-2zM3 12h18v2H3z",
   back: "M15 4l-8 8 8 8 1.500-1.500L10 12l6.500-6.500z",
   send: "M3 20l18-8L3 4v6l12 2-12 2z",
   plus: "M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z",
@@ -152,6 +154,7 @@ export class Phone {
         ["camera", "Camera", "cam", "#4a4f57,#7b838e"],
         ["map", "Map", "pin", "#0f8b8d,#35b8a6"],
         ["khoj", "Khoj", "globe", "#5b46c9,#8571e6"],
+        ["work", "Kaam", "work", "#b4531c,#e58a3a"],
         ["pay", "Sajilo Pay", "pay", "#1e8e3e,#5bb974"],
         ["taxi", "Tuk Tuk", "car", "#c98a00,#ffc93c"],
         ["radio", "Radio", "note", "#a83279,#d38312"],
@@ -690,6 +693,71 @@ export class Phone {
               ),
             )
         : h("p", { class: "pad" }, "Nothing yet. Jobs pay into this account."),
+    ];
+  }
+  // everything that earns money: the tasks of the day, passengers and all jobs
+  a_work() {
+    const g = this.g,
+      { today, rides, ms, ui } = g,
+      job = (d) => {
+        const best = ms.best[d.id]?.t,
+          km = hyp(d.at[0] - g.p.x, d.at[1] - g.p.z) / 1000;
+        return h(
+          "button",
+          {
+            class: "vid",
+            onclick: () => {
+              ui.setWay([...d.at], d.n);
+              this.close();
+              ui.toast(`${d.n} is marked. Step into the orange ring to start.`);
+            },
+          },
+          h(
+            "span",
+            {},
+            h("b", {}, `${ms.done.has(d.id) ? "✓ " : ""}${d.n}`),
+            h("small", {}, d.d),
+            h("small", {}, `${rs(d.pay)} · ${km.toFixed(1)} km${best ? ` · best ${Math.round(best)} s` : ""}`),
+          ),
+        );
+      },
+      far = (d) => hyp(d.at[0] - g.p.x, d.at[1] - g.p.z) + (ms.done.has(d.id) ? 1e6 : 0);
+    return [
+      this.bar("Kaam"),
+      h("p", { class: "pad" }, h("b", {}, "Today")),
+      ...today.list.map((t) => {
+        const [text, goal] = TASKS[t.id];
+        return h(
+          "div",
+          { class: "led" },
+          h("span", {}, `${today.done(t) ? "✓ " : ""}${text}`),
+          h("b", {}, today.done(t) ? "Done" : goal > 99 ? `${Math.floor((t.n / goal) * 100)}%` : `${t.n}/${goal}`),
+        );
+      }),
+      h("p", { class: "pad" }, `${rs(3000)} for each, and ${rs(10000)} more for all three.`),
+      h("p", { class: "pad" }, h("b", {}, "Passengers")),
+      h(
+        "p",
+        { class: "pad" },
+        "Each ride pays more than the last. Take the money when you like: an accident or a late arrival, and the pot is gone.",
+      ),
+      h(
+        "div",
+        { class: "pad" },
+        h(
+          "button",
+          {
+            class: "main",
+            onclick: () => {
+              this.close();
+              rides.on ? rides.cash() : rides.start();
+            },
+          },
+          rides.on ? `Stop driving${rides.pot ? `, take ${rs(rides.pot)}` : ""}` : "Drive passengers",
+        ),
+      ),
+      h("p", { class: "pad" }, h("b", {}, `Jobs, ${ms.done.size} of ${ms.defs.length} passed`)),
+      ...[...ms.defs].sort((a, b) => far(a) - far(b)).map(job),
     ];
   }
   a_taxi() {

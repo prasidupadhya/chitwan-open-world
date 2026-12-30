@@ -765,6 +765,7 @@ export class Talk {
     document.body.classList.remove("talking");
     if (o) {
       o.m.userData.look = null;
+      if (!o.met && !o.duty) this.g.today.did("talk");
       o.met = 1;
       o.talk = 0;
       o.pause = 1;

@@ -8,6 +8,7 @@ An open-world 3D game on the **real map** of Bharatpur, Sauraha and the nearest 
 - Two characters, over 1,900 lines of spoken Nepali with English underneath, and people who answer
 - Cars, jeeps, motorbikes, buses, boats and jet skis with real weights, engines, speed-sensitive steering and tyres
 - 74 rhinos, tigers, elephants and 18 more kinds of animal
+- Jobs, passengers, three tasks a day and races against the ghost of your best run; traffic police who stop you when you drive recklessly
 - Wet roads that mirror the town, rooms behind the windows, clouds with depth, and readable night lighting
 - Five graphics presets (Eco, Low, Medium, High, Ultra) plus full Android and iOS mobile touch support
 
@@ -35,7 +36,7 @@ Open http://localhost:8000. The page reloads when you save a file.
 | `npm run build`          | The finished game in `dist/`, for any static web host. It also starts offline after the first visit |
 | `npm start`              | Builds the finished game and opens it                                                               |
 | `npm test`               | Quick tests without a browser: vehicle physics, map, files, page                                    |
-| `npm run test:e2e`       | Plays the real game in a browser, 25 topics                                                         |
+| `npm run test:e2e`       | Plays the real game in a browser, 31 topics                                                         |
 | `npm run check`          | Lint, format, quick tests and build: run it before you send a change                                |
 | `npm run film -- places` | Takes pictures in the running game                                                                  |
 | `npm run bench`          | Memory, work per frame and drawing load                                                             |

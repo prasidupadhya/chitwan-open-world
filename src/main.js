@@ -119,6 +119,8 @@ const snap = () =>
         money: g.p.money,
         time: g.time,
         done: [...ms.done],
+        best: ms.best,
+        today: g.today.saved(),
         found: [...ms.found],
         garage: g.home?.saved(),
         wardrobe: g.places.saved(),
@@ -212,6 +214,7 @@ async function boot(hot) {
   view.garage = save.garage;
   view.wardrobe = save.wardrobe;
   view.phone = save.phone;
+  view.today = save.today;
   view.friends = save.friends;
   g = new Game(w, view, ui);
   ms = g.ms = new Missions(g, ui, save);
@@ -490,7 +493,7 @@ function play() {
     ui.toast(
       touch
         ? "Left side to move, right side to look. Orange rings are jobs."
-        : "E does things, C talks to people, P is your phone, M is the map. Orange rings are jobs.",
+        : "E does things, C talks to people, P is your phone with your tasks, M is the map. Orange rings are jobs.",
     );
   }
 }

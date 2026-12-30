@@ -425,6 +425,7 @@ export class Stalls {
       -L.reduce((a, f) => a + f.c, L.guest ? L.guest.c : 0),
       L.length > 1 || L.guest ? "Street food" : L[0].n.split(",")[0],
     );
+    g.today.did("food");
     p.yaw = s.ry + Math.PI;
     p.sp = 0;
     p.pose = "stand";

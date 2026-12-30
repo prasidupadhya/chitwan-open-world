@@ -222,6 +222,7 @@ export const Player = {
   use() {
     if (this.climbOut()) return;
     const p = this.p;
+    if (this.ms?.again && p.mode !== "dead" && !p.down && !p.up) return void this.ms.retry();
     if (
       p.mode === "dead" ||
       p.down ||
@@ -866,6 +867,7 @@ export const Player = {
   prompt() {
     if (this.p.pose || this.p.talk) return "";
     if (this.ledge()) return "Climb out";
+    if (this.ms?.again && this.p.mode !== "dead") return `Try again: ${this.ms.again.d.n}`;
     const hm =
       (!this.places.room &&
         (this.events.prompt() || this.stalls.prompt() || this.fires.prompt() || this.park.prompt())) ||

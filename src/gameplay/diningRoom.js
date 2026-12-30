@@ -279,6 +279,7 @@ export const DiningRoom = {
     const gq = R.guest,
       gf = gq && L.guest;
     g.pay(-L.reduce((a, f) => a + f.c, gf ? gf.c : 0), L.length > 1 || gf ? "Meal" : L[0].n.split(",")[0]);
+    g.today.did("food");
     R.busy = 1;
     const sit = () => {
       if (this.room !== R) {

@@ -1,10 +1,22 @@
 // Jobs and landmarks. Coordinates are real places converted from lat/lon with the projection in docs/map-format.md (x east, z south).
 import * as THREE from "three";
 import { audio } from "../audio/audio.js";
+import { Ghost } from "./ghost.js";
 import { MORE } from "./moreJobs.js";
 import { PLACES } from "./nationalPark.js";
 import { JOBS } from "./parkJobs.js";
 import { clamp, hyp } from "../world/world.js";
+
+const GHOSTS = new Set(["gp", "momo", "slalom"]), // the way is the same every time, so your best run can race you
+  secs = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+
+/** One of these after a job you had not passed before. */
+export const REWARDS = [
+  { n: "More money", sub: "40% on top, now", take: (m, d) => m.g.pay(Math.round(d.pay * 0.4), "Bonus") },
+  { n: "More time", sub: "30 seconds more in your next job against the clock", take: (m) => (m.spare = 30) },
+  { n: "Double or nothing", sub: "Your next job pays double, but only at the first try", take: (m) => (m.double = 2) },
+  { n: "Good luck", sub: "The next surprise in the street pays double", take: (m) => (m.g.events.luck = 2) },
+];
 
 export const LANDMARKS = [
   ["Narayani Bridge", -560, -1105, "The 1981 bridge to Gaindakot, about 420 m long."],
@@ -32,6 +44,10 @@ const L = Object.fromEntries(LANDMARKS.map((l) => [l[0], [l[1], l[2]]]));
 export class Missions {
   constructor(g, ui, save) {
     Object.assign(this, { g, ui, done: new Set(save.done || []), found: new Set(save.found || []), cur: null });
+    this.best = save.best || {}; // of the races: time and way
+    this.fails = {};
+    this.spare = 0; // seconds won for the next job against the clock
+    this.double = 1;
     const { w } = g;
     this.snap = ([x, z], k = 4) => {
       const q = w.nearestRoad(x, z, k, 2);
@@ -508,6 +524,9 @@ export class Missions {
   }
   start(d) {
     this.cur = d;
+    this.again = null;
+    this.T = 0;
+    this.help = 1 + 0.15 * Math.min(3, this.fails[d.id] || 0); // it gets a little easier when it does not work out
     this.pool = 0;
     this.clean = null;
     this.gen = d.run(this);
@@ -519,33 +538,120 @@ export class Missions {
     const r = this.gen.next();
     if (r.done) return this.finish();
     this.s = r.value;
-    this.left = this.s.time;
-    if (this.s.add) this.pool += this.s.add;
+    this.left = this.s.time * this.help;
+    if (this.s.add) this.pool += this.s.add * this.help;
+    if (this.spare && (this.s.time || this.s.add)) {
+      this.s.time ? (this.left += this.spare) : (this.pool += this.spare);
+      this.ui.toast(`${this.spare} seconds more, as you wished.`);
+      this.spare = 0;
+    }
+    if (GHOSTS.has(this.cur.id) && (this.s.time || this.s.add))
+      this.ghost ||= new Ghost(this.g, this.best[this.cur.id]);
     this.routeT = 0;
   }
   finish() {
     const d = this.cur;
     this.clean?.();
     this.cur = this.s = null;
+    const first = !this.done.has(d.id);
     this.done.add(d.id);
-    this.g.pay(d.pay, d.n);
-    this.ui.big("PASSED", d.n);
+    this.fails[d.id] = 0;
+    this.g.pay(d.pay * this.double, this.double > 1 ? `${d.n}, double` : d.n);
+    this.double = 1;
+    this.g.today.did("job");
+    this.ui.big("PASSED", this.time(d));
     audio.sting(true);
     setTimeout(() => this.g.talk?.line(null, "win"), 1500);
     setTimeout(() => this.ui.big(""), 2800);
+    if (first && !this.ui.instant) setTimeout(() => this.reward(d), 3000);
     this.ui.save?.();
+  }
+  // how long it took, against your best
+  time(d) {
+    const { ghost } = this;
+    if (!ghost) return d.n;
+    const was = this.best[d.id]?.t;
+    this.best[d.id] = ghost.end();
+    this.ghost = null;
+    return `${d.n}  ${secs(ghost.t)}  ${!was ? "" : ghost.t < was ? `New best, ${(was - ghost.t).toFixed(1)} s faster` : `Best ${secs(was)}`}`;
+  }
+  reward(d) {
+    const { g } = this,
+      L = [...REWARDS].sort(() => Math.random() - 0.5).slice(0, 3);
+    if (this.cur || g.p.mode === "dead" || g.talk.o || g.phone.on) return L[0].take(this, d);
+    this.ui.menu("Pick one", `${d.n} is done for the first time. Choose your bonus.`, L, (i) => L[i].take(this, d));
+  }
+  // so close: what was missing
+  missing() {
+    const { s, g } = this,
+      done = s?.prog?.();
+    if (done > 0.5) return ` You were ${Math.floor(done * 100)}% there.`;
+    const d = s?.at && hyp(g.p.x - s.at[0], g.p.z - s.at[1]);
+    return d && d < 250 ? ` Only ${Math.ceil(d)} m to go!` : "";
+  }
+  /** Straight back to the start of the job, with the same vehicle. */
+  retry() {
+    const { g, ui } = this,
+      { d, v } = this.again,
+      { p } = g;
+    this.again = null;
+    const go = async () => {
+      try {
+        const [x, z] = d.at;
+        await g.w.ensure(x, z);
+        if (p.veh) g.exit();
+        if (p.mount) g.dismount();
+        Object.assign(p, { x, z, y: g.w.surface(x, z), vy: 0, kx: 0, kz: 0, hp: Math.max(p.hp, 60) });
+        g.nr = null;
+        const q = v && !v.s.boat && g.w.nearestRoad(x, z, 4);
+        if (q && !v.sunk) {
+          if (v.dead) g.enter(g.addVehicle(v.k, q.x, q.z, Math.atan2(q.dx, q.dz), undefined, v.sd));
+          else {
+            Object.assign(v, {
+              x: q.x,
+              z: q.z,
+              y: g.w.surface(q.x, q.z),
+              yaw: Math.atan2(q.dx, q.dz),
+              v: 0,
+              kx: 0,
+              kz: 0,
+            });
+            v.hp = Math.max(v.hp, v.s.hp * 0.6);
+            g.enter(v);
+          }
+        }
+        d.in = 1;
+        this.start(d);
+      } finally {
+        ui.fade(false);
+      }
+    };
+    ui.fade(true);
+    return ui.instant ? go() : new Promise((r) => setTimeout(() => r(go()), 350));
   }
   fail(why) {
     if (!this.cur) return;
     this.clean?.();
-    const d = this.cur;
+    const d = this.cur,
+      so = this.missing();
+    this.ghost?.end();
+    this.ghost = null;
     this.cur = this.s = null;
-    this.ui.toast(`${d.n} failed. ${why}`);
+    this.double = 1;
+    this.fails[d.id] = (this.fails[d.id] || 0) + 1;
+    this.again = { d, v: this.v, t: 14 };
+    this.ui.toast(`${d.n} failed. ${why}${so}`);
     audio.play("bad");
   }
   update(dt) {
     const g = this.g,
       p = g.p;
+    if (this.again && p.mode !== "dead" && (this.again.t -= dt) <= 0) this.again = null;
+    if (this.cur) {
+      this.v = p.veh || (this.T ? this.v : null);
+      this.T += dt;
+      this.ghost?.step(dt);
+    }
     for (const d of this.defs) {
       const near = hyp(p.x - d.at[0], p.z - d.at[1]) < 500;
       d.mesh.visible = !this.cur && near;
@@ -578,6 +684,7 @@ export class Missions {
       if (!this.found.has(l[0]) && hyp(p.x - l[1], p.z - l[2]) < 42) {
         this.found.add(l[0]);
         g.pay(2000, l[0]);
+        g.today.did("place");
         this.ui.toast(`Found ${l[0]} (${this.found.size}/${LANDMARKS.length}). ${l[3]}`);
         this.ui.save?.();
       }

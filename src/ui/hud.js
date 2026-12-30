@@ -358,7 +358,7 @@ export class UI {
         $("cross").classList.toggle("hit", !!g.mark && g.p.aim > 0);
       }
       if (q) text("ptext", q);
-      const M = ms.hud();
+      const M = ms.hud() || g.rides.hud() || g.close.hud();
       $("job").classList.toggle("on", !!M);
       if (M) {
         text("jobn", M.n);
