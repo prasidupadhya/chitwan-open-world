@@ -547,7 +547,7 @@ function w_ok(dt) {
     view.rush = 1;
     g.ty = undefined;
     g.cs = null;
-    p.mesh.position.set(p.x, p.y, p.z);
+    if (!p.veh) p.mesh.position.set(p.x, p.y, p.z); // in a vehicle the seat keeps its place
     g.camera(dt);
     view.update(p.x, p.z, dt);
     if (!view.settled() && wait > 0) return false;
