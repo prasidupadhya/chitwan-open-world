@@ -277,6 +277,7 @@ async function boot(hot) {
   window.claude?.hot?.snapshot?.(snap);
   if (R.extensions.has("KHR_parallel_shader_compile"))
     try {
+      view.gfx.sky.filter(); // its light is part of every program
       view.setTime(g.time);
       g.camera(0.016);
       view.update(g.p.x, g.p.z, 0.016);
