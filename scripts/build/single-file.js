@@ -68,6 +68,10 @@ const handOut = `(() => {
 
 const page = read("index.html")
   .toString()
+  .replace(/<link rel="manifest"[^>]*>\s*/, "")
+  .replace(/(src|href)="\.\/(brand\/[^"]+)"/g, (_, attribute, name) => {
+    return `${attribute}="data:${TYPES[path.extname(name)]};base64,${read(name).toString("base64")}"`;
+  })
   .replace(/<link rel="modulepreload"[^>]*>\s*/g, "")
   .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${css}</style>`)
   .replace(/<script type="module"[^>]*><\/script>\s*/, "")
@@ -75,7 +79,8 @@ const page = read("index.html")
     "</body>",
     () => `${files.join("\n")}\n<script>${handOut}</script>\n<script type="module">${js}</script>\n</body>`,
   );
-if (!page.includes("globalThis.EMBED") || /(src|href)="\.\/assets/.test(page)) throw Error("The page has changed");
+if (!page.includes("globalThis.EMBED") || /(src|href)="\.\/(assets|brand)/.test(page))
+  throw Error("The page has changed");
 fs.writeFileSync(path.join(OUT, "chitwan.html"), page);
 fs.rmSync(PARTS, { recursive: true });
 console.log(`dist-single/chitwan.html: ${inside.length} files inside, ${(page.length / 1e6).toFixed(0)} MB`);

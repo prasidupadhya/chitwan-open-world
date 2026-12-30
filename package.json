@@ -1,7 +1,7 @@
 {
   "name": "chitwan-open-world",
   "version": "18.0.0",
-  "description": "An open-world 3D game on the real map of Bharatpur and Sauraha, Nepal. Runs in the browser.",
+  "description": "Chitwan Street Heat: an open-world 3D game on the real map of Bharatpur and Sauraha, Nepal. Runs in the browser.",
   "license": "MIT",
   "private": true,
   "type": "module",

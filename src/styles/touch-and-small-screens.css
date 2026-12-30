@@ -394,10 +394,6 @@
   .pick small {
     font-size: 12px;
   }
-  h1 {
-    font-size: clamp(36px, 9dvh, 52px) !important;
-    margin: 4px 0 2px !important;
-  }
   .sub {
     font-size: 14px !important;
     margin-bottom: 8px !important;
@@ -447,9 +443,6 @@
 }
 
 @media (max-height: 560px) {
-  h1 {
-    font-size: 54px;
-  }
   .keys {
     margin: 10px 0 4px;
   }
@@ -459,10 +452,6 @@
 }
 
 @media (max-height: 800px) {
-  h1 {
-    font-size: clamp(42px, 8dvh, 72px) !important;
-    margin: 8px 0 0 !important;
-  }
   .sub {
     font-size: clamp(15px, 2.2vw, 17px) !important;
     margin-bottom: 10px !important;

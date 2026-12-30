@@ -22,6 +22,7 @@
 }
 .weave {
   margin-top: auto;
+  margin-bottom: 12px;
   flex: none;
   height: 16px;
   width: min(560px, 100%);
@@ -30,15 +31,20 @@
     conic-gradient(from 45deg, #111 25%, #0000 0 50%, #111 0 75%, #0000 0) 8px 0/16px 16px,
     var(--cream);
 }
+/* The logo is there while the game loads. It has a strip of its own. */
+.weave:has(~ #load:not([hidden])) {
+  height: 0;
+}
+h1:has(~ #load[hidden]) {
+  display: none;
+}
 h1 {
-  font:
-    400 clamp(52px, 10vw, 128px)/0.92 "Yatra One",
-    Mukta,
-    serif;
-  margin: 14px 0 4px;
-  color: var(--mari);
-  letter-spacing: -0.01em;
-  text-shadow: 0 4px 0 #0006;
+  flex: none;
+  margin: 0 0 10px;
+}
+h1 img {
+  display: block;
+  width: min(100%, 90dvh, 760px);
 }
 .sub {
   font-size: clamp(18px, 2.2vw, 25px);
@@ -248,7 +254,6 @@ details a {
 #title.h {
   background: rgba(6, 28, 26, 0.9);
 }
-#title.h .sub,
-#title.h h1 {
+#title.h .sub {
   display: none;
 }

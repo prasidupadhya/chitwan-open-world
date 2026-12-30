@@ -11,5 +11,6 @@ It does **not** cover the files in `public/`. They come from many people under t
 | `public/audio/sounds.*`            | CC0, CC BY and, for some clips, CC BY-NC: **non-commercial only**                                                                                                                                                         |
 | `public/audio/music`               | Written for this game, played with recorded instruments: see `CREDITS.md`                                                                                                                                                 |
 | `public/models`, `public/textures` | People and materials from CC0 sources, vehicles and rooms made for this game                                                                                                                                              |
+| `public/brand`                     | The name and logo of this game, made from its own characters and motorbike. Please use another name and logo for your own version                                                                                         |
 
 So the code may be used for anything, but **the game as a whole may not be sold** while the non-commercial parts are in it. `CREDITS.md` names everybody and says what to replace.

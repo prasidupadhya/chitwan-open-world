@@ -1,4 +1,6 @@
-# Chitwan open world
+# Chitwan Street Heat
+
+[<img src="public/brand/logo.webp" alt="Chitwan Street Heat" width="560">](https://chitwan.app/)
 
 An open-world 3D game on the **real map** of Bharatpur, Sauraha and the nearest part of Chitwan National Park in Nepal. It runs in the browser.
 
