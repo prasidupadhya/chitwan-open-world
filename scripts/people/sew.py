@@ -703,6 +703,97 @@ class Person(Look):
             s.tube(B, np.eye(len(GB))[np.full(56, 2)], s.solid(brimc := getattr(s, "brimc", "#0e1628")), 0.4)
         return G
 
+    def crown(s, rows, tex, tilt=(0, 0)):  # a hat from rings around the head. rows: (height, width, to the side)
+        hd = s.P[WT[:, 2] > 0.99]
+        y0 = s.h("eye.L")[1] + 0.048
+        base = s.rings([y0 + 0.012], 0.01, hd, 28)[0]
+        c = base.mean(0)
+        G = []
+        for y, k, x in rows:
+            g = c + (base - c) * [k, 1, k] + [x, 0, 0]
+            g[:, 1] = y0 + y + (g[:, 0] * tilt[0] + (g[:, 2] - c[2]) * tilt[1]) * min(1, y / 0.04)
+            G.append(g)
+        W = np.zeros((len(G) * 28, len(GB)))
+        W[:, 2] = 1
+        s.tube(np.array(G), W, tex, 1.3)
+        s.hair.keep(s.hair.P[s.hair.F][..., 1].max(1) < y0 + 0.034)
+        s.gone |= (WT[:, 2] > 0.9) & (s.P[:, 1] > y0 + 0.008)
+        return base + [0, y0 - base[0, 1], 0], c
+
+    def badge(s, at, nrm, R, col="#d9b04a"):
+        s.ring(at, nrm, R * 0.5, R * 0.5, col, 12, 6)
+
+    def visor(s, base, c, out, drop, col):
+        f = np.clip((base[:, 2] - c[2]) / (base[:, 2].max() - c[2]), 0, 1) ** 0.6
+        edge = base + np.stack([(base[:, 0] - c[0]) * 0.1 * f, -drop * f, out * f], 1)
+        for B in ((base, edge), (edge - [0, 0.003, 0], base - [0, 0.003, 0])):
+            s.tube(np.array(B), np.eye(len(GB))[np.full(56, 2)], s.solid(col), 0.4)
+
+    def field_cap(s, col):
+        base, c = s.crown(
+            [(-0.004, 1.0, 0), (0.05, 1.02, 0), (0.066, 0.98, 0), (0.074, 0.8, 0), (0.077, 0.02, 0)], cloth(col), (0, -0.1)
+        )
+        s.visor(base, c, 0.06, 0.03, col)
+
+    def front(s, ys, wide, off, tex, bow=0.0):  # a strip of cloth down the middle of the chest
+        used = np.unique(H.FV)
+        b = s.P[used][(WT[used][:, 1] + WT[used][:, 0] + WT[used][:, 2] > 0.6) & (s.P[used][:, 2] > 0)]
+        cols, G = np.linspace(-1, 1, 7), []
+        z = np.array([b[(np.abs(b[:, 1] - y) < 0.02) & (np.abs(b[:, 0]) < 0.03)][:, 2].max() for y in ys])
+        for _ in range(3):
+            z[1:-1] = np.maximum(z[1:-1], (z[:-2] + z[2:]) / 2)  # it hangs, it does not cling
+        for y, w, q in zip(ys, wide, z):
+            G.append([[k * w, y, q + off - bow * k * k * w] for k in cols])
+        G = np.array(G)
+        m, n = G.shape[:2]
+        i, j = (v.ravel() for v in np.meshgrid(np.arange(m - 1), np.arange(n - 1), indexing="ij"))
+        F_ = np.stack([i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1], 1)
+        U_ = np.stack([np.tile(np.linspace(0, 1, n), m), np.repeat(np.linspace(1, 0, m), n)], 1)
+        from scipy.spatial import cKDTree
+
+        W = WT[used[cKDTree(s.P[used]).query(G.reshape(-1, 3))[1]]].copy()
+        W[:, 1] += W[:, 3:7].sum(1)
+        W[:, 3:7] = 0
+        s.add(Piece(G.reshape(-1, 3), F_, U_, F_, W, None, "sewn"), tex, 1)
+
+    def peaked(s, top="#eef0f0", band="#111318"):  # the white cap of the traffic police
+        base, c = s.crown([(-0.002, 1.0, 0), (0.034, 1.02, 0)], s.solid(band))
+        s.crown(
+            [(0.03, 1.03, 0), (0.056, 1.2, 0), (0.066, 1.23, 0), (0.078, 1.12, 0), (0.084, 0.6, 0), (0.085, 0.02, 0)],
+            cloth(top),
+            (0, 0.16),
+        )
+        s.visor(base, c, 0.052, 0.026, band)
+        s.badge([0, base[0, 1] + 0.048, base[:, 2].max() + 0.02], [0, 0.1, 1], 0.013)
+
+    def beret(s, col="#6a1a2c"):
+        base, c = s.crown([(-0.004, 1.0, 0), (0.012, 1.02, 0)], s.solid("#1a0d12"))
+        s.crown(
+            [
+                (0.01, 1.03, 0),
+                (0.036, 1.17, -0.008),
+                (0.05, 1.18, -0.014),
+                (0.064, 1.02, -0.014),
+                (0.072, 0.55, -0.01),
+                (0.074, 0.02, -0.01),
+            ],
+            cloth(col),
+            (0.22, 0.05),
+        )
+        s.badge([0.03, base[0, 1] + 0.032, base[:, 2].max() + 0.004], [0.25, 0.1, 1], 0.012)
+
+
+def marks(*L):  # several paints at once: (colour, mask), the last one lies on top
+    def fn(x, y, z):
+        c, k = np.zeros((*x.shape, 3), np.float32), np.zeros(x.shape, np.float32)
+        for col, m in L:
+            m = np.clip(m(x, y, z), 0, 1).astype(np.float32)
+            c = c * (1 - m[..., None]) + hexr(col) * m[..., None]
+            k = np.maximum(k, m)
+        return c / np.maximum(k, 1e-3)[..., None], k
+
+    return fn
+
 
 def cloth(
     col, w=256, h=256, border=None, bh=0.12, motif=None, seed=1, edge="v", stripes=None

@@ -89,7 +89,7 @@ export class TrafficPolice {
     }
   }
   officer(x, z) {
-    const o = this.g.addPed(x, z, 1, R() < 0.3 ? "cop_f" : "cop");
+    const o = this.g.addPed(x, z, 1, R() < 0.3 ? "traffic_f" : "traffic");
     o.cop = 1;
     o.hp = 90;
     return o;

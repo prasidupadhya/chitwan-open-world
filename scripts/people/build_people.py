@@ -1,4 +1,4 @@
-# Everybody in the game. python3 scripts/people/build_people.py [id ...]  builds the named people (or all) and packs public/models/folk.bin
+# Everybody in the game. python3 scripts/people/build_people.py [id ...]  builds the named people (or all) and packs public/models/people.bin
 import sys
 import os
 import json
@@ -594,7 +594,122 @@ def m_tourist():
     return s
 
 
-def uniform(s, col, tr, cap="#1a2546", brim="#0c1222"):
+def uniform(s, col, tr, belt="#101114", tie=None, boards="#131b33", tapes=False, buckle="#c9a23c"):
+    c, hy, sh, el = s.h("spine01")[1], s.h("upperleg01.L")[1], s.h("upperarm01.L"), s.h("lowerarm01.L")
+    neck = s.h("neck01")[1]
+    line = tuple(int(int(col[i : i + 2], 16) * 0.62) for i in (1, 3, 5))
+    dark = "#%02x%02x%02x" % line
+    ax = lambda x: np.abs(x) - 0.075  # from the middle of the breast pocket
+    along = lambda x, y: ((np.abs(x) - sh[0]) * (el[0] - sh[0]) + (y - sh[1]) * (el[1] - sh[1])) / (
+        (el[0] - sh[0]) ** 2 + (el[1] - sh[1]) ** 2
+    )
+    chest = lambda z: z > 0
+    L = [
+        (dark, lambda x, y, z: chest(z) * (np.abs(x) < 0.0022) * (y > hy)),
+        (dark, lambda x, y, z: chest(z) * (np.abs(ax(x)) < 0.029) * (band(y, c - 0.085, c + 0.012, 0.001))),
+        (col, lambda x, y, z: chest(z) * (np.abs(ax(x)) < 0.0265) * (band(y, c - 0.0825, c - 0.0145, 0.001))),
+        (col, lambda x, y, z: chest(z) * (np.abs(ax(x)) < 0.0275) * (band(y, c - 0.012, c + 0.0105, 0.001))),
+        ("#d6b04c", lambda x, y, z: chest(z) * (np.hypot(ax(x), y - c + 0.006) < 0.0035)),
+        (boards, lambda x, y, z: (y > sh[1] + 0.012) * (np.abs(z - sh[2]) < 0.027) * band(np.abs(x), 0.1, 0.2)),
+        ("#d6b04c", lambda x, y, z: (y > sh[1] + 0.012) * (np.hypot(z - sh[2], np.abs(x) - 0.165) < 0.0085)),
+        ("#8e2430", lambda x, y, z: band(along(x, y), 0.3, 0.52, 0.01) * (np.abs(z - sh[2]) < 0.026) * (np.abs(x) > sh[0])),
+        ("#24407e", lambda x, y, z: band(along(x, y), 0.34, 0.48, 0.01) * (np.abs(z - sh[2]) < 0.018) * (np.abs(x) > sh[0])),
+    ]
+    if tapes:  # name and force, in gold on both sides
+        L += [
+            ("#caa544", lambda x, y, z: chest(z) * (np.abs(ax(x)) < 0.032) * band(y, c + 0.02, c + 0.037, 0.001)),
+            (col, lambda x, y, z: chest(z) * (np.abs(ax(x)) < 0.0305) * band(y, c + 0.0215, c + 0.0355, 0.001)),
+            (
+                "#caa544",
+                lambda x, y, z: chest(z)
+                * (np.abs(ax(x)) < 0.027)
+                * band(y, c + 0.0245, c + 0.0325, 0.001)
+                * (np.sin(x * 1150) > -0.35),
+            ),
+        ]
+    else:
+        L += [("#cfd2d6", lambda x, y, z: (z > 0) * (x < 0) * (np.abs(ax(x)) < 0.022) * band(y, c + 0.017, c + 0.026, 0.001))]
+    q = s.wear(SHIRT, "top", col, solid=True, fn=marks(*L))
+    q.keep(q.P[q.F][..., 1].max(1) > hy + 0.068)  # tucked in
+    low = q.P[:, 1] < hy + 0.068
+    q.P[low] = q.P[low] * [0.94, 0, 0.94] + [0, hy + 0.068, 0]
+    s.gone |= (s.P[:, 1] > sh[1] - 0.02) & band(np.abs(s.P[:, 0]), 0.075, 0.23, 1e-4).astype(bool)
+    ys = np.linspace(neck - 0.045, hy + 0.085, 14)
+    s.front(ys, np.linspace(0.034, 0.055, 14), 0.006, cloth(col), 0.5)
+    s.gone |= (np.abs(s.P[:, 0]) < 0.06) & (s.P[:, 2] > 0) & (s.P[:, 1] < neck - 0.08) & (s.P[:, 1] > hy)
+    if tie:
+        ys = np.linspace(neck - 0.05, hy + 0.085, 16)
+        w = 0.013 + 0.02 * np.linspace(0, 1, 16)
+        w[0], w[1] = 0.019, 0.015  # the knot
+        t = s.solid(tie, 128)
+        t[72:76] = [*hexc("#d6b04c"), 1]
+        s.front(ys, w, 0.029, t, 0.25)
+    s.trousers(tr, gain=0.35)
+    t = s.solid(belt, 96)
+    for a, b in ((0, 5), (91, 96)):
+        t[8:88, a:b] = [*hexc(buckle), 1]
+    s.skirt(hy + 0.103, hy + 0.05, t, 0, 0, 1, 0.02, 0.8, 2, hide=False)
+    s.gone |= (np.abs(s.P[:, 1] - hy - 0.075) < 0.05) & (WT[:, 3:7].sum(1) + WT[:, 13:17].sum(1) < 0.3)
+    p, t, px = s.L[0]
+    e = s.h("eye.L")
+    dark = lambda x, y, z: ("#120d0a", (y > e[1] + 0.02) * (z < e[2] - 0.08) + (y < 0.2))  # short hair, socks
+    s.L[0] = (p, paint(p, t, dark), px)
+    s.shoes(3)
+    return s
+
+
+uniformed = lambda f: ALL.setdefault(f.__name__, (f, 1024, 9000)) and f
+BLUE, NAVY, TROUSERS = "#1f7dc2", "#161d33", "#141a2e"
+
+
+def gloves(s, col="#eceeee"):
+    w = s.h("wrist.L")
+    p, t, px = s.L[0]
+    s.L[0] = (p, paint(p, t, lambda x, y, z: (col, st(w[0] - 0.012, w[0] - 0.006, np.abs(x)))), px)
+    return s
+
+
+@uniformed
+def traffic():  # Nepal's traffic police: blue shirt, black tie, white belt, white cap and gloves
+    s = Person(M, 52, "caucasian", "#9a633f", "short04", height=1.73, muscle=0.66, weight=0.42, stubble=0.2)
+    uniform(s, BLUE, TROUSERS, "#eef0f0", "#15171c")
+    s.peaked()
+    return gloves(s)
+
+
+@uniformed
+def traffic_f():
+    s = Person(F, 53, "asian", "#aa7350", "rehmanpolanski_hair_bun_brown", height=1.63, weight=0.42)
+    uniform(s, BLUE, TROUSERS, "#eef0f0", "#15171c")
+    s.peaked()
+    return gloves(s)
+
+
+@uniformed
+def chief():  # higher officers: the blue shirt, a black belt and a maroon beret
+    s = Person(M, 54, "caucasian", "#8f5a38", "short04", height=1.76, muscle=0.62, weight=0.56, age="middleage")
+    uniform(s, BLUE, TROUSERS)
+    s.beret()
+    return s
+
+
+@uniformed
+def cop():  # everybody else: navy from cap to boots
+    s = Person(M, 35, "caucasian", "#935d3a", "short04", height=1.74, muscle=0.7, weight=0.48, stubble=0.35)
+    uniform(s, NAVY, NAVY, tapes=True, buckle="#23262c")
+    s.field_cap(NAVY)
+    return s
+
+
+@uniformed
+def cop_f():
+    s = Person(F, 36, "caucasian", "#a26a45", "rehmanpolanski_hair_bun_brown", height=1.64, weight=0.45)
+    uniform(s, NAVY, NAVY, tapes=True, buckle="#23262c")
+    s.field_cap(NAVY)
+    return s
+
+
+def forest(s, col, tr, cap="#1a2546", brim="#0c1222"):
     c = s.h("spine01")[1]
     s.wear(
         SHIRT,
@@ -616,26 +731,8 @@ def uniform(s, col, tr, cap="#1a2546", brim="#0c1222"):
 
 
 @ped
-def cop():
-    return uniform(
-        Person(M, 35, "caucasian", "#935d3a", "short04", height=1.74, muscle=0.7, weight=0.48, stubble=0.35),
-        "#7fa3c8",
-        "#1f2b4a",
-    )
-
-
-@ped
-def cop_f():
-    return uniform(
-        Person(F, 36, "caucasian", "#a26a45", "rehmanpolanski_hair_bun_brown", height=1.64, weight=0.45),
-        "#7fa3c8",
-        "#1f2b4a",
-    )
-
-
-@ped
 def ranger():
-    return uniform(
+    return forest(
         Person(M, 37, "african", "#804b2c", "short04", height=1.72, muscle=0.7, stubble=0.6),
         "#5d6440",
         "#4a4f34",

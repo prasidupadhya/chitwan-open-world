@@ -1,7 +1,7 @@
 // Chaubiskothi: the tower with the rhino heads, arches, fountain, railing and police booths.
 
 import * as THREE from "three";
-import { makeCop } from "../people/cast.js";
+import { makeFolk } from "../people/bodies.js";
 import { posePerson } from "../people/poses.js";
 import { clock, night } from "../render/sharedUniforms.js";
 import { Build, V3, ball, box, canvas, clump, cyl, lit, shine, sign, spray, tube } from "./landmarkParts.js";
@@ -649,7 +649,7 @@ export function chowk(view, w) {
   w.addPost(X, Z, 7.9);
   // the traffic policeman on the concrete ring
   S.copAt = [380.4, 716.6];
-  S.cop = makeCop(1);
+  S.cop = makeFolk("traffic");
   S.cop.position.set(...at(...S.copAt));
   S.cop.position.y += 0.17;
   G.add(S.cop);

@@ -1,4 +1,4 @@
-# The people come in two files: folk.bin holds what the start needs (everybody's light mesh, the two players in full), folk2.bin the full meshes of all others. Run by lineup.py.
+# The people come in two files: people.bin holds what the start needs (everybody's light mesh, the two players in full), people-full.bin the full meshes of all others. Run by build_people.py.
 import json
 import os
 import struct
@@ -25,7 +25,7 @@ def split(h, d):
         m["far"] = {"v": v["far"]["v"], "i": v["far"]["i"], "o": len(a)}
         a += far
         H[k] = m
-    for n, x, y in (("folk.bin", H, a), ("folk2.bin", G, b)):
+    for n, x, y in (("people.bin", H, a), ("people-full.bin", G, b)):
         j = json.dumps(x, separators=(",", ":")).encode()
         j += b" " * (-(len(j) + 4) % 4)
         open(F + n, "wb").write(struct.pack("<I", len(j)) + j + y)
@@ -33,7 +33,7 @@ def split(h, d):
 
 
 if __name__ == "__main__":
-    b = open(F + "folk.bin", "rb").read()
+    b = open(F + "people.bin", "rb").read()
     n = struct.unpack("<I", b[:4])[0]
     h = json.loads(b[4 : 4 + n])
     if any("at" not in v for v in h.values()):

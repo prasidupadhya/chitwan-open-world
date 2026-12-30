@@ -22,7 +22,7 @@ export const OLD = {
   f_tourist: ["Emma", "Sophie", "Hannah", "Clara", "Julia"],
 };
 
-export const FEM = (b) => b[0] === "f" || (b[0] === "r" && b[1] === "_") || b === "cop_f"; // is this body a woman?
+export const FEM = (b) => b[0] === "f" || (b[0] === "r" && b[1] === "_") || b.endsWith("_f"); // is this body a woman?
 
 export const POOL = {
   f: ["f1", "f2", "f3", "f5", "f6", "f7", "f8", "f9"],

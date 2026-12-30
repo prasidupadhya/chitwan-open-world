@@ -1,4 +1,4 @@
-# Dresses the people and writes public/models/<id>.webp + public/models/folk.bin (all bodies) for the game.   python3 scripts/people/dress.py [id ...]
+# Dresses the people and writes public/models/<id>.webp + public/models/people.bin (all bodies) for the game.   python3 scripts/people/dress.py [id ...]
 import sys
 import os
 import json

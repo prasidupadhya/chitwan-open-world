@@ -53,6 +53,6 @@ const who = (o) =>
 export const makePerson = (o) => makeFolk(who(o)),
   makePed = (i) => makeFolk(TOWN[i % TOWN.length]),
   makeHero = () => makeFolk("s_red"),
-  makeCop = (i = (Math.random() * 3) | 0) => makeFolk(i ? "cop" : "cop_f"),
+  makeCop = (i = (Math.random() * 6) | 0) => makeFolk(["cop", "cop_f", "cop", "chief", "cop", "cop_f"][i]), // the chief is a higher officer
   makeRider = () => makeFolk("rider"),
   TOWNSFOLK = TOWN.length;
