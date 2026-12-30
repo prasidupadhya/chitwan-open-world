@@ -494,11 +494,13 @@ function play() {
     );
   }
 }
-function lock() {
+async function lock() {
+  const c = $("c");
   try {
-    const r = $("c").requestPointerLock?.();
-    r?.catch?.(() => {});
-  } catch {}
+    await c.requestPointerLock?.({ unadjustedMovement: true }); // the hand itself, without the pointer speed-up of the system
+  } catch (e) {
+    if (e?.name === "NotSupportedError") c.requestPointerLock()?.catch?.(() => {});
+  }
 }
 function tick(dt) {
   if (!w_ok(dt)) return;
