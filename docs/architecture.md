@@ -95,6 +95,7 @@ When you work on a file, replacing a short name with a clear one is welcome.
 - **Files are packed in the finished game.** Ask for them with `bin()`, `json()` or `FILE()` from `engine/assets.js`, never with a plain path. `main.json` becomes `main_t.bin`, and that name must not collide with another file: the build stops if it does
 - **People and vehicles are not glTF.** They have their own small formats, written by `scripts/people` and `scripts/vehicles`, with far versions inside
 - **The bumps you feel are the marks you see.** `world/roadMarks.js` is used by the wheels and by the shader of the road. Change both together
+- **You stand on what you see.** `w.surface(x, z, y)` is the height for feet, `w.wheels()` the same for wheels. The floors, kerbs and steps of a hand-built place are read from its model (`world/drawnFloors.js`). Give leaves a material with `userData.leaf`, so that nobody stands on them
 - **Light of street lamps** is one picture of the ground (`world/streetLamps.js`), not a light for each lamp
 - **Texture limits.** A shader may read 16 pictures at once. Some materials are close to that
 - **Two pictures.** The far world is drawn first with its own camera (`VIEW.bg`), then the near one (`VIEW.scene`)

@@ -134,24 +134,24 @@ export const Traffic = {
       h = s.L * 0.36;
     let a, b;
     if (far && v.v > 1) {
-      const g = w.surface(v.x, v.z, v.y);
+      const g = w.wheels(v.x, v.z, v.y);
       a = g + (v.gp || 0) * h;
       b = g - (v.gp || 0) * h;
       if ((this.tick + v.sd) % 6 === 0) {
-        a = w.surface(v.x + S * h, v.z + C * h, v.y);
-        b = w.surface(v.x - S * h, v.z - C * h, v.y);
+        a = w.wheels(v.x + S * h, v.z + C * h, v.y);
+        b = w.wheels(v.x - S * h, v.z - C * h, v.y);
         v.gp = (a - b) / (2 * h);
       }
     } else {
-      a = w.surface(v.x + S * h, v.z + C * h, v.y);
-      b = w.surface(v.x - S * h, v.z - C * h, v.y);
+      a = w.wheels(v.x + S * h, v.z + C * h, v.y);
+      b = w.wheels(v.x - S * h, v.z - C * h, v.y);
       v.gp = (a - b) / (2 * h);
     }
     const g = (a + b) / 2;
     let gr = 0;
     if (!far) {
-      const r = w.surface(v.x - C * 0.7, v.z + S * 0.7, v.y),
-        l = w.surface(v.x + C * 0.7, v.z - S * 0.7, v.y);
+      const r = w.wheels(v.x - C * 0.7, v.z + S * 0.7, v.y),
+        l = w.wheels(v.x + C * 0.7, v.z - S * 0.7, v.y);
       gr = clamp(Math.atan2(l - r, 1.4), -0.35, 0.35);
     }
     if (dt) this.sway(v, Math.min(dt, 0.034));

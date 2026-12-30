@@ -1371,12 +1371,16 @@ export function buildWorld(W, far, io) {
     }
     return up;
   }; // the asphalt as it is drawn: laid on the ground, a little higher in the middle
-  w.surface = (x, z, y = 1e9, step = 0.78) => {
+  w.surface = (x, z, y = 1e9, step = 0.78, kerb = step) => {
     if (w.room && y > 5e3 && y < 1e8) return w.room.y;
     let s = w.height(x, z);
     const d = w.deckAt(x, z);
     if (d && d.y > s && y + 2.2 >= d.y) s = d.y;
     s += w.lift(x, z);
+    if (w.drawn) {
+      const f = w.drawn.at(x, z);
+      if (f > s && y + kerb >= f) s = f;
+    }
     const b = w.buildingAt(x, z);
     if (b && y + step >= b.top) s = Math.max(s, b.top);
     if (w.floorAt) {
@@ -1385,6 +1389,8 @@ export function buildWorld(W, far, io) {
     }
     return s;
   };
+  // the same for wheels: they climb a kerb, not a flight of steps
+  w.wheels = (x, z, y, step) => w.surface(x, z, y, step, 0.12);
   const around = [],
     gather = (x, z) => {
       const L = w.near(x, z);

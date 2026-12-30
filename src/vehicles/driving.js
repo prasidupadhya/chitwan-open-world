@@ -92,7 +92,7 @@ export const Drive = {
     const { w } = this,
       me = this.p.veh === v,
       b = this.body(v),
-      E = (v.env ||= { h: (x, z, y) => w.surface(x, z, y, 0.55) });
+      E = (v.env ||= { h: (x, z, y) => w.wheels(x, z, y, 0.55) });
     if (!E.surf || (this.tick + v.sd) % 5 === 0) [v.on_, E.surf] = this.surfAt(v.x, v.z, v.y);
     E.sport = me && !SPEC[v.k].two ? SPORT[v.k] || 1.12 : 0;
     const v0 = v.v;

@@ -9,6 +9,7 @@ import { wetU } from "../render/filmLook.js";
 import { release } from "../render/release.js";
 import { clock, look, night, power } from "../render/sharedUniforms.js";
 import { simpler } from "../vehicles/carBodies.js";
+import { DrawnFloors } from "./drawnFloors.js";
 import { facadeAtlas, litPatch, mat4, mats, usePhotos } from "./facadeTextures.js";
 import { Houses } from "./houses.js";
 import { NOP, canvas, dayU, deep, roomU, surf, tex } from "./materials.js";
@@ -249,6 +250,8 @@ export class Scene3D {
     this.canalMat = this.makeCanalMat();
     this.makeLampBits();
     this.makePoleBits();
+    const { w } = this;
+    w.drawn = new DrawnFloors((x, z) => Math.max(w.height(x, z), w.deckAt(x, z)?.y ?? -1e9) + w.lift(x, z));
     this.makeProps();
     for (const add of this.extras) add();
   }
@@ -384,6 +387,10 @@ export class Scene3D {
         if (d < p.r && !p.o && w.ready(p.x, p.z) | (d < p.r * 0.4)) {
           p.o = p.build();
           built = true;
+          if (p.keep && !p.floors) {
+            p.floors = 1;
+            w.drawn.add(p.o);
+          }
           if (q.thin)
             p.o.traverse((o) => {
               const g = o.geometry;

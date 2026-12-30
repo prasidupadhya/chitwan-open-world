@@ -54,6 +54,7 @@ const bush = () =>
       vertexColors: true,
       roughness: 0.8,
       side: THREE.DoubleSide,
+      userData: { leaf: 1 },
     });
   })());
 
