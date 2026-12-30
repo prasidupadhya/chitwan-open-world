@@ -374,20 +374,20 @@ export class UI {
     if (this.n % 40 === 0 || !this.loc) {
       const wd = w.wardAt(p.x, p.z),
         r = w.nearestRoad(p.x, p.z, 4),
-        nm = r && r.d < 25 && r.r.name,
         dk = w.deckAt(p.x, p.z),
-        lm =
-          [...LANDMARKS, ...MORE_PLACES].find((l) => hyp(l[1] - p.x, l[2] - p.z) < 90)?.[0] ||
-          w.places.find((l) => l.kind === "chowk" && hyp(l.x - p.x, l.z - p.z) < 60)?.name,
+        street =
+          dk && dk.r === w.bridge && p.y > w.height(p.x, p.z) + 2 ? "Narayani Bridge" : r && r.d < 25 && r.r.name,
+        near = [
+          ...LANDMARKS.map((l) => [l[0], l[1], l[2], 90]),
+          ...MORE_PLACES.map((l) => [l[0], l[1], l[2], 90]),
+          ...w.places.map((l) => [l.name, l.x, l.z, l.kind === "chowk" ? 90 : 450]),
+        ].find((l) => hyp(l[1] - p.x, l[2] - p.z) < l[3])?.[0],
         town = w.townAt(p.x, p.z),
         park = w.inPark(p.x, p.z),
-        t =
-          dk && dk.r === w.bridge && p.y > w.height(p.x, p.z) + 2
-            ? "Narayani Bridge"
-            : lm
-              ? lm
-              : nm || (park ? "Chitwan National Park" : town || "Chitwan"),
-        s = wd ? `Bharatpur-${wd}, Chitwan` : park ? "National Park" : town ? `${town}, Chitwan` : "Chitwan";
+        // the street comes first; what stands beside it goes on the line below
+        t = street || near || (park ? "Chitwan National Park" : town || "Chitwan"),
+        area = wd ? `Bharatpur-${wd}, Chitwan` : park ? "National Park" : town ? `${town}, Chitwan` : "Chitwan",
+        s = near && near !== t ? `${near}. ${area}` : area;
       if (t + s !== this.loc) {
         this.loc = t + s;
         text("loc", t);
@@ -481,7 +481,7 @@ export class UI {
       L.push(["Home", h[0], h[1], "Your house"]);
     }
     for (const l of [...LANDMARKS, ...MORE_PLACES]) L.push([l[0], l[1], l[2], l[3] || "Landmark"]);
-    for (const p of this.w.places) L.push([p.name, p.x, p.z, PLACE_KINDS[p.kind][0], p.nepali]);
+    for (const p of this.w.places) L.push([p.name, p.x, p.z, PLACE_KINDS[p.kind], p.nepali]);
     for (const q of g.places.list)
       L.push([
         q.n,
@@ -492,7 +492,6 @@ export class UI {
           clothes: "Clothes shop",
           bikes: "Bike showroom",
           cars: "Car showroom",
-          tractors: "Tractor dealer",
         }[q.k] || "Place",
       ]);
     return L;
@@ -577,10 +576,10 @@ export class UI {
     }
     for (const q of g.places.list) {
       if (!big && (g.p.mode === "veh" || g.dist(q) > 110)) continue;
-      if (big && this.zoom < 9 && (q.k === "eat" || q.k === "clothes")) continue;
+      if (big && this.zoom < 3) continue;
       const [a, b] = pt(q.x, q.z),
         e = q.k === "eat",
-        r = big ? (e || q.k === "clothes" ? 3.6 : 7) : 5;
+        r = big ? 7 : 5;
       if (a < 0 || b < 0 || a > c.canvas.width || b > c.canvas.height) continue;
       c.fillStyle = e ? "#ffc93c" : q.k === "clothes" ? "#e06fd0" : "#58b7ff";
       c.strokeStyle = "#10201f";
@@ -589,16 +588,12 @@ export class UI {
       c.arc(a, b, r, 0, 7);
       c.fill();
       c.stroke();
-      if (!big || r > 5) {
-        c.fillStyle = "#10201f";
-        c.font = `700 ${r * 1.5}px sans-serif`;
-        c.textAlign = "center";
-        c.textBaseline = "middle";
-        c.fillText(e ? "F" : q.k === "clothes" ? "C" : "S", a, b + 0.5);
-      }
+      c.fillStyle = "#10201f";
+      c.font = `700 ${r * 1.5}px sans-serif`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(e ? "F" : q.k === "clothes" ? "C" : "S", a, b + 0.5);
     }
-    for (const s of g.stalls.list)
-      if (big ? this.zoom > 14 : g.p.mode !== "veh" && g.dist(s) < 110) dot(s.x, s.z, "#ff8a3c", big ? 3.6 : 4);
     g.events.blip(dot);
     for (const a of g.animals)
       if (!a.dead && ["tiger", "rhino", "elephant"].includes(a.k) && (big ? a.quest : g.dist(a) < 160))
@@ -833,13 +828,7 @@ export class UI {
         c.fillText(name, x + 8, y);
       };
     c.font = "600 17px Mukta,sans-serif";
-    for (const l of [...LANDMARKS, ...MORE_PLACES].sort((a, b) => (b[4] || 0) - (a[4] || 0)))
-      mark(l[0], l[1], l[2], this.ms.found.has(l[0]) ? "#ffd21f" : "#fff", 4);
-    c.font = "600 14px Mukta,'Noto Sans Devanagari',sans-serif";
-    for (const p of w.places) {
-      const [, colour, from] = PLACE_KINDS[p.kind];
-      if (s > from) mark(p.name, p.x, p.z, colour, 3);
-    }
+    for (const l of LANDMARKS) mark(l[0], l[1], l[2], this.ms.found.has(l[0]) ? "#ffd21f" : "#fff", 4);
     c.font = "700 24px Mukta,sans-serif";
     c.textAlign = "center";
     c.fillStyle = "rgba(170,240,170,.9)";

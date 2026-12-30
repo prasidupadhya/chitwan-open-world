@@ -304,6 +304,20 @@ export const Houses = {
     for (const k of T.chunks.keys()) if (this.nearC.has(k)) this.hideFar(k, 0);
   },
 
+  /** The door you can use in the front wall of a house: its shop, and how far along the wall it is (0 to 1). */
+  doorOf(p, front, n) {
+    const ax = p[front],
+      az = p[front + 1],
+      ux = p[(front + 2) % n] - ax,
+      uz = p[(front + 3) % n] - az,
+      l2 = ux * ux + uz * uz;
+    for (const [name, kind, x, north] of this.w.W.doors) {
+      const t = ((x - ax) * ux + (-north - az) * uz) / l2;
+      if (t >= 0 && t <= 1 && hyp(x - ax - ux * t, -north - az - uz * t) < 1.6) return { name, kind, t };
+    }
+    return null;
+  },
+
   hideFar(key, on) {
     for (const T of this.tilesOn.values()) {
       const r = T.rng?.get(key);
@@ -370,6 +384,8 @@ export const Houses = {
           z = ((b.i * 7919) >>> 3) % 100;
         if (q && q.d < (q.r.kind ? 24 : 40) && (sg || z < [92, 86, 58, 20][q.r.kind])) shop = 2;
       }
+      const door = this.doorOf(b.p, front, n);
+      if (door) shop ||= 2;
       for (let i = 0; i < n; i += 2) {
         const j = (i + 2) % n,
           ax = b.p[i],
@@ -386,21 +402,30 @@ export const Houses = {
           P = (t, y, o = 0) => [ax + ux * t + nn[0] * o, y, az + uz * t + nn[2] * o];
         G.quad(P(0, b.y - 1.6), P(l, b.y - 1.6), P(l, b.y), P(0, b.y), nn, X, [0.5, 0.48, 0.45]);
         const U = [];
-        if (isF && shop && !(s === "glass" && b.shop)) {
-          const real = (sg || []).filter((q) => !q.k);
+        if (isF && shop && (door || !(s === "glass" && b.shop))) {
+          const real = (sg || []).filter((q) => !q.k && q.name !== door?.name),
+            own = door ? Math.min(bays - 1, Math.floor(door.t * bays)) : -1; // the bay with the door you can use
           for (let k = 0; k < bays;) {
+            if (k === own) {
+              const m = Math.min(2, bays - k),
+                kind = SHOP.FRONT[door.kind];
+              U.push({ a: k, b: k + m, name: door.name, en: SHOP.EN[2], kind, open: 1, sign: 1, own: 1, h: 4 });
+              k += m;
+              continue;
+            }
             const h = (b.i * 31 + k * 977) >>> 2,
               q = real.shift(),
               N = SHOP.NAMES[h % SHOP.NAMES.length],
               gate = !q && shop === 2 && k === bays - 1 && bays > 2 && h % 5 < 3,
-              m = gate ? 1 : q ? Math.min(2, bays - k) : h % 7 === 0 && k + 2 <= bays ? 2 : 1;
+              left = (k < own ? own : bays) - k,
+              m = gate ? 1 : q ? Math.min(2, left) : h % 7 === 0 && left > 1 ? 2 : 1;
             U.push({
               a: k,
               b: k + m,
               gate,
               name: q ? q.name : N[0],
               en: q ? SHOP.EN[h % 4] : N[1],
-              kind: q ? SHOP.kindOf(q.name, h) : N[2],
+              kind: q ? SHOP.kindOf(q.name) : N[2],
               open: q || h % 100 < 84,
               sign: q || h % 100 < 93,
               h,
@@ -430,7 +455,14 @@ export const Houses = {
             if (l < 1.6) c = wk;
             else if (f === 0 && isF && shop) {
               const u = U.find((u) => k >= u.a && k < u.b);
-              c = !u ? K.GLASS : u.gate ? K.GATE : u.open ? 16 + u.kind : [K.SHUT, K.SHUT2, 26, 27][(u.h >> 3) & 3];
+              c =
+                !u || u.kind === SHOP.OFFICE
+                  ? K.GLASS
+                  : u.gate
+                    ? K.GATE
+                    : u.open
+                      ? 16 + u.kind
+                      : [K.SHUT, K.SHUT2, 26, 27][(u.h >> 3) & 3];
               cc = [1, 1, 1];
               lit = isShut(c) ? 0 : 1;
             } else if (f === 0 && isF && k === bays >> 1 && s !== "tin") c = s === "brick" ? K.GATE : K.GATE;
@@ -642,7 +674,7 @@ export const Houses = {
                 W = t1 - t0,
                 aw = clamp(room - 0.25, 0, 1.25),
                 S = { at, h: (x, z) => w.height(x, z), u: [ux, uz], n: ns, y: b.y };
-              if (u.sign && signs.length < 96)
+              if (u.own || (u.sign && signs.length < 96))
                 signs.push({
                   q: u,
                   x: ax + ux * (t0 + W / 2),
@@ -654,7 +686,7 @@ export const Houses = {
                   u: [ux, uz],
                   o: 0.27,
                 });
-              if (!u.open) continue;
+              if (!u.open || u.kind === SHOP.OFFICE) continue;
               if (aw > 0.7 && u.h % 5 < 3) {
                 const c = [
                   [0.72, 0.12, 0.1],
@@ -690,8 +722,8 @@ export const Houses = {
                 }
               }
               if (u.h % 3 === 0 && b.f > 1 && room > 0.9) {
-                const k = [3, 5, 2, 0, 1, 3, 6, 4, 5, 5][u.kind];
-                SHOP.sideSign(Pv, P(t1 - 0.05, 0), b.y + FH * 1.18, [ux, uz], nn, u.h % 11 === 0 ? 7 : k);
+                const k = SHOP.boardOf(u.kind, u.name);
+                if (k !== undefined) SHOP.sideSign(Pv, P(t1 - 0.05, 0), b.y + FH * 1.18, [ux, uz], nn, k);
               }
             }
             if (room > 2.9 && !w.home?.near?.(mx, mz))

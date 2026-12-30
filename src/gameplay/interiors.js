@@ -63,7 +63,6 @@ const KIND = {
   clothes: ["#e06fd0", "Shop at"],
   bikes: ["#58b7ff", "Visit"],
   cars: ["#58b7ff", "Visit"],
-  tractors: ["#58b7ff", "Visit"],
 };
 
 export class Places {
@@ -504,9 +503,8 @@ export class Places {
     return R;
   }
   build(kind, at) {
-    const k = kind === "bikes" || kind === "cars" || kind === "tractors" ? kind : kind;
-    if (kind === "garage" || kind === "eat" || !this.rooms[k]) this.rooms[k] = this["mk_" + kind](at);
-    return this.rooms[k];
+    if (kind === "garage" || kind === "eat" || !this.rooms[kind]) this.rooms[kind] = this["mk_" + kind](at);
+    return this.rooms[kind];
   }
 
   // the people inside: sitting and eating, working, walking a dish over, or talking to you

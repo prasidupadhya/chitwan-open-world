@@ -30,20 +30,5 @@ export const SIGHTS = [
 
 export const MORE_PLACES = [...CHOWKS, ...SIGHTS];
 
-/** The places of public/map/places.json: what each kind is called in the search, its colour on the map, and from how many pixels per metre it is shown. */
-export const PLACE_KINDS = {
-  chowk: ["Junction", "#ffffff", 0.06],
-  area: ["Neighbourhood", "#ffffff", 0.06],
-  sight: ["Place to see", "#7ff0c0", 0.11],
-  temple: ["Place of worship", "#ffb35c", 0.11],
-  transport: ["Bus and travel", "#8fd0ff", 0.11],
-  fuel: ["Petrol pump", "#8fd0ff", 0.11],
-  office: ["Office", "#8fd0ff", 0.16],
-  health: ["Health", "#ff8d8d", 0.16],
-  school: ["School", "#ffe27a", 0.16],
-  college: ["College", "#ffe27a", 0.16],
-  hotel: ["Hotel", "#d6b0ff", 0.24],
-  food: ["Food and drink", "#ff9fd0", 0.24],
-  bank: ["Bank", "#a9e08a", 0.24],
-  shop: ["Shop", "#d9d9d9", 0.24],
-};
+/** The kinds of public/map/places.json and what the search calls them. */
+export const PLACE_KINDS = { chowk: "Junction", area: "Neighbourhood" };

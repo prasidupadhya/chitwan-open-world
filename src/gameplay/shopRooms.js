@@ -241,10 +241,6 @@ export const ShopRooms = {
     return this.showroom("cars");
   },
 
-  mk_tractors() {
-    return this.showroom("tractors");
-  },
-
   buy(k, R) {
     const { g } = this,
       p = g.p,

@@ -32,7 +32,6 @@ export const outfits = (who) =>
 export const STOCK = {
   bikes: ["scooter", "bike", "duke"],
   cars: ["hatch", "sedan", "ev", "suv", "micro"],
-  tractors: ["tractor", "safari"],
 };
 
 export const PRICE = {

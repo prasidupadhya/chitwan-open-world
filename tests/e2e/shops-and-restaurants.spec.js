@@ -41,7 +41,7 @@ test("Going in, ordering, eating, buying, leaving", async ({ game: { page: p, ok
       }
       return { ...c, blocked: bad };
     },
-    (x) => x.eat > 60 && x.bikes > 1 && x.cars > 1 && x.clothes > 8 && x.blocked < 6,
+    (x) => x.eat === 10 && x.bikes === 1 && x.cars === 1 && x.clothes === 10 && x.blocked === 0,
   );
   await T(
     "restaurant: walk in, order, sit, eat, leave",
@@ -126,7 +126,7 @@ test("Going in, ordering, eating, buying, leaving", async ({ game: { page: p, ok
     "showroom: buy a car, choose colour, drive it out",
     async () => {
       G.p.money = 5e6;
-      await goto(at("cars", 1));
+      await goto(at("cars"));
       G.use();
       sim(0.1);
       const n = G.home.count();

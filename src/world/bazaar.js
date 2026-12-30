@@ -59,24 +59,48 @@ export const NAMES = [
   ["कल्पना कस्मेटिक्स", "Kalpana Cosmetics", 7],
   ["न्यू रोड फेन्सी स्टोर", "New Road Fancy Store", 1],
 ];
+// An office, a bank or a school: a plain glass front without goods, because the name does not say what they sell.
+export const OFFICE = 10;
+// The first line that fits a name decides, so shoes come before clothes and a cafe in a mall stays a cafe.
 const WORD = [
+  [/जुत्ता|shoe|footwear|sandal/i, 9],
+  [/ज्वेलर|सुन ?चाँदी|jewel|gold|sun ?chadi|gahana|गहना/i, 8],
   [
-    /मोबाइल|mobile|electronic|computer|कम्प्युटर|इलेक्ट्रो|digital|bank|बैंक|coop|सहकारी|finance|insurance|travel|school|college|अस्पताल/i,
-    2,
+    /bank|बैंक|co-?op|सहकारी|sahakari|financ|bittiya|insurance|बीमा|saving|credit|travel|tours?\b|school|college|campus|academy|montessori|educat|consult|institute|training|विद्यालय|office|कार्यालय|visa|abroad|engineering|construction|developers|builders|club|church|mandir|मन्दिर|gym|fitness|radio|media|police|ngo|association|hostel/i,
+    OFFICE,
   ],
-  [/कपडा|टेलर|फेन्सी|cloth|fashion|tailor|boutique|wear|garment|fancy/i, 1],
-  [/खाजा|चिया|होटल|मोमो|मिठाई|cafe|restaurant|hotel|momo|food|kitchen|bakery|sweets|bhojan|भोजनालय|lodge/i, 3],
-  [/फर्मेसी|औषधि|pharm|clinic|medic|dental|health|hospital|optic/i, 4],
-  [/फलफूल|तरकारी|fruit|vegetable/i, 5],
-  [/हार्डवेयर|भाँडा|पेन्ट|hardware|paint|electric|auto|motor|tyre|furniture|steel|cement|workshop/i, 6],
-  [/ब्युटी|हेयर|कस्मेटिक|salon|saloon|beauty|hair|cosmetic|parlour/i, 7],
-  [/ज्वेलर|सुन|jewel|gold/i, 8],
-  [/जुत्ता|shoe|footwear/i, 9],
+  [
+    /फर्मेसी|औषधि|अस्पताल|क्लिनिक|pharm|clinic|medic|dental|health|hospital|optic|eye|चश्मा|ayurved|diagnostic|polyclinic/i,
+    4,
+  ],
+  [
+    /खाजा|चिया|होटल|मोमो|मिठाई|भोजनालय|रेस्टु|cafe|café|coffee|restaurant|restro|resturant|hotel|mo:?mo|food|kitchen|baker|sweets|misthanna|bhojan|lodge|khaja|sekuwa|tandoori|biryani|pizza|burger|cake|\btea\b|chiya|\bbar\b|thakali|bhansa|guest house|resort|banquet|party palace|dhido/i,
+    3,
+  ],
+  [/ब्युटी|हेयर|कस्मेटिक|salon|saloon|beauty|hair|cosmetic|parlou?r|tattoo|\bspa\b/i, 7],
+  [
+    /कपडा|टेलर|फेन्सी|वस्त्रालय|cloth|fashion|tailor|boutique|wear|garment|fancy|vastralaya|bastralaya|collection|outfit|shirting|kapada|saree|\bsari\b/i,
+    1,
+  ],
+  [/मोबाइल|कम्प्युटर|इलेक्ट्रो|mobile|electronic|computer|digital|communication|telecom|photo|studio|cyber|\btech/i, 2],
+  [/फलफूल|तरकारी|fruit|vegetable|falful|tarkari/i, 5],
+  [
+    /हार्डवेयर|भाँडा|पेन्ट|hardware|paint|electric|auto|motor|bike|tyre|furniture|steel|cement|workshop|tiles|plastic|alumin|udhyog|udyog|industr|glass|krishi|agro/i,
+    6,
+  ],
+  [
+    /किराना|पसल|स्टोर|भण्डार|kirana|store|\bmart\b|pasal|bhandar|shop\b|general|suppliers|traders|trading|enterprises|dairy|stationer|pustak|books?\b|emporium/i,
+    0,
+  ],
 ];
-export const kindOf = (name, h) => {
-  for (const [r, k] of WORD) if (r.test(name)) return k;
-  return h % 10;
-};
+export const kindOf = (name) => WORD.find(([words]) => words.test(name))?.[1] ?? OFFICE;
+
+/** What the front of a shop that you can enter looks like from the street. */
+export const FRONT = { eat: 3, clothes: 1, cars: OFFICE, bikes: OFFICE };
+
+// Which board hangs beside which kind of shop. No board fits fruit, hardware, jewellery, shoes, groceries or an office.
+const BOARD = { 1: 5, 2: 2, 3: 3, 4: 1, 7: 4 };
+export const boardOf = (kind, name = "") => (/lodge|लज/i.test(name) ? 7 : /hotel|होटल/i.test(name) ? 0 : BOARD[kind]);
 
 // ---------- what you see inside: drawn on a 100 x 100 square, the opening is x 6-94, y 24-100 ----------
 export function shopArt(q, n, k, r) {

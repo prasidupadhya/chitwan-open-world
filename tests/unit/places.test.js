@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { beforeAll, expect, test } from "vitest";
 import { LANDMARKS } from "../../src/gameplay/missions.js";
 import { freeSpot } from "../../src/world/chowkSigns.js";
-import { BUDDHA, GANESHSTHAN } from "../../src/world/landmarkSites.js";
+import { BHAT_BHATENI, BUDDHA, CG_LANDMARK, GANESHSTHAN } from "../../src/world/landmarkSites.js";
 import { CHOWKS, MORE_PLACES, PLACE_KINDS } from "../../src/world/morePlaces.js";
 import { world } from "./support/district.js";
 
@@ -19,7 +19,7 @@ test("every place has its own name and stands inside the district", () => {
 });
 
 test("every place of the list is complete, inside the district and there once", () => {
-  expect(PLACES.length).toBeGreaterThan(2000);
+  expect(PLACES.length).toBeGreaterThan(60);
   const main = new Set([...LANDMARKS, ...MORE_PLACES].map(([name]) => name));
   const seen = new Map();
   for (const [name, kind, x, z, nepali] of PLACES) {
@@ -30,6 +30,19 @@ test("every place of the list is complete, inside the district and there once", 
     expect(main.has(name), name).toBe(false);
     for (const [a, b] of seen.get(name) || []) expect(Math.hypot(a - x, b - z), name).toBeGreaterThan(100);
     seen.set(name, [...(seen.get(name) || []), [x, z]]);
+  }
+});
+
+test("the big stores are named on the map, in front of their buildings", () => {
+  for (const [name, site] of [
+    ["CG Landmark", CG_LANDMARK],
+    ["Bhat-Bhateni", BHAT_BHATENI],
+  ]) {
+    const [, x, z] = LANDMARKS.find((l) => l[0] === name);
+    const front = (x - site.x) * Math.sin(site.yaw) + (z - site.z) * Math.cos(site.yaw);
+    expect(front, name).toBeGreaterThan(17);
+    expect(front, name).toBeLessThan(50);
+    expect(w.buildingAt(x, z), name).toBeFalsy();
   }
 });
 
