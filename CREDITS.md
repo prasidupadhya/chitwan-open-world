@@ -4,7 +4,7 @@ The same list is on the Credits page of the start screen (`src/html/credits.html
 
 ## The map
 
-Streets, rivers, houses and shop names come from volunteers: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), through Overture Maps. We added buildings from Google Open Buildings (CC BY 4.0) and Microsoft (ODbL), and joined everything into one map of 76 km².
+Streets, rivers, houses and shop names come from volunteers: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), through Overture Maps. More places come from Meta and Microsoft (CDLA-Permissive-2.0), also through Overture Maps. We added buildings from Google Open Buildings (CC BY 4.0) and Microsoft (ODbL), and joined everything into one map of 76 km².
 
 ## Land and colours
 

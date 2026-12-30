@@ -1,7 +1,7 @@
 // HUD, maps, touch controls.
 import { FILE } from "../engine/assets.js";
 import { LANDMARKS } from "../gameplay/missions.js";
-import { MORE_PLACES } from "../world/morePlaces.js";
+import { MORE_PLACES, PLACE_KINDS } from "../world/morePlaces.js";
 import { metres, say } from "../world/navigation.js";
 import { clamp, hyp } from "../world/world.js";
 import { searchPlaces } from "./placeSearch.js";
@@ -376,14 +376,16 @@ export class UI {
         r = w.nearestRoad(p.x, p.z, 4),
         nm = r && r.d < 25 && r.r.name,
         dk = w.deckAt(p.x, p.z),
-        lm = [...LANDMARKS, ...MORE_PLACES].find((l) => hyp(l[1] - p.x, l[2] - p.z) < 90),
+        lm =
+          [...LANDMARKS, ...MORE_PLACES].find((l) => hyp(l[1] - p.x, l[2] - p.z) < 90)?.[0] ||
+          w.places.find((l) => l.kind === "chowk" && hyp(l.x - p.x, l.z - p.z) < 60)?.name,
         town = w.townAt(p.x, p.z),
         park = w.inPark(p.x, p.z),
         t =
           dk && dk.r === w.bridge && p.y > w.height(p.x, p.z) + 2
             ? "Narayani Bridge"
             : lm
-              ? lm[0]
+              ? lm
               : nm || (park ? "Chitwan National Park" : town || "Chitwan"),
         s = wd ? `Bharatpur-${wd}, Chitwan` : park ? "National Park" : town ? `${town}, Chitwan` : "Chitwan";
       if (t + s !== this.loc) {
@@ -479,6 +481,7 @@ export class UI {
       L.push(["Home", h[0], h[1], "Your house"]);
     }
     for (const l of [...LANDMARKS, ...MORE_PLACES]) L.push([l[0], l[1], l[2], l[3] || "Landmark"]);
+    for (const p of this.w.places) L.push([p.name, p.x, p.z, PLACE_KINDS[p.kind][0], p.nepali]);
     for (const q of g.places.list)
       L.push([
         q.n,
@@ -813,23 +816,29 @@ export class UI {
     c.textAlign = "left";
     c.textBaseline = "middle";
     this.blips(c, g, this.ms, pt, this.ms.target() || this.way, 1);
+    const used = [],
+      mark = (name, px, pz, colour, r) => {
+        const [x, y] = pt(px, pz);
+        if (x < -50 || y < 0 || x > W || y > H) return;
+        const tw = c.measureText(name).width;
+        c.fillStyle = colour;
+        c.beginPath();
+        c.arc(x, y, r, 0, 7);
+        c.fill();
+        if (used.some((u) => x < u[0] + u[2] + 14 && x + tw + 14 > u[0] && Math.abs(y - u[1]) < 19)) return;
+        used.push([x, y, tw]);
+        c.lineWidth = 4;
+        c.strokeStyle = "rgba(8,24,24,.85)";
+        c.strokeText(name, x + 8, y);
+        c.fillText(name, x + 8, y);
+      };
     c.font = "600 17px Mukta,sans-serif";
-    const used = [];
-    for (const l of [...LANDMARKS, ...MORE_PLACES].sort((a, b) => (b[4] || 0) - (a[4] || 0))) {
-      const [x, y] = pt(l[1], l[2]);
-      if (x < -50 || y < 0 || x > W || y > H) continue;
-      const f = this.ms.found.has(l[0]),
-        tw = c.measureText(l[0]).width;
-      c.fillStyle = f ? "#ffd21f" : "#fff";
-      c.beginPath();
-      c.arc(x, y, 4, 0, 7);
-      c.fill();
-      if (used.some((u) => x < u[0] + u[2] + 14 && x + tw + 14 > u[0] && Math.abs(y - u[1]) < 19)) continue;
-      used.push([x, y, tw]);
-      c.lineWidth = 4;
-      c.strokeStyle = "rgba(8,24,24,.85)";
-      c.strokeText(l[0], x + 8, y);
-      c.fillText(l[0], x + 8, y);
+    for (const l of [...LANDMARKS, ...MORE_PLACES].sort((a, b) => (b[4] || 0) - (a[4] || 0)))
+      mark(l[0], l[1], l[2], this.ms.found.has(l[0]) ? "#ffd21f" : "#fff", 4);
+    c.font = "600 14px Mukta,'Noto Sans Devanagari',sans-serif";
+    for (const p of w.places) {
+      const [, colour, from] = PLACE_KINDS[p.kind];
+      if (s > from) mark(p.name, p.x, p.z, colour, 3);
     }
     c.font = "700 24px Mukta,sans-serif";
     c.textAlign = "center";

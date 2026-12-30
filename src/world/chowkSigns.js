@@ -34,37 +34,43 @@ const post = (view, B, name) => {
   return view.board([name], 0, 2.15, 0.06, 0, 3.3, 0.8);
 };
 
+const spots = new Map(); // a board keeps its place when the scenery is built again
 export const chowkSigns = (view) =>
-  CHOWKS.map(([name, x, z]) => ({
-    x,
-    z,
-    r: 260,
-    build() {
-      const { w } = view,
-        elephant = name.startsWith("Hatti"),
-        G = new THREE.Group();
-      if (!this.spot) {
-        this.spot = freeSpot(w, x, z, elephant ? 2.6 : 1.4);
-        if (!this.spot) return G;
-        const { x: a, z: b, yaw } = this.spot;
-        if (elephant) w.addPost(a, b, 1.7);
-        else for (const k of [-1.6, 1.6]) w.addPost(a + Math.cos(yaw) * k, b - Math.sin(yaw) * k, 0.08);
-      }
-      const { spot } = this,
-        B = new Build();
-      G.position.set(spot.x, w.height(spot.x, spot.z), spot.z);
-      G.rotation.y = spot.yaw;
-      if (elephant) {
-        B.add("matte", box(2.2, 1, 3.4), 0xb9b2a2, 0, 0.3, 0);
-        const statue = view.statue?.("elephant")[0];
-        if (statue) {
-          statue.scale.multiplyScalar(0.7);
-          statue.position.y = 0.8;
-          G.add(statue);
+  [...CHOWKS, ...view.w.places.filter((p) => p.kind === "chowk").map((p) => [p.name, p.x, p.z])].map(
+    ([name, x, z]) => ({
+      x,
+      z,
+      r: 260,
+      build() {
+        const { w } = view,
+          elephant = name.startsWith("Hatti"),
+          G = new THREE.Group();
+        let spot = spots.get(name);
+        if (!spot) {
+          spot = freeSpot(w, x, z, elephant ? 2.6 : 1.4);
+          if (!spot) return G;
+          spots.set(name, spot);
+          if (elephant) w.addPost(spot.x, spot.z, 1.7);
+          else
+            for (const k of [-1.6, 1.6])
+              w.addPost(spot.x + Math.cos(spot.yaw) * k, spot.z - Math.sin(spot.yaw) * k, 0.08);
         }
-        G.add(view.board([name.split(",")[0]], 0, 0.42, 1.74, 0, 1.9, 0.46));
-      } else G.add(post(view, B, name));
-      B.done(G, true);
-      return G;
-    },
-  }));
+        this.spot = spot;
+        const B = new Build();
+        G.position.set(spot.x, w.height(spot.x, spot.z), spot.z);
+        G.rotation.y = spot.yaw;
+        if (elephant) {
+          B.add("matte", box(2.2, 1, 3.4), 0xb9b2a2, 0, 0.3, 0);
+          const statue = view.statue?.("elephant")[0];
+          if (statue) {
+            statue.scale.multiplyScalar(0.7);
+            statue.position.y = 0.8;
+            G.add(statue);
+          }
+          G.add(view.board([name.split(",")[0]], 0, 0.42, 1.74, 0, 1.9, 0.46));
+        } else G.add(post(view, B, name));
+        B.done(G, true);
+        return G;
+      },
+    }),
+  );
