@@ -1445,7 +1445,10 @@ export function buildWorld(W, far, io) {
     return hit;
   };
   // ---- posts and the forest: every tree has a fixed place worked out from the land class, so the picture and the collisions agree ----
-  w.addPost = (x, z, r) => put(pg, pk(x, z), { x, z, r, keep: 1 });
+  w.addPost = (x, z, r) => {
+    const k = pk(x, z);
+    if (!pg.get(k)?.some((q) => q.keep && q.x === x && q.z === z && q.r === r)) put(pg, k, { x, z, r, keep: 1 }); // the same place can be built twice
+  };
   const forest = new Map(),
     tt = new Map(),
     DEN = [1.1, 10.5, 8, 0.32, 0.3, 1.5, 0.1, 0, 0.5, 3.2, 0.4],

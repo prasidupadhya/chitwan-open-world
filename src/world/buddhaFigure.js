@@ -4,6 +4,7 @@
 
 import * as THREE from "three";
 import { along, egg, join, limb, melt, read, sheet, skin, smooth, standing } from "./sculpt.js";
+import { fitted } from "./materials.js";
 import { TAU, clamp, lerp } from "./world.js";
 
 const GOLD = new THREE.Color(0xdcbf45),
@@ -643,7 +644,7 @@ function facePaint() {
       // metres on the statue, y up
       g.setTransform(S, 0, 0, -S, S / 2, S * 2.9);
       draw(g);
-      const t = new THREE.CanvasTexture(c);
+      const t = new THREE.CanvasTexture(fitted(c));
       t.anisotropy = 8;
       return t;
     };
@@ -763,7 +764,8 @@ const LOW = -0.07; // the head sits a little lower than it was modelled: a short
  */
 export function buddhaFigure(pbr, k = 1) {
   const G = new THREE.Group(),
-    leaf = { roughness: 0.42, metalness: pbr ? 0.52 : 0.08, vertexColors: true },
+    // gold paint: metal flakes in a clear binder, so for once something between metal and not metal
+    leaf = { name: "gold paint", roughness: 0.42, metalness: pbr ? 0.52 : 0.08, vertexColors: true },
     gold = new THREE.MeshStandardMaterial(leaf);
   const rows = standing(
       [

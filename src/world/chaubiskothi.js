@@ -217,7 +217,6 @@ export function chowk(view, w) {
     new THREE.MeshStandardMaterial({
       color: 0x2c5552,
       roughness: 0.1,
-      metalness: 0.1,
       normalMap: wn,
       normalScale: new THREE.Vector2(0.5, 0.5),
     }),

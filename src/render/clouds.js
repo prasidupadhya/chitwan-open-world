@@ -46,6 +46,8 @@ export function shadeAll() {
   S.lights_fragment_end =
     "#if defined( RE_IndirectDiffuse )\n\t{ vec3 share = skyShare( cameraPosition - vViewPosition * mat3( viewMatrix ), geometryNormal * mat3( viewMatrix ) ); irradiance *= share; iblIrradiance *= share;\n#if defined( RE_IndirectSpecular )\n\tradiance *= mix( vec3( 1.0 ), share, 0.6 );\n#endif\n\t}\n#endif\n" +
     S.lights_fragment_end;
+  if (shadeAll.shared) return;
+  shadeAll.shared = true;
   const { clone } = THREE.UniformsUtils;
   THREE.UniformsUtils.clone = (u) => Object.assign(clone(u), cloudU, openU); // all of them share the one weather
 }
@@ -191,5 +193,12 @@ export class Clouds {
     S.uClT.value = this.rt[k].textures[0];
     S.uClM.value.copy(this.M);
     S.uClOn.value = this.shown;
+  }
+  dispose() {
+    for (const t of [...this.rt, this.shape]) t.dispose();
+    this.q.material.dispose();
+    this.q.dispose();
+    cloudU.clShape.value = null;
+    cloudU.clAmount.value = 0;
   }
 }

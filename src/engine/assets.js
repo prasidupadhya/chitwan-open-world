@@ -1,7 +1,7 @@
 // Where files come from. Paths are inside public/, for example "models/people.bin".
 
 /** The address of a file. The one-file version (scripts/build/single-file.js) hands out its own. */
-export const FILE = (path) => globalThis.EMBED?.(path) || path;
+export const FILE = (path, address = path) => globalThis.EMBED?.(path) || address;
 
 // Undoes scripts/build/pack-binary.js: columns of differences back to the numbers they came from.
 export function unpackColumns(buffer) {

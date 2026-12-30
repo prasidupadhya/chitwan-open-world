@@ -1,6 +1,7 @@
 // Wheels, rims and tyres.
 
 import * as THREE from "three";
+import { mirrors } from "../render/shiny.js";
 import { chrome, rubber, trimM, whiteM } from "./vehicleParts.js";
 import { TAU } from "../world/world.js";
 
@@ -47,7 +48,7 @@ function spoked(r) {
   return o;
 }
 
-const alloyM = new THREE.MeshStandardMaterial({ color: 0xb9bdc2, roughness: 0.32, metalness: 0.75 }),
+const alloyM = mirrors(new THREE.MeshStandardMaterial({ color: 0xb9bdc2, roughness: 0.32, metalness: 1 })),
   wellM = new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.85 }),
   carW = new Map();
 

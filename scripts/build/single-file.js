@@ -12,6 +12,10 @@ const TYPES = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".webp": "image/webp",
+  ".ktx2": "image/ktx2",
+  ".hdr": "application/octet-stream",
+  ".js": "text/javascript",
+  ".wasm": "application/wasm",
   ".mp3": "audio/mpeg",
   ".webm": "video/webm",
   ".json": "application/json",
@@ -24,10 +28,11 @@ await build({
   build: { outDir: PARTS, emptyOutDir: true, rolldownOptions: { output: { codeSplitting: false } } },
 });
 
+const TRANSCODER = /^assets\/basis_transcoder/; // unpacks the pictures, in a worker of its own
 const read = (file) => fs.readFileSync(path.join(PARTS, file));
 const names = walk(PARTS).map((file) => path.relative(PARTS, file).split(path.sep).join("/"));
 const only = (ending) => {
-  const found = names.filter((name) => name.startsWith("assets/") && name.endsWith(ending));
+  const found = names.filter((name) => name.startsWith("assets/") && !TRANSCODER.test(name) && name.endsWith(ending));
   if (found.length !== 1) throw Error(`Expected one ${ending} file, found ${found.length}`);
   return found[0];
 };
@@ -44,7 +49,7 @@ const js = read(only(".js"))
   .replace(/<!--/g, "<\\!--");
 
 // every file of the game as text inside the page; the first request for it turns it into an address
-const inside = names.filter((name) => /^(audio|map|models|phone|textures)\//.test(name));
+const inside = names.filter((name) => TRANSCODER.test(name) || /^(audio|map|models|phone|textures)\//.test(name));
 const files = inside.map((name) => `<script type="x/file" id="f:${name}">${read(name).toString("base64")}</script>`);
 const handOut = `(() => {
   const types = ${JSON.stringify(TYPES)}, known = new Map();

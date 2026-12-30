@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import * as SHOP from "./bazaar.js";
 import { roadMat } from "../render/filmLook.js";
-import { roughnessOf } from "../render/roughnessMap.js";
+import { ormOf } from "../render/ormMap.js";
 import { look, night, power } from "../render/sharedUniforms.js";
 import { K, OPEN, isShop, isShut, litPatch, mat4, mats, uvCell } from "./facadeTextures.js";
 import { C, NOP, PAINT, arr, canvas, roofTint, surf, tex } from "./materials.js";
@@ -54,8 +54,7 @@ export const Houses = {
         bumpMap: grain,
         bumpScale: 1.1,
         roughness: 0.95,
-        roughnessMap: look.pbr ? this.gfx.own(roughnessOf(grain.image, 0.72)) : null,
-        metalness: 0.01,
+        roughnessMap: look.pbr ? this.gfx.own(ormOf(grain.image, 0.72)) : null,
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -6,
@@ -83,7 +82,7 @@ export const Houses = {
         bumpMap: soil,
         bumpScale: 1.8,
         roughness: 1,
-        roughnessMap: look.pbr ? this.gfx.own(roughnessOf(soil.image, 0.86)) : null,
+        roughnessMap: look.pbr ? this.gfx.own(ormOf(soil.image, 0.86)) : null,
         metalness: 0,
         polygonOffset: true,
         polygonOffsetFactor: -1.5,
@@ -883,13 +882,14 @@ export const Houses = {
     yield;
     if (signs.length) {
       const n = signs.length,
-        rows = Math.ceil(n / 2),
-        z = look.pbr && this.q.post ? 1 : 0.67,
-        cv = canvas((SHOP.SW * 2 * z) | 0, (SHOP.SH * rows * z) | 0, (c) => {
+        cols = Math.ceil(Math.sqrt((n * SHOP.SH) / SHOP.SW)),
+        rows = Math.ceil(n / cols),
+        z = Math.min(this.q.post ? 1 : 0.67, look.texture / Math.max(SHOP.SW * cols, SHOP.SH * rows)),
+        cv = canvas((SHOP.SW * cols * z) | 0, (SHOP.SH * rows * z) | 0, (c) => {
           c.scale(z, z);
           signs.forEach((s, i) => {
             c.save();
-            c.translate((i & 1) * SHOP.SW, (i >> 1) * SHOP.SH);
+            c.translate((i % cols) * SHOP.SW, Math.floor(i / cols) * SHOP.SH);
             c.beginPath();
             c.rect(0, 0, SHOP.SW, SHOP.SH);
             c.clip();
@@ -908,6 +908,8 @@ export const Houses = {
         G2 = new Geo(O);
       signs.forEach((s, i) => {
         const h = s.hh || 0.86,
+          col = i % cols,
+          row = Math.floor(i / cols),
           P = (k, y) => [s.x + s.u[0] * k + s.nn[0] * s.o, s.y + y, s.z + s.u[1] * k + s.nn[2] * s.o];
         Sg.quad(
           P(-s.l / 2, 0),
@@ -915,7 +917,7 @@ export const Houses = {
           P(s.l / 2, h),
           P(-s.l / 2, h),
           s.nn,
-          [(i & 1) / 2, 1 - ((i >> 1) + 1) / rows, (i & 1) / 2 + 0.5, 1 - (i >> 1) / rows],
+          [col / cols, 1 - (row + 1) / rows, (col + 1) / cols, 1 - row / rows],
           [1, 1, 1],
           0.8,
         );

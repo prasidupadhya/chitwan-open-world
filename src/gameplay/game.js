@@ -51,7 +51,7 @@ export class Game {
       w,
       view,
       ui,
-      scene: view.scene,
+      scene: view.actors,
       time: 9.2,
       day: 120,
       t: 0,
@@ -104,13 +104,16 @@ export class Game {
     this.birds = new Birds(this.scene);
     this.makeFx();
     this.skids = new Skids(this.scene);
-    this.blobs = view.gfx.own(new Blobs(this.scene, view.gfx.fx.blobs));
     parkedBikes(view, w);
-    this.beams = view.gfx.own(new Beams(this.scene, view.gfx.fx.cones));
+    view.always(() => {
+      this.blobs = view.gfx.own(new Blobs(this.scene, view.gfx.fx.blobs));
+      this.beams = view.gfx.own(new Beams(this.scene, view.gfx.fx.cones));
+      this.home?.redress();
+    });
     this.wake = new Wake(this.scene);
     view.foamC = this.wake.uL;
     view.statue = () => {
-      const M = new THREE.MeshStandardMaterial({ color: 0x55504a, roughness: 0.55, metalness: 0.25 }),
+      const M = new THREE.MeshStandardMaterial({ color: 0x55504a, roughness: 0.55 }),
         mk = (s) => {
           const o = makeAnimal("rhino");
           o.traverse((q) => {

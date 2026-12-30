@@ -530,7 +530,7 @@ alb*=mix(1.,.86+.28*vno(vL*.02),.8); if(uWet>.01){ float nr=1.-smoothstep(35.,75
     t.generateMipmaps = true;
     t.needsUpdate = true;
     const m = pbr
-      ? new THREE.MeshStandardMaterial({ roughness: 0.09, metalness: 0.02, transparent: true, envMapIntensity: 1.25 })
+      ? new THREE.MeshStandardMaterial({ roughness: 0.09, transparent: true, envMapIntensity: 1.25 })
       : new THREE.MeshPhongMaterial({ shininess: 140, specular: 0x9fb4ba, transparent: true });
     this.u.tN = { value: t };
     this.u.uW = { value: new THREE.Color("#186b86") };

@@ -1,6 +1,7 @@
 // Forest and grass. Species follow the real habitats: sal on the dry ground, kapok, khair and sissoo by the rivers, cured elephant grass on the flood plain.
 
 import * as THREE from "three";
+import { picture } from "../engine/pictures.js";
 import { clock } from "../render/sharedUniforms.js";
 import { PAVED } from "./landmarkSites.js";
 import { TER } from "./terrain.js";
@@ -27,23 +28,7 @@ export class Nature {
           roughness: 0.78,
         })
       : new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide }));
-    const tBark = { value: null };
-    {
-      const t = new THREE.Texture();
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.generateMipmaps = true;
-      t.anisotropy = 4;
-      tBark.value = t;
-      view.loader
-        .img("textures/bark.webp")
-        .then((i) => {
-          t.image = i;
-          t.flipY = false;
-          t.needsUpdate = true;
-        })
-        .catch(() => {});
-    }
+    const tBark = { value: picture("bark", { repeat: true }).texture };
     const vert = (s) => {
       s.uniforms.t = clock;
       s.uniforms.tBark = tBark;

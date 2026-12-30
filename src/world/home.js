@@ -2,14 +2,19 @@
 // Local frame: x to the right as you face the house, z out towards the street, y up; the house front is z = 0, the gate z = 22.
 
 import * as THREE from "three";
+import { release } from "../render/release.js";
 import { night } from "../render/sharedUniforms.js";
+import { mirrors } from "../render/shiny.js";
 import { Kit, ball, box, cyl, tube } from "../vehicles/carBodies.js";
 import { VEH } from "../vehicles/vehicleData.js";
 import { brickT, causticT, cv, hillsT, leafT, paverT, plankT } from "./homeTextures.js";
 import { TAU, hyp, lerp, rngOf } from "./world.js";
 
-export const std = (color, roughness = 0.85, metalness = 0, o = {}) =>
-  new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
+/** `metalness`: 1 for bare metal, 0 for all else. */
+export const std = (color, roughness = 0.85, metalness = 0, o = {}) => {
+  const material = new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
+  return metalness ? mirrors(material) : material;
+};
 
 export const M = {
   cream: std(0xd3c8b0, 0.84),
@@ -19,9 +24,9 @@ export const M = {
   floor: std(0xb9b2a4, 0.14),
   wood: std(0x4b2112, 0.42),
   wood2: std(0x6b3520, 0.5),
-  black: std(0x15171a, 0.38, 0.7),
-  fence: std(0xb9bfc4, 0.45, 0.5),
-  glass: std(0x27333c, 0.06, 0.4),
+  black: std(0x15171a, 0.38),
+  fence: std(0xb9bfc4, 0.45, 1),
+  glass: std(0x27333c, 0.06),
   frost: std(0xc9d2cf, 0.5),
   maroon: std(0x5a1a15, 0.6),
   white: std(0xf4f1ea, 0.6),
@@ -30,13 +35,13 @@ export const M = {
   pot2: std(0x23262b, 0.25),
   rock: std(0xa38c6a, 0.9),
   idol: std(0x5f5647, 0.75),
-  gold: std(0xc79a35, 0.28, 0.85),
+  gold: std(0xc79a35, 0.28, 1),
   kerb: std(0xbdbab2, 0.8),
   soil: std(0x3b2c20, 1),
   rubber: std(0x141517, 0.9),
   bark: std(0x55463a, 0.95),
-  steel: std(0x9fa5aa, 0.4, 0.7),
-  gate: std(0x3b1a12, 0.5, 0.3),
+  steel: std(0x9fa5aa, 0.4, 1),
+  gate: std(0x3b1a12, 0.5),
   hall: std(0xf1ecdd, 0.8, 0, { emissive: 0xfff1d6, emissiveIntensity: 0.28 }),
   wains: std(0x5d3322, 0.5, 0, { emissive: 0x5d3322, emissiveIntensity: 0.22 }),
   hfloor: std(0xb0a58f, 0.2, 0, { emissive: 0xb0a58f, emissiveIntensity: 0.2 }),
@@ -92,17 +97,17 @@ class TexKit {
 
 export const V2 = {
   white: std(0xf1efe9, 0.82),
-  char: std(0x25282b, 0.55, 0.35),
+  char: std(0x25282b, 0.55),
   teak: std(0x8a5a34, 0.55),
-  glassy: std(0x16232a, 0.04, 0.55, { transparent: true, opacity: 0.34, depthWrite: false }),
-  dark: std(0x141a1e, 0.06, 0.6),
+  glassy: std(0x16232a, 0.04, 0, { transparent: true, opacity: 0.34, depthWrite: false }),
+  dark: std(0x141a1e, 0.06),
   conc: std(0xa9a69e, 0.86),
   sofa: std(0x59636a, 0.95),
   rug: std(0xb98d5a, 0.98),
   warm: std(0xe9dcc6, 0.9),
   soil: std(0x4a3526, 1),
-  solar: std(0x0e1c3a, 0.15, 0.5),
-  alu: std(0xb9bfc4, 0.4, 0.7),
+  solar: std(0x0e1c3a, 0.15),
+  alu: std(0xb9bfc4, 0.4, 1),
   tank: std(0x101113, 0.6),
   cush: std(0xd8d2c4, 0.9),
   umb: std(0xe6e0d0, 0.9),
@@ -540,7 +545,7 @@ export class Home {
         }),
         q = mesh(
           new THREE.PlaneGeometry(1.5, 0.56),
-          (this.plate = std(0xffffff, 0.5, 0.2, {
+          (this.plate = std(0xffffff, 0.5, 0, {
             map: t,
             emissiveMap: t,
             emissive: 0xffffff,
@@ -615,7 +620,7 @@ export class Home {
     ct.repeat.set(1.5, 2.2);
     this.water = mesh(
       new THREE.PlaneGeometry(4.7, 6.6).rotateX(-Math.PI / 2),
-      (this.waterM = std(0x9fd8e0, 0.05, 0.05, {
+      (this.waterM = std(0x9fd8e0, 0.05, 0, {
         map: ct,
         emissive: 0x2fc4d6,
         emissiveMap: ct,
@@ -847,6 +852,17 @@ export class Home {
     pool(this.fire[0], this.fire[1], 6, 6, 0.08, warm);
     pool(-7.1, 9.2, 10.5, 12.5, 0.42, aqua);
     pool(1.95, 23.4, 4, 2.4, 0.06, warm);
+    this.lanterns();
+    const ring = (this.ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.5, 0.028, 6, 48),
+      new THREE.MeshBasicMaterial({ color: 0x35d07f, transparent: true, opacity: 0.8 }),
+    ));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(GAR[0], 0.08, GAR[1]);
+    G.add(ring);
+  }
+  /** The lamps that light what is around them, not on Low. */
+  lanterns() {
     this.lights = this.g.view.q.pbr
       ? [
           [-4.8, 2.6, -2.4, 0xffd09a, 11],
@@ -856,17 +872,18 @@ export class Home {
         ].map(([x, y, z, col, r]) => {
           const l = new THREE.PointLight(col, 0, r, 1.6);
           l.position.set(x, y, z);
-          G.add(l);
+          this.G.add(l);
           return l;
         })
       : [];
-    const ring = (this.ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.5, 0.028, 6, 48),
-      new THREE.MeshBasicMaterial({ color: 0x35d07f, transparent: true, opacity: 0.8 }),
-    ));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(GAR[0], 0.08, GAR[1]);
-    G.add(ring);
+  }
+  /** Another graphics setting: the garden and the lamps are made again with its numbers. */
+  redress() {
+    for (const m of this.green) m.removeFromParent();
+    release(this.green);
+    this.plants(rngOf(5));
+    for (const l of this.lights) l.removeFromParent();
+    this.lanterns();
   }
   at(x, z, yaw = 0) {
     const [X, Z] = this.h.at(x, z);

@@ -1,6 +1,7 @@
 // The skin of an animal: smooth shapes lofted through measured cross-sections and bent by bones.
 
 import * as THREE from "three";
+import { shared } from "../render/release.js";
 import { onGPU } from "../world/meshBuilder.js";
 import { TAU, clamp, lerp } from "../world/world.js";
 
@@ -204,7 +205,7 @@ export class Skin {
     g.computeBoundingSphere();
     g.boundingSphere.radius *= 1.35;
     void n;
-    onGPU(g);
+    shared(onGPU(g)); // all animals of a kind have the same shape, statues too
     this.p = this.c = this.i = this.si = this.sw = null;
     const { names, bones } = this;
     return () => {

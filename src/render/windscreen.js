@@ -38,7 +38,8 @@ vec3 rainOn(vec2 p,float age){ vec3 b=bead(p,26.,age,1.); ${layers > 1 ? "vec3 c
 vec3 through(vec3 b){ if(uSeenOn>.5) return textureLod(uSeen,clamp(gl_FragCoord.xy/uTurned-b.xy*.16,.01,.99),1.).rgb*1.1; float up=clamp(.5-b.y*.5,0.,1.); return mix(uSkH*.55,mix(uSkH,uSkT,.4)*1.25,up); }`;
 
 /** Rain on the side windows and the windscreen of a car, seen from outside. Needs the attribute aW: place on the windscreen, or x < -5. */
-export function rainyWindows(material, layers) {
+/** Rain on the windows of vehicles. `material.userData.layers`: layers of drops, it can change with the graphics setting. */
+export function rainyWindows(material) {
   const before = material.onBeforeCompile;
   const key = material.customProgramCacheKey;
   material.onBeforeCompile = (s, r) => {
@@ -50,14 +51,14 @@ export function rainyWindows(material, layers) {
     s.fragmentShader = s.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec2 vW; varying vec3 vG; uniform float uClk; uniform vec3 uSkT,uSkH; ${NOISE}${GLASS(layers)}`,
+        `#include <common>\nvarying vec2 vW; varying vec3 vG; uniform float uClk; uniform vec3 uSkT,uSkH; ${NOISE}${GLASS(material.userData.layers)}`,
       )
       .replace(
         "#include <opaque_fragment>",
         "#include <opaque_fragment>\nif(uGlass.x>.02){ bool front=vW.x>-5.; vec2 p=front?vW*vec2(.72,.62):vG.zy; vec3 b=rainOn(p,front?wiped(p):99.); float far=1.-smoothstep(6.,16.,length(vViewPosition)); vec3 c=through(b)+.5*uSkH*smoothstep(.55,.9,dot(b.xy,vec2(-.4,.8))); gl_FragColor.rgb=mix(gl_FragColor.rgb,c,b.z*far*.7); gl_FragColor.a=max(gl_FragColor.a,b.z*far*.7); if(front) gl_FragColor=mix(gl_FragColor,vec4(.004,.004,.004,1.),blade*far); }",
       );
   };
-  material.customProgramCacheKey = () => `${key.call(material)}rain${layers}`;
+  material.customProgramCacheKey = () => `${key.call(material)}rain${material.userData.layers}`;
   return material;
 }
 

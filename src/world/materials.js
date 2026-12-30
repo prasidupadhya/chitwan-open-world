@@ -20,8 +20,14 @@ export const canvas = (w, h, f) => {
   return c;
 };
 
+/** A painted picture, made smaller where the graphics setting has no room for it. */
+export const fitted = (c) => {
+  const k = look.texture / Math.max(c.width, c.height);
+  return k < 1 ? canvas(Math.round(c.width * k), Math.round(c.height * k), (g, w, h) => g.drawImage(c, 0, 0, w, h)) : c;
+};
+
 export const tex = (c, rep, srgb = true) => {
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(fitted(c));
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;

@@ -1,6 +1,7 @@
 // The people of the game: real human bodies, dressed and packed by scripts/people/build_people.py. One skinned mesh and one small picture each, moved by the game's own skeleton.
 import * as THREE from "three";
-import { FILE, bin } from "../engine/assets.js";
+import { bin } from "../engine/assets.js";
+import { picture } from "../engine/pictures.js";
 let H, D, H2, D2;
 const WAIT = new Set(),
   G = new Map(),
@@ -131,18 +132,18 @@ function skinM(id) {
   TX.set(id, m);
   m.visible = false;
   /* nobody appears before their clothes have loaded */ const show = setTimeout(() => (m.visible = true), 6000);
-  new THREE.ImageLoader().load(FILE(`textures/people/${id}.webp`), (im) => {
-    clearTimeout(show);
-    m.visible = true;
-    const t = (m.map = new THREE.Texture(im));
-    t.flipY = false;
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    t.needsUpdate = true;
-    m.alphaTest = 0.42;
-    m.color.set(0xffffff);
-    m.needsUpdate = true;
-  });
+  const clothes = picture(`people/${id}`);
+  clothes.ready.then(
+    () => {
+      clearTimeout(show);
+      m.visible = true;
+      m.map = clothes.texture;
+      m.alphaTest = 0.42;
+      m.color.set(0xffffff);
+      m.needsUpdate = true;
+    },
+    () => {},
+  );
   return m;
 }
 export function makeFolk(id) {

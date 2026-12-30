@@ -6,7 +6,7 @@ import { wetU } from "../render/filmLook.js";
 import { HAZE } from "../render/fog.js";
 import { reliefMap } from "../render/reliefMap.js";
 import { clock, look, night } from "../render/sharedUniforms.js";
-import { shine } from "../vehicles/vehicleParts.js";
+import { shine } from "../render/shiny.js";
 import { C } from "./materials.js";
 import { TAU, clamp, lerp } from "./world.js";
 
