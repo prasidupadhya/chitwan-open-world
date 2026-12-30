@@ -17,6 +17,19 @@ test("Your house, garden, garage and money", async ({ game: { page: p, ok } }) =
     (x) => x[0] > 0 && x[0] < 2 && x[1] > 14 && x[1] < 18 && x[2] === 3,
   );
   await T(
+    "the plate at the gate has the name of whoever you play",
+    async () => {
+      const c = G.home.plate.map.image.getContext("2d"),
+        names = [];
+      c.fillText = (t) => names.push(t);
+      G.places.be("richa");
+      G.places.be("saurav");
+      delete c.fillText;
+      return names;
+    },
+    (x) => x.join() === "रिचा निवास,RICHA NIWAS,सौरव निवास,SAURAV NIWAS",
+  );
+  await T(
     "your car is parked by the gate",
     async () => {
       const v = G.vehicles.find((v) => v.home?.mine);

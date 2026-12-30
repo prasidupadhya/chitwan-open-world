@@ -1,5 +1,6 @@
 // HUD, maps, touch controls.
 import { FILE } from "../engine/assets.js";
+import { HEROES } from "../gameplay/outfits.js";
 import { LANDMARKS } from "../gameplay/missions.js";
 import { MORE_PLACES, PLACE_KINDS } from "../world/morePlaces.js";
 import { metres, say } from "../world/navigation.js";
@@ -478,7 +479,7 @@ export class UI {
       L = [];
     if (this.w.home) {
       const h = this.w.home.at(5.4, 20);
-      L.push(["Home", h[0], h[1], "Your house"]);
+      L.push(["Home", h[0], h[1], `${HEROES[g.p.who].n} Niwas, your house`]);
     }
     for (const l of [...LANDMARKS, ...MORE_PLACES]) L.push([l[0], l[1], l[2], l[3] || "Landmark"]);
     for (const p of this.w.places) L.push([p.name, p.x, p.z, PLACE_KINDS[p.kind], p.nepali]);

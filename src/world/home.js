@@ -9,6 +9,7 @@ import { Kit, ball, box, cyl, tube } from "../vehicles/carBodies.js";
 import { VEH } from "../vehicles/vehicleData.js";
 import { brickT, causticT, cv, hillsT, leafT, paverT, plankT } from "./homeTextures.js";
 import { TAU, hyp, lerp, rngOf } from "./world.js";
+import { HEROES } from "../gameplay/outfits.js";
 
 /** `metalness`: 1 for bare metal, 0 for all else. */
 export const std = (color, roughness = 0.85, metalness = 0, o = {}) => {
@@ -117,6 +118,19 @@ export const V2 = {
 
 const GAR = [5.45, 4.4];
 
+function namePlate(c, who) {
+  const { n, dev } = HEROES[who];
+  c.fillStyle = "#26282b";
+  c.fillRect(0, 0, 512, 192);
+  c.fillStyle = "#e9c987";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.font = "88px 'Yatra One',Mukta,sans-serif";
+  c.fillText(`${dev} निवास`, 256, 78);
+  c.font = "600 34px Mukta,sans-serif";
+  c.fillText(`${n} Niwas`.toUpperCase(), 256, 152);
+}
+
 export class Home {
   constructor(g, saved) {
     this.g = g;
@@ -132,6 +146,12 @@ export class Home {
     this.door = this.gate = 0;
     this.build();
     this.park();
+  }
+  /** The house has the name of whoever you play. */
+  belongsTo(who) {
+    const t = this.plate.map;
+    namePlate(t.image.getContext("2d"), who);
+    t.needsUpdate = true;
   }
   build() {
     const { g, h } = this,
@@ -532,17 +552,7 @@ export class Home {
       f.position.set(-5.4, 2.05, -5.2);
     }
     {
-      const t = cv(512, 192, (c) => {
-          c.fillStyle = "#26282b";
-          c.fillRect(0, 0, 512, 192);
-          c.fillStyle = "#e9c987";
-          c.textAlign = "center";
-          c.textBaseline = "middle";
-          c.font = "88px 'Yatra One',Mukta,sans-serif";
-          c.fillText("सौरव निवास", 256, 78);
-          c.font = "600 34px Mukta,sans-serif";
-          c.fillText("SAURAV NIWAS", 256, 152);
-        }),
+      const t = cv(512, 192, (c) => namePlate(c, g.p.who)),
         q = mesh(
           new THREE.PlaneGeometry(1.5, 0.56),
           (this.plate = std(0xffffff, 0.5, 0, {

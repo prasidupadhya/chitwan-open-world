@@ -146,6 +146,7 @@ export class Places {
   be(who) {
     this.g.p.who = who;
     this.dress();
+    this.g.home?.belongsTo(who);
   }
   nearest() {
     const p = this.g.p;
