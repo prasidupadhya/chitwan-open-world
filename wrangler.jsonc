@@ -1,8 +1,9 @@
 {
-  "name": "chitwan-open-world",
+  "name": "chitwanopenworld",
   "compatibility_date": "2026-12-17",
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
   },
+  "previews": {},
 }
