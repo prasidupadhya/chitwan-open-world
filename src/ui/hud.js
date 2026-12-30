@@ -344,6 +344,7 @@ export class UI {
       const v = p.veh,
         a = p.mount;
       text("spd", v ? `${Math.round(Math.abs(v.v) * 3.6)} km/h` : a ? a.s.n : "");
+      $("spd").classList.toggle("fast", !!v && g.patrol.over);
       wide("dmg", v ? clamp((v.hp / v.s.hp) * 100, 0, 100) + "%" : a ? clamp(100 - a.temper, 0, 100) + "%" : 0);
       $("veh").classList.toggle("on", !!(v || a));
       text("dl", a ? (a.s.tame ? "tame" : "temper") : "condition");

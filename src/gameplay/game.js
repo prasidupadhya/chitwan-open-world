@@ -16,6 +16,7 @@ import { Player } from "./player.js";
 import { Police } from "./police.js";
 import { Events } from "./streetEvents.js";
 import { Stalls } from "./streetFood.js";
+import { TrafficPolice } from "./trafficPolice.js";
 import { dartRifle, khukuri, pistol, rangerRifle, sheath } from "./weapons.js";
 import { makeCop, makeHero } from "../people/cast.js";
 import { Pal } from "../people/companion.js";
@@ -162,6 +163,7 @@ export class Game {
     this.places.dress(this.places.wear);
     this.events = new Events(this);
     this.stalls = new Stalls(this);
+    this.patrol = new TrafficPolice(this);
     this.fires = new Fires(this);
     this.papers = new Papers(this);
     this.flights = new Flights(this);
@@ -258,6 +260,7 @@ export class Game {
     this.birds.step(dt, p, this.w, this.time);
     this.stepPeds(dt);
     this.stepPolice(dt);
+    this.patrol.step(dt);
     this.stepFx(dt);
     if (!(this.tick % 15)) this.populate();
     for (let i = this.drops.length; i--;) {

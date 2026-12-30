@@ -119,7 +119,7 @@ export const Camera = {
     this.lookM = Math.max(0, (this.lookM || 0) - 150 * dt);
     this.shake = Math.max(0, this.shake - dt * 1.4);
     p.mesh.visible = true;
-    if (p.talk || p.lens) {
+    if ((p.talk && p.mode === "foot") || p.lens) {
       this.closeUp(dt, p, cam);
       C.yaw = this.camYaw;
       C.x = p.x;

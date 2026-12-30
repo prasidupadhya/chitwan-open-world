@@ -829,7 +829,7 @@ export class Talk {
     eye(p, o, o.y);
     eye(o, p, p.y);
     this.lk_ = 1;
-    if (o.dead || o.fear > 0 || p.mode !== "foot" || p.down || g.stars() || (this.walk && g.dist(o) > 14))
+    if (o.dead || o.fear > 0 || (p.mode !== "foot" && !o.duty) || p.down || g.stars() || (this.walk && g.dist(o) > 14))
       return this.end();
     if (this.wait > 0 && (this.wait -= dt) <= 0) {
       const f = this.then;

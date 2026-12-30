@@ -2,6 +2,7 @@
 
 // name -> [recordings, how many, loudness, lowest rate, highest rate, room]
 export const S = {
+  whistle: ["whistle", 0, 0.45, 0.98, 1.03, 0.2],
   coin: ["coin", 2, 0.5, 0.95, 1.1, 0],
   cash: ["cash", 1, 0.5, 1, 1, 0],
   bad: ["thump", 3, 0.5, 0.7, 0.8, 0.1],

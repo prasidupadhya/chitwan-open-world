@@ -216,6 +216,9 @@
     400 32px/1 "Yatra One",
     serif;
 }
+#spd.fast {
+  color: #ff6b57;
+}
 #veh small {
   font-size: 14px;
 }

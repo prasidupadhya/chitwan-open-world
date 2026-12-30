@@ -157,7 +157,7 @@ export const Police = {
     let sv = 0;
     for (const v of this.vehicles)
       if (v.m.userData.siren) {
-        const on = v.drv === "police" && s > 0,
+        const on = (v.drv === "police" && s > 0) || v === this.patrol.van,
           k = Math.sin(this.t * 14) > 0;
         v.m.userData.siren[0].material.color.setHex(on && k ? 0xff3030 : 0x400808);
         v.m.userData.siren[1].material.color.setHex(on && !k ? 0x4080ff : 0x081040);

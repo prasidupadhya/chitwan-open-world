@@ -142,6 +142,10 @@ export const Townspeople = {
         posePerson(o.m, "idle", this.t + o.sp * 9, 0, { talk: o.speak > 0.1 ? this.t + o.sp * 9 : 0, listen: 1 });
         continue;
       }
+      if (o.duty) {
+        this.patrol.move(o, dt);
+        continue;
+      }
       if (o.foe) {
         const d = this.dist(o),
           up = p.mode !== "dead" && d < (o.hunt || 45);
@@ -523,8 +527,12 @@ export const Townspeople = {
           L.splice(i, 1);
         }
       }
-    for (let i = 0; i < (first ? NP : 2) && this.peds.reduce((a, o) => a + !(o.post || o.dead), 0) < NP * rate; i++) {
-      const q = this.spot(first ? 8 : p.mode === "foot" ? 34 : 48, p.mode === "foot" ? 82 : 125, 4, first);
+    for (
+      let i = 0;
+      i < (first ? NP : 2) && this.peds.reduce((a, o) => a + !(o.post || o.duty || o.dead), 0) < NP * rate;
+      i++
+    ) {
+      const q = this.spot(first ? 8 : p.mode === "foot" ? 34 : 48, p.mode === "foot" ? 125 : 155, 4, first);
       if (!q) break;
       const f = q.r.w / 2 + 0.8,
         o = { x: q.q.x - q.q.dz * f, z: q.q.z + q.q.dx * f };

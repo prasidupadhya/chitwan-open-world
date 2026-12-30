@@ -888,6 +888,21 @@ const BANK = {
 };
 
 export const SYN = {
+  whistle: () =>
+    make(
+      0.75,
+      (d, n, sr) => {
+        let a = 0;
+        for (let i = 0; i < n; i++) {
+          const t = i / sr,
+            pea = Math.sin(TAU * 38 * t); // the ball that rolls inside
+          a += (TAU * (2850 + 130 * pea)) / sr;
+          d[i] = (Math.sin(a) + (R() - 0.5) * 0.25) * (0.7 + 0.3 * pea) * Math.min(1, t * 60, (0.75 - t) * 14);
+        }
+      },
+      SR,
+      0.5,
+    ),
   elephant: () =>
     throat({
       t: 1.8,
@@ -919,4 +934,4 @@ export const SYN = {
       e: swell(0.12, 0.7),
       lp: 7000,
     }),
-}; // two calls no free recording was found for
+}; // sounds no free recording was found for
