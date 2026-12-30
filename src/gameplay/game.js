@@ -112,10 +112,10 @@ export class Game {
     });
     this.wake = new Wake(this.scene);
     view.foamC = this.wake.uL;
-    view.statue = () => {
+    view.statue = (kind = "rhino") => {
       const M = new THREE.MeshStandardMaterial({ color: 0x55504a, roughness: 0.55 }),
         mk = (s) => {
-          const o = makeAnimal("rhino");
+          const o = makeAnimal(kind);
           o.traverse((q) => {
             if (q.isMesh) {
               q.material = M;

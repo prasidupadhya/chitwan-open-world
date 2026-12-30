@@ -8,11 +8,11 @@ import { clamp, hyp } from "../world/world.js";
 
 export const LANDMARKS = [
   ["Narayani Bridge", -560, -1105, "The 1981 bridge to Gaindakot, about 420 m long."],
-  ["Pulchowk", -444, -941, "Where Narayanghat meets the bridge."],
+  ["Pulchowk", -462, -992, "Where Narayanghat meets the bridge."],
   ["Narayani River Park", -358, -1294, "The riverside promenade."],
   ["Narayani Buddha Statue", -222, -1365, "Golden Lord Buddha on Lokman Chautari overlooking the Narayani."],
   ["Harihar Temple", -141, -1289, "Temple near the river."],
-  ["Ganeshsthan Mandir", -145, -1112, "Ganesh temple in the old bazaar."],
+  ["Ganeshsthan Mandir", 1717, -1984, "Two-roofed Ganesh temple in a green park."],
   ["Lions Chowk", -60, -423, "Busy junction on the six-lane road."],
   ["KL Mall", -120, -424, "Shopping in central Narayanghat."],
   ["CG Landmark", 244, 127, "CG complex on the highway."],
@@ -21,9 +21,9 @@ export const LANDMARKS = [
   ["Bharatpur Airport", 333, 1060, "Runway beside the highway."],
   ["Bharatpur Hospital", 1032, 698, "You wake up here a lot."],
   ["College of Medical Sciences", 956, 519, "Teaching hospital."],
-  ["Hakim Chowk", 847, 1958, "Southern hub of ward 10."],
+  ["Hakim Chowk", 897, 1906, "Southern hub of ward 10."],
   ["Central Bus Terminal", 1189, 2165, "Night buses to everywhere."],
-  ["BP Koirala Cancer Hospital", -957, 2342, "National cancer hospital."],
+  ["BP Koirala Cancer Hospital", -982, 2540, "National cancer hospital."],
   ["Pokhara Bus Park", 557, -1641, "North end of town."],
   ...PLACES,
 ];

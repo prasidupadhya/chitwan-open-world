@@ -1,6 +1,7 @@
 // HUD, maps, touch controls.
 import { FILE } from "../engine/assets.js";
 import { LANDMARKS } from "../gameplay/missions.js";
+import { MORE_PLACES } from "../world/morePlaces.js";
 import { metres, say } from "../world/navigation.js";
 import { clamp, hyp } from "../world/world.js";
 import { searchPlaces } from "./placeSearch.js";
@@ -375,7 +376,7 @@ export class UI {
         r = w.nearestRoad(p.x, p.z, 4),
         nm = r && r.d < 25 && r.r.name,
         dk = w.deckAt(p.x, p.z),
-        lm = LANDMARKS.find((l) => hyp(l[1] - p.x, l[2] - p.z) < 90),
+        lm = [...LANDMARKS, ...MORE_PLACES].find((l) => hyp(l[1] - p.x, l[2] - p.z) < 90),
         town = w.townAt(p.x, p.z),
         park = w.inPark(p.x, p.z),
         t =
@@ -477,7 +478,7 @@ export class UI {
       const h = this.w.home.at(5.4, 20);
       L.push(["Home", h[0], h[1], "Your house"]);
     }
-    for (const l of LANDMARKS) L.push([l[0], l[1], l[2], l[3] || "Landmark"]);
+    for (const l of [...LANDMARKS, ...MORE_PLACES]) L.push([l[0], l[1], l[2], l[3] || "Landmark"]);
     for (const q of g.places.list)
       L.push([
         q.n,
@@ -814,7 +815,7 @@ export class UI {
     this.blips(c, g, this.ms, pt, this.ms.target() || this.way, 1);
     c.font = "600 17px Mukta,sans-serif";
     const used = [];
-    for (const l of [...LANDMARKS].sort((a, b) => (b[4] || 0) - (a[4] || 0))) {
+    for (const l of [...LANDMARKS, ...MORE_PLACES].sort((a, b) => (b[4] || 0) - (a[4] || 0))) {
       const [x, y] = pt(l[1], l[2]);
       if (x < -50 || y < 0 || x > W || y > H) continue;
       const f = this.ms.found.has(l[0]),

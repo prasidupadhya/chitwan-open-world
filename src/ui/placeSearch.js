@@ -1,5 +1,6 @@
 // The map and Khoj share search terms. Keep the original names for routes, jobs and saved discoveries.
 import { LANDMARKS } from "../gameplay/missions.js";
+import { MORE_PLACES } from "../world/morePlaces.js";
 
 const localNames = {
   "Narayani Bridge": ["नारायणी पुल"],
@@ -26,13 +27,26 @@ const localNames = {
   "Elephant Breeding Centre": ["हात्ती प्रजनन केन्द्र"],
   "Tharu Cultural Museum": ["थारू सांस्कृतिक संग्रहालय", "थारु सांस्कृतिक संग्रहालय"],
   "Sauraha Watchtower": ["सौराहा मचान", "सौराहा भ्यू टावर"],
+  "Shahid Chowk": ["शहीद चोक", "सहिद चोक", "Sahid Chok"],
+  Belchowk: ["बेलचोक", "Bel Chok"],
+  "Munal Chowk": ["मुनाल चोक", "Munal Chok"],
+  "Hulak Chowk": ["हुलाक चोक", "Hulak Chok"],
+  "Paras Bus Park Chowk": ["पारस बसपार्क चोक", "Paras Buspark"],
+  "Aaptari Chowk": ["आँपटारी चोक", "Aanptari Chowk", "Aptari Chok"],
+  "Bhimsen Temple": ["भीमसेन मन्दिर", "Bhimsen Mandir"],
+  "Hatti Chowk, Sauraha": ["हात्ती चोक", "Hatti Chok", "Elephant Chowk"],
+  "Saptagandaki Multiple Campus": ["सप्तगण्डकी क्याम्पस"],
+  "Chitwan Medical College": ["चितवन मेडिकल कलेज", "CMC"],
+  "Chitwan District Court": ["चितवन जिल्ला अदालत", "जिल्ला अदालत"],
+  "District Administration Office": ["जिल्ला प्रशासन कार्यालय", "CDO Office"],
+  "Harihar Mandir, Tandi": ["हरिहर मन्दिर टाँडी"],
   "Ratnanagar Tandi": ["रत्ननगर टाँडी", "टाँडी", "टांडी", "Tandi"],
 };
 
 // Accept Pul Chowk and चौबिस कोठी without matching "spa" across the words in "Bus Park".
 const compact = (text) => text.replace(/\s+/g, "");
 const terms = new Map();
-for (const [name] of LANDMARKS) {
+for (const [name] of [...LANDMARKS, ...MORE_PLACES]) {
   const names = [name, ...(localNames[name] || [])].map((s) => s.normalize().toLowerCase());
   terms.set(name, { names, keys: names.map(compact) });
 }

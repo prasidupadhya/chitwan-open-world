@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { LANDMARKS } from "../../src/gameplay/missions.js";
+import { MORE_PLACES } from "../../src/world/morePlaces.js";
 import { searchPlaces } from "../../src/ui/placeSearch.js";
 
 const nearGate = { x: 6330, z: 12990 };
@@ -44,4 +45,13 @@ test("spacing variants work while typing without matching letters across unrelat
   expect(searchPlaces([...LANDMARKS, spa], "spa", nearGate, 8)).toEqual([spa]);
   expect(searchPlaces(LANDMARKS, "Pul Cho", nearGate, 8)[0][0]).toBe("Pulchowk");
   expect(searchPlaces(LANDMARKS, "चौबिस को", nearGate, 8)[0][0]).toBe("Chaubiskothi");
+});
+
+test.each([
+  ["शहीद चोक", "Shahid Chowk"],
+  ["bel chowk", "Belchowk"],
+  ["Hatti", "Hatti Chowk, Sauraha"],
+  ["Aptari", "Aaptari Chowk"],
+])("%s finds the new place %s", (query, name) => {
+  expect(searchPlaces([...LANDMARKS, ...MORE_PLACES], query, nearGate, 8)[0][0]).toBe(name);
 });

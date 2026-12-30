@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { airport } from "./airport.js";
 import { chowk } from "./chaubiskothi.js";
+import { chowkSigns } from "./chowkSigns.js";
 import { CHITRASARI, chitrasariGate } from "./chitrasariGate.js";
 import {
   chitrasariBridgeDecor,
@@ -436,6 +437,7 @@ export const StreetObjects = {
     const { w } = this;
     this.props.push({ x: w.bridge.mx, z: w.bridge.mz, r: 1500, build: () => this.narayani() });
     this.props.push(
+      ...chowkSigns(this),
       { x: CHOWK.x, z: CHOWK.z, r: 700, keep: 1, build: () => (this.chowk ||= chowk(this, w)).G },
       { x: BUDDHA.x, z: BUDDHA.z, r: 800, keep: 1, build: () => (this.buddha ||= narayaniBuddha(this, w)).G },
       { x: -358, z: -1294, r: 700, keep: 1, build: () => (this.seaBeach ||= narayaniSeaBeach(this, w)).G },
