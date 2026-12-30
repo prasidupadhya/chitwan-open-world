@@ -1,11 +1,14 @@
 // The chowks and landmarks: where they stand, and the boards in the street.
+import fs from "node:fs";
 import { beforeAll, expect, test } from "vitest";
 import { LANDMARKS } from "../../src/gameplay/missions.js";
 import { freeSpot } from "../../src/world/chowkSigns.js";
 import { BUDDHA, GANESHSTHAN } from "../../src/world/landmarkSites.js";
-import { CHOWKS, MORE_PLACES } from "../../src/world/morePlaces.js";
+import { CHOWKS, MORE_PLACES, PLACE_KINDS } from "../../src/world/morePlaces.js";
 import { world } from "./support/district.js";
 
+const PLACES = JSON.parse(fs.readFileSync(new URL("../../public/map/places.json", import.meta.url)));
+const JUNCTIONS = [...CHOWKS, ...PLACES.filter(([, kind]) => kind === "chowk").map(([name, , x, z]) => [name, x, z])];
 let w;
 beforeAll(() => void (w = world()));
 
@@ -13,6 +16,21 @@ test("every place has its own name and stands inside the district", () => {
   const all = [...LANDMARKS, ...MORE_PLACES];
   expect(new Set(all.map(([name]) => name)).size).toBe(all.length);
   for (const [name, x, z] of all) expect(w.zone(x, z), name).toBe("chitwan");
+});
+
+test("every place of the list is complete, inside the district and there once", () => {
+  expect(PLACES.length).toBeGreaterThan(2000);
+  const main = new Set([...LANDMARKS, ...MORE_PLACES].map(([name]) => name));
+  const seen = new Map();
+  for (const [name, kind, x, z, nepali] of PLACES) {
+    expect(name, `${x}, ${z}`).toMatch(/^\S.{1,59}$/);
+    expect(Object.keys(PLACE_KINDS), name).toContain(kind);
+    expect(w.zone(x, z), name).toBe("chitwan");
+    if (nepali !== undefined) expect(nepali, name).toMatch(/[\u0900-\u097f]/);
+    expect(main.has(name), name).toBe(false);
+    for (const [a, b] of seen.get(name) || []) expect(Math.hypot(a - x, b - z), name).toBeGreaterThan(100);
+    seen.set(name, [...(seen.get(name) || []), [x, z]]);
+  }
 });
 
 test("the names on the map stand where the models are", () => {
@@ -23,7 +41,7 @@ test("the names on the map stand where the models are", () => {
   expect(Math.hypot(x - GANESHSTHAN.x, z - GANESHSTHAN.z)).toBeLessThan(2);
 });
 
-test.each(CHOWKS)(
+test.each(JUNCTIONS)(
   "%s is a real junction, and its board stands beside the road",
   async (name, x, z) => {
     await w.ensure(x, z);

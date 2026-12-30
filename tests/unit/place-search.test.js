@@ -55,3 +55,9 @@ test.each([
 ])("%s finds the new place %s", (query, name) => {
   expect(searchPlaces([...LANDMARKS, ...MORE_PLACES], query, nearGate, 8)[0][0]).toBe(name);
 });
+
+test("a place of the list is found in English, in Nepali and with the other spelling of chowk", () => {
+  const spots = [...LANDMARKS, ["Dharma Chowk", -918, 1162, "Junction", "धर्म चोक"], ["Dharma Store", 0, 0, "Shop"]];
+  for (const query of ["dharma chowk", "Dharma Chok", "धर्म चोक", "धर्मचोक"])
+    expect(searchPlaces(spots, query, nearGate, 8)[0][0], query).toBe("Dharma Chowk");
+});

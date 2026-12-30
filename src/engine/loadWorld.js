@@ -54,10 +54,11 @@ export async function load(progress) {
   // cannot read a compressed picture. What comes out is held to the size that the graphics setting allows (fitted).
   const mats = new THREE.ImageLoader().loadAsync(FILE("textures/materials.webp")).catch(() => null),
     sky = retry(() => bin("textures/sky.bin"));
-  const [W, F, map] = await Promise.all([
+  const [W, F, map, places] = await Promise.all([
     J("map/main.json").then((v) => (step(0.12), v)),
     retry(() => pixels("map/mountains.png")).then((v) => (step(0.05), v)),
     new THREE.ImageLoader().loadAsync(FILE("map/overview.jpg")).then((v) => (step(0.08), v)),
+    J("map/places.json"),
   ]);
   const d = new Uint16Array(F.width * F.height);
   for (let i = 0; i < d.length; i++) d[i] = (F.data[i * 4] << 8) | F.data[i * 4 + 1];
@@ -75,6 +76,7 @@ export async function load(progress) {
       vec: (k) => J(`map/vector/${k}.json`).then((v) => (step(0.12), v)),
     },
   );
+  w.places = places.map(([name, kind, x, z, nepali]) => ({ name, kind, x, z, nepali }));
   await folk;
   return {
     w,

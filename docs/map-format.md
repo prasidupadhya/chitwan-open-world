@@ -29,6 +29,7 @@ The map is cut into **regions** of 8192 m, named by column and row: `1_-2` start
 | `vector/<region>.json` | Roads, water, canal crossings, buildings, trees, poles |
 | `color/<region>.jpg`   | Satellite colour of the ground                         |
 | `detail/<a>_<b>.jpg`   | Finer satellite colour for the city                    |
+| `places.json`          | Chowks, temples, schools, shops and other places       |
 | `mountains.png`        | Heights of the Himalaya for the horizon                |
 | `overview.jpg`         | Picture for the map screen                             |
 
@@ -58,8 +59,12 @@ An RGB picture. The upper 513 × 513 pixels are one point every 16 m: red and gr
 
 `roads` (the main roads of the whole district, same rows as `r`), `district`, `park`, `towns`, `wards`, `city`, `gaindakot` (outlines, metres), `box` (the edge of the playable map: west, east, south, north), `regions` and `vec` (which files exist), `walls`, `airport`, `towers`, `power`, `cross`, `cable`, `doors` (businesses you can enter: name, kind, position, direction), `fauna` (where animals live), `home` (the invented house of the players: position and directions).
 
+## `places.json`
+
+One row per place: name, kind, x, z (metres **south**, as in the game), and the Nepali name if there is one. The kinds, their colours and from which zoom the map shows them are in `PLACE_KINDS` in `src/world/morePlaces.js`. A chowk stands on its junction and gets a name board in the street.
+
 ## Where it comes from
 
-OpenStreetMap through Overture Maps, Google Open Buildings, Microsoft building footprints, Copernicus elevation, ESA WorldCover and Sentinel-2: see [CREDITS.md](../CREDITS.md). The scripts that made these files used about 4 GB of downloads and are **not** in this project. Small corrections can be made in the files themselves. To rebuild a region, write a script that produces the format above.
+OpenStreetMap through Overture Maps, Google Open Buildings, Microsoft building footprints, Copernicus elevation, ESA WorldCover and Sentinel-2: see [CREDITS.md](../CREDITS.md). The places are from OpenStreetMap and Overture Maps. The scripts that made these files used about 4 GB of downloads and are **not** in this project. Small corrections can be made in the files themselves. To rebuild a region, write a script that produces the format above.
 
 **A house next to where somebody lives is that person's address.** Do not add anything that points to a real home.

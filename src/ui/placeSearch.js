@@ -45,21 +45,26 @@ const localNames = {
 
 // Accept Pul Chowk and चौबिस कोठी without matching "spa" across the words in "Bus Park".
 const compact = (text) => text.replace(/\s+/g, "");
+const fold = (text) =>
+  text
+    .normalize()
+    .toLowerCase()
+    .replace(/cho(c?k)\b/g, "chowk");
 const terms = new Map();
 for (const [name] of [...LANDMARKS, ...MORE_PLACES]) {
-  const names = [name, ...(localNames[name] || [])].map((s) => s.normalize().toLowerCase());
+  const names = [name, ...(localNames[name] || [])].map(fold);
   terms.set(name, { names, keys: names.map(compact) });
 }
 
 export function searchPlaces(spots, query, player, limit) {
-  const text = query.trim().normalize().toLowerCase();
+  const text = fold(query.trim());
   if (!text) return [];
   const key = compact(text);
   const matches = [];
   for (const spot of spots) {
-    const [name, x, z, description] = spot;
-    const label = name.toLowerCase();
-    const landmark = terms.get(name);
+    const [name, x, z, description, nepali] = spot;
+    const label = fold(name);
+    const landmark = terms.get(name) || (nepali && { names: [nepali], keys: [compact(nepali)] });
     // Enter selects the first result. Even beside the park gate, "Sauraha" means the village.
     let rank;
     if (label === text || landmark?.keys.includes(key)) rank = 0;
