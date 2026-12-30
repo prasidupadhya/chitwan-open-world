@@ -12,6 +12,7 @@ import { Game } from "./gameplay/game.js";
 import { Missions } from "./gameplay/missions.js";
 import { Clouds, shadeAll } from "./render/clouds.js";
 import { finer } from "./render/filmLook.js";
+import { GraphicsController } from "./render/graphicsController.js";
 import { Lens } from "./render/mediumPipeline.js";
 
 import { UI } from "./ui/hud.js";
@@ -29,6 +30,7 @@ const $ = (i) => document.getElementById(i),
   STEP = 1 / 60; // the game always moves in steps of this length, whatever the screen does
 let g,
   view,
+  graphics,
   ui,
   ms,
   R,
@@ -164,123 +166,6 @@ try {
     })
     .catch(() => {});
 } catch {} // some browsers and embedded pages do not allow this
-// shR: metres of shadow around you. bare: only people, vehicles, trees and houses throw shadows. trim: window sills and balconies, roads: road surfaces, carFar: full car bodies, all up to so many metres. thin: coarser far ground, and landmarks without parts smaller than so many metres
-const QUALITY = {
-  eco: {
-    dpr: 1,
-    shadow: 1024,
-    shR: 25,
-    bare: 1,
-    near: 40,
-    trim: 0,
-    roads: 165,
-    carFar: 10,
-    thin: 0.25,
-    leaf: 0.45,
-    grass: 900,
-    trees: 110,
-    treeR: 38,
-    treeF: 220,
-    far: 1450,
-    cars: 8,
-    peds: 8,
-    sat: 512,
-    mat: 256,
-    cell: 160,
-    paint: 512,
-  },
-  low: {
-    dpr: 1,
-    shadow: 1024,
-    shR: 38,
-    near: 94,
-    trim: 16,
-    roads: 330,
-    carFar: 20,
-    thin: 0.22,
-    leaf: 0.55,
-    grass: 2800,
-    trees: 210,
-    treeR: 56,
-    treeF: 300,
-    far: 2600,
-    cars: 12,
-    peds: 12,
-    sat: 768,
-    mat: 512,
-    cell: 192,
-    paint: 512,
-  },
-  medium: {
-    pbr: 1,
-    dpr: 1.25,
-    shadow: 2048,
-    shR: 58,
-    near: 148,
-    trim: 40,
-    roads: 780,
-    carFar: 32,
-    thin: 0.12,
-    leaf: 0.78,
-    grass: 8000,
-    trees: 450,
-    treeR: 80,
-    treeF: 370,
-    far: 4400,
-    cars: 18,
-    peds: 20,
-    sat: 768,
-    mat: 512,
-    cell: 224,
-    paint: 768,
-  },
-  high: {
-    pbr: 1,
-    post: 1,
-    dpr: 1.5,
-    shadow: 2048,
-    shR: 68,
-    near: 210,
-    trim: 120,
-    roads: 1400,
-    carFar: 44,
-    leaf: 1,
-    grass: 13000,
-    trees: 680,
-    treeR: 96,
-    treeF: 440,
-    far: 6400,
-    cars: 24,
-    peds: 26,
-    sat: 1024,
-    mat: 512,
-    cell: 256,
-    paint: 1024,
-  },
-  ultra: {
-    pbr: 1,
-    post: 1,
-    dpr: 2,
-    shadow: 3072,
-    shR: 95,
-    near: 290,
-    trim: 260,
-    roads: 3000,
-    carFar: 60,
-    leaf: 1,
-    grass: 24000,
-    trees: 1000,
-    treeR: 120,
-    treeF: 520,
-    far: 9000,
-    cars: 30,
-    peds: 32,
-    sat: 1024,
-    mat: 512,
-    cell: 256,
-    paint: 1024,
-  },
-};
 async function boot(hot) {
   if (cfg("v") !== "11") {
     cfg("v", "11");
@@ -289,8 +174,9 @@ async function boot(hot) {
   }
   /* once: back to the cool settings; High can be chosen again */ const save = hot?.money !== undefined ? hot : read();
   level = gfx() || guess();
-  if (!(level in QUALITY)) level = "medium";
-  const Q = QUALITY[level];
+  graphics = new GraphicsController(level);
+  level = graphics.level;
+  const Q = graphics.q;
   try {
     R = new THREE.WebGLRenderer({
       canvas: $("c"),
@@ -325,18 +211,19 @@ async function boot(hot) {
   }
   await new Promise((r) => setTimeout(r, 30));
   await fonts();
-  view = new Scene3D(R, w, assets, Q);
+  view = new Scene3D(R, w, assets, graphics);
+  await graphics.attach(view);
   if (Q.post) {
     const { Post } = await import("./render/highPipeline.js");
     size();
-    view.post = new Post(R, view);
+    view.post = graphics.own(new Post(R, view));
   } else if (level === "medium") {
     size();
-    view.post = new Lens(R, view);
+    view.post = graphics.own(new Lens(R, view));
     size();
   }
   if (Q.pbr) view.clouds = new Clouds(view);
-  polish();
+  polish(graphics.fx.glass);
   ui = new UI(w, assets.map);
   view.garage = save.garage;
   view.wardrobe = save.wardrobe;
@@ -384,6 +271,7 @@ async function boot(hot) {
     audio.sleep(true);
     ui.toast("The graphics chip stopped. The game is saved and comes back in a moment.");
   });
+  addEventListener("pagehide", (e) => e.persisted || graphics.dispose()); // another quality is a fresh page: give everything back first
   $("c").addEventListener("webglcontextrestored", () => location.reload()); // what was uploaded is gone, and the game keeps no second copy of it
   setInterval(() => state === "play" && store(snap()), 8000);
   window.claude?.hot?.snapshot?.(snap);
@@ -616,15 +504,17 @@ function loop(t) {
       if (f < Math.min(27, (C || 60) * 0.8) && view.post && !view.post.keep) {
         if (dpr > 1) dpr = 1;
         else {
-          view.post.dispose();
+          graphics.drop(view.post);
           view.post = null;
+          graphics.noMirror();
           ui.toast("Effects off to keep it smooth. Change graphics on the start screen.");
         }
         size();
       } else if (f < Math.min(40, (C || 60) * 0.8) && dpr > 0.6) {
         dpr = Math.max(0.6, dpr * 0.82);
         size();
-      } else if (f < Math.min(30, (C || 60) * 0.8) && view.q.near > 130) {
+      } else if (f < Math.min(30, (C || 60) * 0.8) && graphics.fx.planar) graphics.noMirror();
+      else if (f < Math.min(30, (C || 60) * 0.8) && view.q.near > 130) {
         view.q.near -= 40;
         view.q.cars = Math.max(10, view.q.cars - 5);
       } else if (f > (C || 60) * 0.95 && dpr < dprMax * cool.scale) {
@@ -756,6 +646,7 @@ function controls() {
     };
   };
   flag("blood", true, (on) => (g.blood = on));
+  flag("dof", true, (on) => (graphics.dofOn = on));
   flag("shake", true, (on) => (g.camShake = on));
   flag("rmotion", matchMedia("(prefers-reduced-motion: reduce)").matches, (on) => {
     g.reducedMotion = view.reducedMotion = on;

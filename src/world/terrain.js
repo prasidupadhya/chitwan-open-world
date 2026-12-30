@@ -1,5 +1,6 @@
 // Ground and rivers. One grid drawn many times; the graphics card reads heights, land class and satellite colour from textures, so nothing is built while you ride.
 import * as THREE from "three";
+import { dry } from "../render/dampSurfaces.js";
 import { FILE } from "../engine/assets.js";
 import { LOOK, NZ, WET, tNz, wetU } from "../render/filmLook.js";
 import { RG, STEP, TAU, clamp, hyp, rngOf } from "./world.js";
@@ -485,14 +486,17 @@ alb*=mix(1.,.86+.28*vno(vL*.02),.8); if(uWet>.01){ float nr=1.-smoothstep(35.,75
       );
       if (pbr)
         s.fragmentShader = s.fragmentShader
-          .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(mix(roughness,.6,gWet*.7),.08,gPud);")
+          .replace(
+            "#include <roughnessmap_fragment>",
+            "float roughnessFactor=mix(mix(roughness,.5,gWet*(.35+.45*gS)),.06,gPud);",
+          )
           .replace(
             "#include <normal_fragment_maps>",
             "{ vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec2 hh=vec2(dFdx(gH),dFdy(gH))*.05; vec3 gr=sign(dt)*(hh.x*r1+hh.y*r2); normal=normalize(abs(dt)*normal-gr); }",
           );
     };
     m.customProgramCacheKey = () => "ter3" + !!pbr;
-    return m;
+    return dry(m);
   }
   waterMat(pbr) {
     const SZ = 256,
@@ -564,7 +568,7 @@ alb*=mix(1.,.86+.28*vno(vL*.02),.8); if(uWet>.01){ float nr=1.-smoothstep(35.,75
         );
     };
     m.customProgramCacheKey = () => "wat3" + !!pbr;
-    return m;
+    return dry(m);
   }
   update(cam, dt) {
     // choose patches: small near, large far

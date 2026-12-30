@@ -182,6 +182,25 @@ function carWheel(r, w) {
 // how far each point of a window is from the window's edge: the printed black border, wide enough to cover the cut in the shell
 const rims = new Map();
 
+// the place on the windscreen, x from -1 to 1 and y from 0 to 1, for the wipers (render/windscreen.js); -9 on every other window
+function onWindscreen(g) {
+  const { position: P, normal: N } = g.attributes,
+    at = new Float32Array(P.count * 2).fill(-9),
+    front = [];
+  let wide = 0,
+    low = 9,
+    high = -9;
+  for (let i = 0; i < P.count; i++)
+    if (N.getZ(i) > 0.3 && P.getZ(i) > 0.2) {
+      front.push(i);
+      wide = Math.max(wide, Math.abs(P.getX(i)));
+      low = Math.min(low, P.getY(i));
+      high = Math.max(high, P.getY(i));
+    }
+  for (const i of front) at.set([P.getX(i) / wide, (P.getY(i) - low) / (high - low)], i * 2);
+  return new THREE.BufferAttribute(at, 2);
+}
+
 export function rimmed(k, gl) {
   if (rims.has(k)) return rims.get(k);
   const P = gl.attributes.position,
@@ -220,6 +239,7 @@ export function rimmed(k, gl) {
   }
   const g = gl.clone();
   g.setAttribute("aB", new THREE.BufferAttribute(D, 1));
+  g.setAttribute("aW", onWindscreen(g));
   rims.set(k, g);
   return g;
 }

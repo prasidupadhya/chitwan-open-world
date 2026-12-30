@@ -1,5 +1,6 @@
 // The look of the picture: film curve, eyes that adapt to the light, wet streets and their mirror.
 import * as THREE from "three";
+import { dry } from "./dampSurfaces.js";
 const S = THREE.ShaderChunk;
 // fewer samples than pixels would pick blurrier texture levels: read them as finely as the full picture does (set once, before the first shader)
 S.common = "#ifndef LODB\n#define LODB 0.\n#define LODG 1.\n#endif\n" + S.common;
@@ -43,6 +44,29 @@ export const tNz = (() => {
   t.needsUpdate = true;
   return { value: t };
 })();
+// the same numbers for the wheels: where the road shows a puddle, 0 to 1 (pudOf below)
+const nzAt = (x, y) => tNz.value.image.data[(y & 255) * 256 + (x & 255)] / 255,
+  wnAt = (x, y) => {
+    const i = Math.floor(x),
+      j = Math.floor(y),
+      f = (x - i) ** 2 * (3 - 2 * (x - i)),
+      g = (y - j) ** 2 * (3 - 2 * (y - j));
+    return (
+      (nzAt(i, j) * (1 - f) + nzAt(i + 1, j) * f) * (1 - g) + (nzAt(i, j + 1) * (1 - f) + nzAt(i + 1, j + 1) * f) * g
+    );
+  };
+export function puddleAt(x, z, low, wet) {
+  let a = 0.8 * x - 0.6 * z,
+    b = 0.6 * x + 0.8 * z;
+  const u = (wnAt(a * 0.35 + 9, b * 0.35 + 9) - 0.5) * 3.4,
+    v = (wnAt(a * 0.35 + 41, b * 0.35 + 41) - 0.5) * 3.4;
+  a += u;
+  b += v;
+  const h =
+      wnAt(a * 0.21 + 3, b * 0.21 + 3) * 0.6 + wnAt(a * 0.63, b * 0.63) * 0.28 + wnAt(a * 2.1, b * 2.1) * 0.12 + low,
+    k = Math.min(1, Math.max(0, (h - (0.95 + (0.63 - 0.95) * wet)) / 0.1));
+  return k * k * (3 - 2 * k);
+}
 export const wetU = {
   tNz,
   uWet: { value: 0 },
@@ -72,12 +96,17 @@ vec4 seen(vec3 w,vec3 r,float rough){ if(uLastOn<.5) return vec4(0.); vec3 o=w-u
   float wide=min(1.2*rough*rough*t/s.z,.3); if(wide*H<2.) return vec4(textureLod(uLast,s.xy,0.).rgb,sure); float l=log2(1.+wide*H*.3),W=0.; vec3 c=vec3(0.); for(int k=-2;k<=2;k++){ float g=exp(-.4*float(k*k)); c+=g*textureLod(uLast,vec2(s.x,clamp(s.y+wide*float(k)*.5,.002,.998)),l).rgb; W+=g; } return vec4(c/W,sure); }
 float pudOf(vec2 p,float low){ p=mat2(.8,.6,-.6,.8)*p; p+=(vec2(wn(p*.35+9.),wn(p*.35+41.))-.5)*3.4; float a=wn(p*.21+3.)*.6+wn(p*.63)*.28+wn(p*2.1)*.12+low; return smoothstep(.0,.1,a-mix(.95,.63,uWet)); }
 vec2 ripple(vec2 p){ vec2 r=vec2(0.); if(uRain>.02) for(int k=0;k<2;k++){ vec2 q=p*(2.2+float(k)*1.3)+float(k)*7.3,c=floor(q); float s=wh(c+floor(uClk*1.7+wh(c)*9.)),a=fract(uClk*1.7+wh(c)*9.); if(s<uRain*.8){ vec2 d=fract(q)-.5-(vec2(wh(c+3.),wh(c+5.))-.5)*.5; float l=length(d),w=sin((l-a*.5)*46.)*smoothstep(.09,0.,abs(l-a*.5))*(1.-a); r+=d/max(l,.02)*w*.13; } } return r; }
-vec3 mirror(vec3 wp,vec2 off,float rough){ vec3 rv=reflect(normalize(wp-cameraPosition),vec3(0.,1.,0.)); float cv=smoothstep(.45,.75,wn(rv.xz/(rv.y+.25)*2.3+off*9.)*.65+wn(rv.xz/(rv.y+.25)*6.)*.35); vec3 sky=mix(mix(uSkH*.8,uSkT,pow(clamp(rv.y,0.,1.),.5)),uSkH*1.05,cv*.6*(1.-rough)); if(uMirY.y<.5){ vec3 st=sky*mix(.34+.3*clamp(rv.y*1.6,0.,1.),1.,smoothstep(.25,.6,rv.y)*uLastOn); if(uLastOn<.5) return st; rv=normalize(rv+vec3(off.x,0.,off.y)*2.); vec4 h=seen(wp,rv,rough); return mix(st,h.rgb,h.a*(rough>.3?.55:1.)); } /* without the mirror: houses stand all round, so low views see walls, not sky */ vec4 q=uMirM*vec4(wp.x,uMirY.x,wp.z,1.); vec2 u=q.xy/q.w+off; float e=smoothstep(-.12,-.02,min(min(u.x,1.-u.x),min(u.y,1.-u.y))); vec3 c=textureLod(uMir,clamp(u,.002,.998),rough*6.).rgb; return mix(sky,c,e*(1.-smoothstep(.8,2.2,abs(wp.y-uMirY.x)))); }`;
+vec3 mirror(vec3 wp,vec2 off,float rough){ vec3 rv=reflect(normalize(wp-cameraPosition),vec3(0.,1.,0.)); float cv=smoothstep(.45,.75,wn(rv.xz/(rv.y+.25)*2.3+off*9.)*.65+wn(rv.xz/(rv.y+.25)*6.)*.35); vec3 sky=mix(mix(uSkH*.8,uSkT,pow(clamp(rv.y,0.,1.),.5)),uSkH*1.05,cv*.6*(1.-rough));
+  if(uLastOn>.5||uMirY.y<.5) sky*=mix(.34+.3*clamp(rv.y*1.6,0.,1.),1.,smoothstep(.25,.6,rv.y)*uLastOn); /* without a full mirror: houses stand all round, so low views see walls, not sky */
+  if(uMirY.y>.5){ vec4 q=uMirM*vec4(wp.x,uMirY.x,wp.z,1.); vec2 u=q.xy/q.w+off; float e=smoothstep(-.12,-.02,min(min(u.x,1.-u.x),min(u.y,1.-u.y))); vec4 c=textureLod(uMir,clamp(u,.002,.998),rough*6.); sky=mix(sky,c.rgb,e*(1.-smoothstep(.8,2.2,abs(wp.y-uMirY.x)))); }
+  if(uLastOn>.5){ rv=normalize(rv+vec3(off.x,0.,off.y)*2.); vec4 h=seen(wp,rv,rough); sky=mix(sky,h.rgb,h.a*(rough>.3?.55:1.)); } /* what the last picture knows is sharper than a small mirror */ return sky; }`;
 export class Mirror {
-  // the houses, trees and people seen upside down in the puddles
-  constructor(view, w) {
+  // the houses, trees and people seen upside down in the puddles. `every`: drawn once in so many pictures, `reach`: metres
+  constructor(view, { size: w, every, reach }) {
     this.v = view;
     this.w = w;
+    this.every = every;
+    this.reach = reach;
     this.rt = new THREE.WebGLRenderTarget(w, ((w * 9) / 16) | 0, {
       type: THREE.HalfFloatType,
       generateMipmaps: true,
@@ -94,6 +123,14 @@ export class Mirror {
     this.q = new THREE.Vector4();
     wetU.uMir.value = this.rt.texture;
     this.n = 0;
+  }
+  step(y) {
+    if (this.n++ % this.every === 0) this.render(y);
+  }
+  dispose() {
+    this.rt.dispose();
+    wetU.uMir.value = null;
+    wetU.uMirY.value.y = 0;
   }
   render(y) {
     const v = this.v,
@@ -146,7 +183,7 @@ export class Mirror {
         hid.push(o);
       }
     };
-    v.mirrorHide(off);
+    v.mirrorHide(off, this.reach);
     const t = R.getRenderTarget(),
       s = R.shadowMap.needsUpdate,
       ac = R.autoClear;
@@ -176,13 +213,14 @@ export class Mirror {
 // ---------- the road: worn, dusty, patched; wet when it has rained ----------
 export function roadMat(m, kind) {
   // kind 0 asphalt, 1 earth
+  dry(m);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, wetU);
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vRw; varying float vEd; varying vec2 vRu;")
       .replace(
         "#include <uv_vertex>",
-        "#include <uv_vertex>\n{ vec2 g=(mat3(modelMatrix)*position).xz*.16; vMapUv=g;\n#ifdef USE_BUMPMAP\nvBumpMapUv=g;\n#endif\n vRu=vec2(uv.x,normal.y*24.); }",
+        "#include <uv_vertex>\n{ vec2 g=(mat3(modelMatrix)*position).xz*.16; vMapUv=g;\n#ifdef USE_BUMPMAP\nvBumpMapUv=g;\n#endif\n#ifdef USE_ROUGHNESSMAP\nvRoughnessMapUv=g;\n#endif\n vRu=vec2(uv.x,normal.y*24.); }",
       )
       .replace("#include <beginnormal_vertex>", "vec3 objectNormal=vec3(0.,1.,0.); vEd=normal.x;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRw=(modelMatrix*vec4(position,1.)).xyz;");
@@ -216,7 +254,7 @@ wetK=uWet; if(uWet>.01){ float low=${kind ? ".05*smoothstep(.25,.55,ed)*(1.-smoo
       )
       .replace(
         "#include <roughnessmap_fragment>",
-        "float roughnessFactor=mix(roughness-.13*polish,.42,wetK*.9); roughnessFactor=mix(roughnessFactor,.06,pud);",
+        `float roughnessFactor=roughness;\n#ifdef USE_ROUGHNESSMAP\nroughnessFactor*=mix(textureLod(roughnessMap,vRoughnessMapUv,6.).g,texture2D(roughnessMap,vRoughnessMapUv).g,${kind ? "1." : "crk"});\n#endif\nroughnessFactor=mix(roughnessFactor-.13*polish,mix(.5,.32,uWet)*mix(.75,1.15,roughnessFactor),wetK*.9); roughnessFactor=mix(roughnessFactor,.05,pud);`,
       )
       .replace(
         "#include <normal_fragment_maps>",
@@ -224,7 +262,7 @@ wetK=uWet; if(uWet>.01){ float low=${kind ? ".05*smoothstep(.25,.55,ed)*(1.-smoo
       )
       .replace(
         "#include <opaque_fragment>",
-        `if(uWet>.01){ vec3 V=normalize(cameraPosition-vRw); float cf=1.-clamp(V.y,0.,1.),F=.02+.98*pow(cf,5.); vec2 rp=ripple(vRw.xz)+(vec2(wn(vRw.xz*2.+uClk*.5),wn(vRw.zx*2.-uClk*.4))-.5)*.0016*pud; vec3 m1=mirror(vRw,rp,.0), m2=mirror(vRw,(vec2(fine,nz)-.5)*.03,.62); outgoingLight=mix(outgoingLight,m2,wetK*(1.-pud)*(.04+.3*pow(cf,4.))); outgoingLight=mix(outgoingLight,m1,pud*clamp(F*1.9+.16,0.,.94)); }\n#include <opaque_fragment>`,
+        `if(uWet>.01){ vec3 V=normalize(cameraPosition-vRw); float cf=1.-clamp(V.y,0.,1.),F=.02+.98*pow(cf,5.); vec2 rp=ripple(vRw.xz)+(vec2(wn(vRw.xz*2.+uClk*.5),wn(vRw.zx*2.-uClk*.4))-.5)*.0016*pud; vec3 m1=mirror(vRw,rp,.0), m2=mirror(vRw,(vec2(fine,nz)-.5)*.03,.62); if(uLastOn<.5&&uMirY.y<.5&&uLampS>.002){ vec2 lu=(vRw.xz-uLampP.xy-reflect(-V,vec3(0.,1.,0.)).xz*4.+rp*9.)/uLampP.z; if(max(abs(lu.x),abs(lu.y))<.5) m1+=texture2D(uLamp,lu+.5).rgb*uLampS*(.1+.22*wn(vRw.xz*vec2(1.7,.6))); } /* no mirror at all: at least the lamps shine in the water */ outgoingLight=mix(outgoingLight,m2,wetK*(1.-pud)*(.04+.3*pow(cf,4.))); outgoingLight=mix(outgoingLight,m1,pud*clamp(F*1.9+.16,0.,.94)); }\n#include <opaque_fragment>`,
       );
   };
   m.customProgramCacheKey = () => "road" + kind;

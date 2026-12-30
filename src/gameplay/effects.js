@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { audio } from "../audio/audio.js";
 import { NOISE } from "../render/filmLook.js";
 import { night } from "../render/sharedUniforms.js";
+import { headlight } from "../vehicles/drivingFeel.js";
 import { SPEC } from "../vehicles/physics.js";
 import { clamp, lerp } from "../world/world.js";
 
@@ -204,6 +205,11 @@ export const Effects = {
     this.shake = this.camShake === false || this.reducedMotion ? 0 : Math.min(1, this.shake);
   },
 
+  // a headlight with a loose contact, unless you asked for calm pictures
+  flicker(v) {
+    return this.reducedMotion ? 1 : headlight(v.k, (v.seed || 0) * 7, this.t, v.jolt);
+  },
+
   lights() {
     // your own headlight or torch is a real light; everything else comes from the light map
     const p = this.p,
@@ -213,7 +219,7 @@ export const Effects = {
       S = Math.sin(p.yaw),
       C = Math.cos(p.yaw),
       foot = !v && this.torch && p.mode === "foot";
-    H.intensity = n > 0.2 && !this.places.room ? (v ? 150 * n : foot ? 34 * n : 0) : 0;
+    H.intensity = n > 0.2 && !this.places.room ? (v ? 150 * n * this.flicker(v) : foot ? 34 * n : 0) : 0;
     if (H.intensity) {
       const L = v ? v.s.L * 0.45 : 0.35;
       H.angle = v ? 0.5 : 0.42;
@@ -232,6 +238,7 @@ export const Effects = {
         n,
         p.x,
         p.z,
+        this,
       );
   },
 

@@ -24,6 +24,31 @@
 
 `Game` is large, so its methods are in topic files that are joined with `Object.assign(Game.prototype, …)` at the end of `game.js`: `player`, `fighting`, `police`, `effects`, `camera`, `ballistics`, `traffic`, `driving`, `townspeople`, `wildlife`, `boats`, `companion`. In those files `this` is the game.
 
+## The picture of a rainy evening
+
+`render/graphicsController.js` (`VIEW.gfx`) decides everything about it. It knows the preset (`QualityPreset`: `Low`, `Medium` or `High`), `wetness` and `rain` from 0 to 1, and `storm`. `world/weather.js` tells it what falls from the sky, everything else only asks it. What a preset may cost is one table: `EFFECTS` in `render/qualityPresets.js`. Eco and Low on the start screen are the preset Low, High and Ultra are High.
+
+| Effect                                                    | File                                                                 | Low                    | Medium            | High              |
+| --------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------- | ----------------- | ----------------- |
+| Far hills with crests and gullies (displacement, normals) | `world/sky.js`, `render/reliefMap.js`                                | yes                    | yes               | finer             |
+| Clear lacquer on paint                                    | `vehicles/vehicleParts.js`                                           | thin                   | yes               | yes               |
+| Contact shade under vehicles, people and animals          | `vehicles/groundMarks.js`; the soft corners are in the two pipelines | 70                     | 110               | 150               |
+| HDRI skies of dusk and storm, also as light (PMREM)       | `render/eveningSky.js`                                               | sky, paint, glass      | everything        | everything        |
+| Rough and smooth spots of the road, puddles               | `render/roughnessMap.js`, `render/filmLook.js`                       | puddles                | yes               | yes               |
+| Mirror in puddles and rivers                              | `Mirror` in `render/filmLook.js`                                     | no: colours of the sky | every 4th picture | every 2nd picture |
+| Spray, splashes, rain, exhaust                            | `render/particles.js`, `vehicles/wheelSpray.js`                      | 300 drops              | 900               | 1800              |
+| Haze and headlight beams                                  | `render/fog.js`, `Beams` in `world/streetLamps.js`                   | 4 beams                | 10                | 16                |
+| Soft background (depth of field), can be turned off       | `render/depthOfField.js`                                             | no                     | half              | yes               |
+| Cool shadows, warm lamps (a colour table)                 | `render/grading.js`                                                  | no                     | yes               | yes               |
+| Outlines of sal trees and grass, glow and signs of towns  | `world/teraiHorizon.js`                                              | few                    | more              | most              |
+| Lightning                                                 | `world/lightning.js`                                                 | yes                    | yes               | yes               |
+| Rain on the windows, wipers                               | `render/windscreen.js`                                               | one layer              | two               | two               |
+| Suspension, wider and shaking view, flickering lamps      | `vehicles/drivingFeel.js`                                            | yes                    | yes               | yes               |
+
+- **Who owns it gives it back.** Every texture, pass, mesh and material of these effects goes through `gfx.own(thing)`. `gfx.dispose()` frees them all when you leave the page, `gfx.drop(thing)` frees one
+- **Wetness is one uniform.** `render/dampSurfaces.js` puts it into every lit material. A material with a rain look of its own (roads, ground, water) says `dry(material)`
+- `npm run film -- rainy-evening` takes the pictures to compare before and after a change
+
 ## Short names
 
 The code uses the same short names everywhere:
@@ -85,7 +110,7 @@ The game does not need them. They made the files in `public`, and they expect Py
 | ------------------ | ---------------------------------------------------------------- |
 | `scripts/people`   | Bodies from MakeHuman, their clothes, gestures                   |
 | `scripts/vehicles` | Vehicle bodies in Blender, and the openings behind their windows |
-| `scripts/textures` | Rooms behind windows, materials, the table of sky colours        |
+| `scripts/textures` | Rooms behind windows, materials, the table of sky colours, HDRIs |
 | `scripts/voices`   | Recording with ElevenLabs, checks by speech recognition, packing |
 | `scripts/music`    | The eight songs and the sound effects                            |
 | `scripts/dev`      | Pictures and measurements in the running game                    |

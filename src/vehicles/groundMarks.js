@@ -76,8 +76,8 @@ export class Skids {
 
 export class Blobs {
   // the dark contact shade under feet, tyres and bodies: it stays when there is no sun, so nothing floats
-  constructor(scene) {
-    const n = (this.n = 90),
+  constructor(scene, count) {
+    const n = (this.n = count),
       g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       m = (this.m = new THREE.InstancedMesh(
         g,
@@ -104,6 +104,12 @@ export class Blobs {
     this.V = new THREE.Vector3();
     this.S = new THREE.Vector3();
     this.E = new THREE.Euler();
+  }
+  dispose() {
+    this.m.removeFromParent();
+    this.m.geometry.dispose();
+    this.m.material.dispose();
+    this.m.dispose();
   }
   put(x, y, z, w, l, yaw, a, pitch = 0) {
     if (this.i >= this.n) return;
@@ -160,6 +166,15 @@ export class Blobs {
         } else this.put(v.x, sy, v.z, v.s.W * 1.32, v.s.L * 1.16, v.yaw, 0.9, pt);
       }
       for (const o of g.peds) if (!o.dead && g.dist(o) < 45) foot(o, o.m);
+      for (const o of g.cops) if (!o.dead && g.dist(o) < 45) foot(o, o.m);
+      for (const a of g.animals) {
+        // under the belly, and it fades as an animal leaves the ground
+        if (!a.m?.visible || a.fly || g.dist(a) > 60) continue;
+        const y = w.surface(a.x, a.z, a.y + 0.5),
+          h = 1 - (a.y - y) * 1.2;
+        if (h > 0.05 && w.waterLevel(a.x, a.z) < y)
+          this.put(a.x, y, a.z, a.s.r * 2.1, a.s.len * 1.9 + a.s.r, a.yaw || 0, 0.62 * Math.min(1, h));
+      }
     }
     this.m.count = this.i;
     this.m.instanceMatrix.needsUpdate = this.m.instanceColor.needsUpdate = true;

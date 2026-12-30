@@ -1,7 +1,5 @@
 // Winter showers: a few hours of rain now and then, thunder, streets that shine afterwards and dry from the crown outwards.
-import * as THREE from "three";
 import { audio } from "../audio/audio.js";
-import { wetU } from "../render/filmLook.js";
 import { clamp, lerp } from "./world.js";
 
 const R = Math.random;
@@ -16,48 +14,6 @@ export class Weather {
     this.left = 0;
     this.bolt = 9;
     this.flash = 0; // it rained a little during the night: damp streets and a few puddles at the start
-    const n = 2600,
-      p = new Float32Array(n * 6),
-      k = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) {
-      const x = R(),
-        y = R(),
-        z = R();
-      p.set([x, y, z, x, y, z], i * 6);
-      k[i * 2 + 1] = 1;
-    }
-    const G = new THREE.BufferGeometry();
-    G.setAttribute("position", new THREE.BufferAttribute(p, 3));
-    G.setAttribute("k", new THREE.BufferAttribute(k, 1));
-    this.u = {
-      t: { value: 0 },
-      c: { value: new THREE.Vector3() },
-      a: { value: 0 },
-      w: { value: new THREE.Vector3(-1.4, -9, 0.6) },
-      col: { value: new THREE.Color() },
-    };
-    const m = (this.m = new THREE.LineSegments(
-      G,
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        fog: false,
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.SrcAlphaFactor,
-        blendDst: THREE.OneMinusSrcAlphaFactor,
-        blendSrcAlpha: THREE.OneFactor,
-        blendDstAlpha: THREE.OneFactor,
-        uniforms: this.u,
-        vertexShader:
-          "attribute float k; uniform float t; uniform vec3 c,w; varying float v; void main(){ vec3 B=vec3(22.,14.,22.); vec3 q=mod(position*B+w*t-c,B)-B*.5; q+=c-w*k*.06; vec4 m=viewMatrix*vec4(q,1.); v=(1.-k*.7)*smoothstep(13.,5.,-m.z)*smoothstep(.4,1.4,-m.z); gl_Position=projectionMatrix*m; }",
-        fragmentShader:
-          "uniform float a; uniform vec3 col; varying float v; void main(){ gl_FragColor=vec4(col,a*v);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}",
-      }),
-    ));
-    m.frustumCulled = false;
-    m.renderOrder = 6;
-    m.visible = false;
-    g.view.scene.add(m);
   }
   set(mode) {
     this.mode = mode;
@@ -99,23 +55,12 @@ export class Weather {
               0,
               1,
             );
-    if (!v.wetHold) {
-      wetU.uWet.value = this.wet;
-      wetU.uRain.value = this.rain;
-    }
     v.overcast = this.cloud;
-    const r = v.indoor ? 0 : this.rain;
-    this.m.visible = r > 0.02;
-    if (r > 0.02) {
-      this.u.t.value += dt;
-      this.u.c.value.copy(v.cam.position);
-      this.u.a.value = r * 0.62;
-      this.u.col.value.copy(v.skyU.hor.value).multiplyScalar(1.5);
-    }
     if (this.rain > 0.6 && (this.bolt -= dt) < 0) {
       this.bolt = 14 + R() * 30;
       this.flash = 0.22;
       const d = 1 + R() * 3;
+      v.gfx.strike(d * 1.6);
       setTimeout(
         () =>
           audio.shot(R() < 0.5 ? "thunder0" : "thunder1", 0.8 / d, 0.9 + R() * 0.15, R() - 0.5, 0.3, 900 + 1500 / d),
@@ -123,6 +68,7 @@ export class Weather {
       );
     }
     this.flash = Math.max(0, this.flash - dt);
-    v.bolt = this.flash > 0 ? this.flash / 0.22 : 0;
+    v.gfx.weather(this, v.wetHold); // the controller tells everything that is drawn
+    v.bolt = v.gfx.bolt;
   }
 }

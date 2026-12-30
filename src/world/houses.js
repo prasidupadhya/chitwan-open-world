@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import * as SHOP from "./bazaar.js";
 import { roadMat } from "../render/filmLook.js";
+import { roughnessOf } from "../render/roughnessMap.js";
 import { look, night, power } from "../render/sharedUniforms.js";
 import { K, OPEN, isShop, isShut, litPatch, mat4, mats, uvCell } from "./facadeTextures.js";
 import { C, NOP, PAINT, arr, canvas, roofTint, surf, tex } from "./materials.js";
@@ -52,7 +53,9 @@ export const Houses = {
         map: grain,
         bumpMap: grain,
         bumpScale: 1.1,
-        roughness: 0.86,
+        roughness: 0.95,
+        roughnessMap: look.pbr ? this.gfx.own(roughnessOf(grain.image, 0.72)) : null,
+        metalness: 0.01,
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -6,
@@ -79,6 +82,9 @@ export const Houses = {
         map: soil,
         bumpMap: soil,
         bumpScale: 1.8,
+        roughness: 1,
+        roughnessMap: look.pbr ? this.gfx.own(roughnessOf(soil.image, 0.86)) : null,
+        metalness: 0,
         polygonOffset: true,
         polygonOffsetFactor: -1.5,
         polygonOffsetUnits: -5,

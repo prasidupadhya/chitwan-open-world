@@ -1,6 +1,7 @@
 // Takes pictures and measurements in the running game:
 //   npm run film -- places                      scripts/dev/scenes/places.js, pictures in pictures/places
 //   GFX=high W=1280 H=720 npm run film -- places
+//   OUT=before npm run film -- places           pictures in pictures/before
 // A scene is a module with a default function. It gets the tools of scene-tools.js and returns what to print.
 import fs from "node:fs";
 import path from "node:path";
@@ -9,7 +10,7 @@ import { openGame } from "./open-game.js";
 const scene = process.argv[2];
 const known = fs.readdirSync(path.join(import.meta.dirname, "scenes")).map((file) => path.parse(file).name);
 if (!known.includes(scene)) throw Error(`Which scene? ${known.join(", ")}`);
-const folder = path.join("pictures", scene);
+const folder = path.join("pictures", process.env.OUT || scene);
 fs.mkdirSync(folder, { recursive: true });
 
 const { page, errors, close } = await openGame({

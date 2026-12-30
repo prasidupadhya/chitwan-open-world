@@ -186,22 +186,6 @@ export const Drive = {
             (v.on_ === "grass" ? 0.2 : 0.34) + wet * 0.3,
             1,
           );
-    if (!soft && wet > 0.3 && sp > 6 && near < 70)
-      for (const q of b.wheels)
-        if (q.on && R() < sp * 0.022 * wet) {
-          const X = car ? q.px : b.x + Math.sin(b.ψ) * q.z,
-            Z = car ? q.pz : b.z + Math.cos(b.ψ) * q.z;
-          this.puff(X - Math.sin(v.yaw) * 0.35, q.h + 0.12, Z - Math.cos(v.yaw) * 0.35, [1.15, 1.18, 1.22], 1, {
-            v: 0.8 + sp * 0.05,
-            s: 0.2 + sp * 0.011,
-            L: 0.32 + sp * 0.012,
-            g: 1.2,
-            a: clamp(sp * 0.011, 0.08, 0.3),
-            gr: 2.8,
-            up: 1.1,
-            soft: 1,
-          });
-        } // spray from wet tyres
     if (near < 90)
       for (const q of b.wheels)
         if (q.on && q.slip > 0.3 && sp > 1.5) {

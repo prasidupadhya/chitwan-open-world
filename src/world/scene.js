@@ -3,7 +3,7 @@
 import "../render/fog.js";
 import * as THREE from "three";
 import { FILE } from "../engine/assets.js";
-import { Mirror, wetU } from "../render/filmLook.js";
+import { wetU } from "../render/filmLook.js";
 import { clock, look, night, power } from "../render/sharedUniforms.js";
 import { simpler } from "../vehicles/carBodies.js";
 import { facadeAtlas, litPatch, mat4, mats, usePhotos } from "./facadeTextures.js";
@@ -79,8 +79,9 @@ const split = (m, size) => {
 };
 
 export class Scene3D {
-  constructor(renderer, w, assets, q) {
-    Object.assign(this, { w, q, assets, renderer });
+  constructor(renderer, w, assets, gfx) {
+    const { q } = gfx;
+    Object.assign(this, { w, q, assets, renderer, gfx });
     usePhotos(assets.mats);
     this.woodT =
       mats &&
@@ -357,6 +358,7 @@ export class Scene3D {
     }
     this.busy = !!n || this.jobs.length > 0 || w.jobs.length > 0;
     const sy = w.height(x, z);
+    this.gfx.step(x, z);
     this.scene.fog.far = this.skyU.fogK.value.y = lerp(this.skyU.fogK.value.y, Math.min(sy, 330), 0.05);
     this.skyU.fogK.value.x = this.scene.fog.near;
     const tx = (this.shR * 2) / (q.shadow || 512),
@@ -570,13 +572,21 @@ export class Scene3D {
     const o = this.who.veh?.m || this.who.mesh;
     return o.matrixAutoUpdate ? o.position : V.setFromMatrixPosition(o.matrix);
   }
-  mirrorHide(off) {
+  mirrorHide(off, reach) {
     if (this.mirW == null) off(this.terrain.main);
     off(this.terrain.water);
     off(this.mid);
     off(this.terrain.bg);
     off(this.terrain.waterBg);
     for (const m of this.nature.grass) off(m);
+    off(this.gfx.horizon.trees);
+    if (reach < 1000) {
+      // a small mirror: only what stands close by
+      const { x, z } = this.cam.position;
+      off(this.nature.far);
+      for (const [k, g] of this.nearC) if (gapOf(k, x, z) > reach) off(g);
+      for (const T of this.tilesOn.values()) if (T.g && gap(T.a, -T.b - 1, TL, x, z) > reach) off(T.g);
+    }
     for (const g of this.nearC.values()) off(g.userData.trim); // too small to see in a puddle
     for (const g of this.tilesOn.values())
       for (const m of g.g?.children || [])
@@ -595,12 +605,7 @@ export class Scene3D {
         this.clouds.march(this.cam, this.skyU, night.value);
       }
     }
-    if (this.indoor) wetU.uMirY.value.y = 0;
-    else if (this.q.post && (wetU.uWet.value > 0.02 || this.mirW != null)) {
-      /* drawing the town a second time for the puddles is for real graphics cards only; elsewhere puddles mirror the sky */ this.mir ||=
-        new Mirror(this, 896);
-      if ((this.mir.n = (this.mir.n | 0) + 1) % 2) this.mir.render(this.mirY ?? 0);
-    } else wetU.uMirY.value.y = 0;
+    this.gfx.reflect(this.mirY ?? 0);
     if (this.post) this.post.render(dt, night.value);
     else this.draw();
   }

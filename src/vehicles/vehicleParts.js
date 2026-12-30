@@ -1,6 +1,7 @@
 // Paint, glass, cabins, number plates and the openings behind the windows.
 
 import * as THREE from "three";
+import { dry } from "../render/dampSurfaces.js";
 import { VEH } from "./vehicleData.js";
 import { FLOOR } from "./wheels.js";
 
@@ -9,6 +10,31 @@ export const glass = new THREE.MeshStandardMaterial({ color: 0x11181c, roughness
   chrome = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.22, metalness: 0.9 }),
   headM = new THREE.MeshBasicMaterial({ color: 0xfff6dc }),
   tailM = new THREE.MeshBasicMaterial({ color: 0xb01212 });
+
+// Paint is two layers: colour, and clear lacquer over it. The controller (render/graphicsController.js) sets the lacquer: rain makes it smooth
+const lacquer = { clearcoat: 0.35, clearcoatRoughness: 0.18 },
+  light = { envMap: null, envMapIntensity: 1 },
+  coats = new Set(),
+  shiny = new Set([glass, chrome]);
+export const setLacquer = (strength, wetness) => {
+  const rough = 0.18 - 0.13 * wetness,
+    coat = Math.min(1, strength * (1 + 0.25 * wetness));
+  if (Math.abs(rough - lacquer.clearcoatRoughness) + Math.abs(coat - lacquer.clearcoat) < 0.01) return;
+  lacquer.clearcoat = coat;
+  lacquer.clearcoatRoughness = rough;
+  for (const m of coats) Object.assign(m, lacquer);
+};
+/** Gives the painted materials back to the graphics chip. */
+export const stripPaint = () => coats.forEach((m) => m.dispose());
+/** Low has no light from the sky picture on everything, only on what is shiny: paint, glass and chrome. */
+export const shine = (envMap, envMapIntensity) => {
+  const first = !light.envMap;
+  Object.assign(light, { envMap, envMapIntensity });
+  for (const m of shiny) {
+    Object.assign(m, light);
+    if (first) m.needsUpdate = true;
+  }
+};
 
 export const canvasM = new THREE.MeshStandardMaterial({ color: 0xb9ab86, roughness: 0.9, side: THREE.DoubleSide }),
   matM = new THREE.MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.95 }),
@@ -28,14 +54,22 @@ export const canvasM = new THREE.MeshStandardMaterial({ color: 0xb9ab86, roughne
       };
       q.customProgramCacheKey = () => "body";
       /* curved panels: no saw-tooth shadows at sunset */ aos.set(m, q);
+      if (coats.has(m)) coats.add(q);
+      if (shiny.has(m)) shiny.add(q);
     }
     return aos.get(m);
   };
 
 export const paints = new Map(),
-  paint = (c) =>
-    paints.get(c) ||
-    paints.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.25 })).get(c);
+  paint = (c) => {
+    if (!paints.has(c)) {
+      const m = new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.34, metalness: 0.22, ...lacquer, ...light });
+      paints.set(c, m);
+      coats.add(m);
+      shiny.add(m);
+    }
+    return paints.get(c);
+  };
 
 export const rubber = new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.92 }),
   trimM = new THREE.MeshStandardMaterial({ color: 0x232629, roughness: 0.7 }),
@@ -55,6 +89,7 @@ export const cabM = new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness:
   }),
   cabs = new Map();
 
+shiny.add(dry(tintM));
 tintM.onBeforeCompile = (s) => {
   s.vertexShader = s.vertexShader
     .replace("#include <common>", "#include <common>\nattribute float aB; varying float vB;")
