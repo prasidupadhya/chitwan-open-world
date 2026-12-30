@@ -547,7 +547,8 @@ export const Townspeople = {
       if (!q) break;
       const f = q.r.w / 2 + 0.8,
         o = { x: q.q.x - q.q.dz * f, z: q.q.z + q.q.dx * f };
-      if (openLand(this.w, o.x, o.z)) this.addPed(o.x, o.z);
+      // beside a broad road you may see them where you do not see the middle of the road
+      if (openLand(this.w, o.x, o.z) && (first || !this.inView(o))) this.addPed(o.x, o.z);
     }
     if (!this.places.room) {
       // people who belong to a shop: its keeper at the door, customers, guests on the stools. From nine at night only a few
