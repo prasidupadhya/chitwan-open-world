@@ -361,43 +361,44 @@ export function tree(k, q) {
         );
       }
     const cy = (S.bare + 1) / 2,
+      out = (p) => hyp(hyp(p.x, p.z) / S.rx, (p.y - cy) / (1 - cy)), // 1 on the skin of the crown
       put = (p, s, cell = S.cell) => {
         const n = new V(p.x / S.rx, (p.y - cy) / (1 - cy) + 0.25, p.z / S.rx),
           d = n.length();
         n.normalize();
-        const a = rv(),
-          x = new V().crossVectors(n, a).normalize(),
-          y = new V().crossVectors(n, x).lerp(up, 0.25).normalize();
+        // every tuft has leaves that face you, wherever you stand: seen from its edge a card is nothing
+        const a = rv().addScaledVector(n, 0.45).normalize(),
+          x = new V().crossVectors(a, rv()).normalize(),
+          y = new V().crossVectors(a, x).normalize();
         P.card(p, x, y, s, s, cell, clamp(0.42 + 0.5 * d, 0.45, 1), n);
       };
     for (let i = 0; i < S.n; i++) {
       const f = i / (S.n - 1),
         y = lerp(S.bare, H, S.tier ? Math.floor(f * 6) / 6 : f),
         a = i * 2.399 + r() * 0.5,
-        L = S.len * (S.top ? 1 - f * 0.72 : 0.62 + 0.5 * Math.sin(f * 3)) * (0.75 + r() * 0.45),
         o = at(y),
-        e = S.rise * (0.6 + r() * 0.7),
-        pt = (t) =>
-          new V(
-            o.x + Math.cos(a) * L * t,
-            y + L * e * t * (S.tier ? 0.4 : 1) + Math.sin(t * 3) * 0.012,
-            o.z + Math.sin(a) * L * t,
-          );
-      P.limb([pt(0), pt(0.45), pt(S.leaf ? 0.8 : 1)], S.trunk * 0.42 * (1 - f * 0.5), 0.002, 4);
-      const m = Math.round(q * (S.top ? 6 : 8) * (k === 3 ? 0.55 : S.leaf || 1));
+        e = S.rise * (0.6 + r() * 0.7);
+      let L = S.len * (S.top ? 1 - f * 0.72 : 0.62 + 0.5 * Math.sin(f * 3)) * (0.75 + r() * 0.45);
+      const pt = (t) =>
+        new V(
+          o.x + Math.cos(a) * L * t,
+          y + L * e * t * (S.tier ? 0.4 : 1) + Math.sin(t * 3) * 0.012,
+          o.z + Math.sin(a) * L * t,
+        );
+      if (!S.top) for (let j = 0; j < 9 && out(pt(1)) > 0.9; j++) L *= 0.9; // no branch leaves the crown
+      P.limb([pt(0), pt(0.4), pt(0.75)], S.trunk * 0.42 * (1 - f * 0.5), 0.002, 4);
+      const m = Math.round(q * (S.top ? 6 : 8) * (k === 3 ? 0.8 : S.leaf || 1)),
+        tufts = m > 9 ? 3 : 2;
       for (let j = 0; j < m; j++) {
-        const t = 0.38 + (0.66 * (j + r())) / m,
-          p = pt(Math.min(1.02, t));
-        p.x += (r() - 0.5) * 0.1;
-        p.y += (r() - 0.35) * 0.09;
-        p.z += (r() - 0.5) * 0.1;
-        put(p, (S.card * (0.75 + r() * 0.55)) / Math.sqrt(q));
+        const s = (S.card * (0.85 + r() * 0.5)) / Math.sqrt(q);
+        put(pt(1 - ((j % tufts) + r() * 0.5) * (S.top ? 0.4 : 0.27)).addScaledVector(rv(), s * 0.8 * r()), s);
       }
     }
-    for (let i = 0; i < 9 * q; i++) {
+    for (let i = 0; i < (S.top ? 9 : 14) * q; i++) {
       const a = r() * TAU,
-        d = Math.sqrt(r()) * S.rx * 0.45;
-      put(new V(Math.cos(a) * d, lerp(H, 1, r()) - 0.02, Math.sin(a) * d), (S.card * (0.8 + r() * 0.4)) / Math.sqrt(q));
+        d = Math.sqrt(r()) * S.rx * (S.top ? 0.45 : 0.62),
+        y = S.top ? lerp(H, 1, r()) - 0.02 : cy + (1 - cy) * Math.sqrt(1 - (d / S.rx) ** 2) * (0.7 + r() * 0.2);
+      put(new V(Math.cos(a) * d, y, Math.sin(a) * d), (S.card * (0.8 + r() * 0.4)) / Math.sqrt(q));
     }
   } else if (k === 2) {
     const at = (t) => new V(t * t * 0.05, t * 0.82, 0);
