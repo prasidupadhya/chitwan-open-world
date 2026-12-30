@@ -21,7 +21,7 @@ for (const graphics of ["low", "medium"])
         ]) {
           G.time = hour;
           G.weather.wet = wet;
-          FRAME();
+          FRAME(100); // untouched for 45 seconds the game rests at 15 pictures a second, and would skip a short frame
           VIEW.renderer.shadowMap.needsUpdate = true;
           for (let i = 0; i < 2; i++) VIEW.render(0.03);
           small.drawImage(canvas, 0, 0, 32, 18);

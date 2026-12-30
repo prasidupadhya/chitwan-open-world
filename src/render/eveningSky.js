@@ -46,6 +46,7 @@ export class EveningSky {
     this.cubes = [];
     this.mix = null;
     this.key = "";
+    this.next = null;
     this.quad = new FullScreenQuad(
       new THREE.ShaderMaterial({
         depthTest: false,
@@ -110,8 +111,14 @@ void main(){ vec3 d=uSide*vec3(1.,at),c=vec3(0.); float s=sin(uK.w),k=cos(uK.w);
     this.key = key;
     this.dome = dome;
     const rest = dome ? storm : 1 - dusk;
-    this.blend(dome, dome ? 1 - Math.min(1, dusk + rest) : 0, dusk * bright, rest * bright, turn);
+    this.next = [dome, dome ? 1 - Math.min(1, dusk + rest) : 0, dusk * bright, rest * bright, turn];
     return this.mix.texture;
+  }
+
+  /** Mixes the light if step() has asked for it. Only when a picture is drawn: time also passes without one. */
+  draw() {
+    if (this.next) this.blend(...this.next);
+    this.next = null;
   }
 
   blend(dome, a, b, c, turn) {
@@ -143,6 +150,7 @@ void main(){ vec3 d=uSide*vec3(1.,at),c=vec3(0.); float s=sin(uK.w),k=cos(uK.w);
     for (const thing of [...this.maps, ...this.cubes, this.mix, this.quad.material, this.quad]) thing?.dispose();
     this.maps = [];
     this.cubes = [];
+    this.next = null;
     this.mix = this.u.tDusk.value = this.u.tStorm.value = null;
     this.u.uHdr.value.set(0, 0, 0, 0);
   }
