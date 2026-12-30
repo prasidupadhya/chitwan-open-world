@@ -3,11 +3,12 @@
 import * as THREE from "three";
 import { audio } from "../audio/audio.js";
 import { GUN } from "./ballistics.js";
+import { BLEEDS_AT, bladeDamage, fistDamage, punched } from "./blows.js";
 import { getUp, ragStep, ragdoll, rise } from "../people/falling.js";
 import { gait, hitReact } from "../people/motion.js";
 import { posePerson } from "../people/poses.js";
 import { strikeOf } from "../people/strikes.js";
-import { clamp, hyp } from "../world/world.js";
+import { angDiff, clamp, hyp } from "../world/world.js";
 
 const R = Math.random,
   FALLING = 6; // bodies in the air or rolling at the same time
@@ -84,7 +85,8 @@ export const Fighting = {
         F = strikeOf(p.atk);
       this.hitY = F.h;
       this.floor = F.f || p.atk.n % 5 === 3;
-      this.hurt(b, bl ? 62 : F.f ? 24 : 17, p.x, p.z, "player", bl ? 2.8 : F.f ? 4.2 : 2.6);
+      const d = b.s ? (bl ? 62 : F.f ? 24 : 17) : bl ? bladeDamage() : fistDamage(F.f);
+      this.hurt(b, d, p.x, p.z, "player", bl ? 2.8 : F.f ? 4.2 : 2.6);
       p.atk.stop = bl ? 0.07 : 0.05;
       this.addShake(bl ? 0.1 : 0.08);
     }
@@ -234,7 +236,7 @@ export const Fighting = {
     // for good: nothing may make this person stand, walk or talk again
     o.dead = 1;
     o.ttl = 35;
-    o.sleep = o.up = o.stun = o.foe = o.talk = o.speak = o.fear = 0;
+    o.sleep = o.up = o.stun = o.moan = o.foe = o.talk = o.speak = o.fear = 0;
     o.post = null;
     o.meal?.end(1);
     o.meal = null;
@@ -248,6 +250,12 @@ export const Fighting = {
     if (o.dead || o.sleep > 0) {
       if (o.ttl !== undefined) o.ttl -= dt;
       if (o.lies) return true;
+      if (o.dead && o.cut && u.rag?.t > 0.9) {
+        // the blood runs out where the chest lies
+        const c = u.rag.p[1];
+        this.pool(c.x, o.y + 0.3, c.z, 1.5 + R() * 0.5);
+        o.cut = 0;
+      }
       if (!o.dead) o.sleep -= dt;
       if (!u.rag) this.topple(o, o.kx, 0.3, o.kz, { y: 1.2, x: (R() - 0.5) * 2, z: (R() - 0.5) * 2 });
       if (this.roll(o, dt) && o.dead) {
@@ -255,7 +263,6 @@ export const Fighting = {
         o.lies = 1;
         o.m.still = false;
         o.m.updateMatrixWorld(true);
-        this.stain(o.x, o.y + 0.3, o.z, 1.3);
       }
       o.kx = o.kz = 0;
       if (!o.dead && o.sleep <= 0) {
@@ -270,8 +277,22 @@ export const Fighting = {
     if (o.up) {
       o.m.position.set(o.x, (o.y = w.surface(o.x, o.z, o.y + 0.3)), o.z);
       o.m.rotation.set(0, o.yaw, 0);
-      if (rise(o.m, dt)) o.up = 0;
+      if (rise(o.m, dt)) {
+        o.up = 0;
+        if (o.blows && !o.cop && !o.foe) {
+          // back on their feet: first they tell you what they think of it
+          o.moan = 2.6;
+          o.shoutT = this.talk.shT = -9; // nobody else shouts over them
+          this.talk.shout(o, R() < 0.6 ? "ow" : "no1");
+        }
+      }
       return true;
+    }
+    if (o.cut > 0) {
+      // a wounded person leaves a trail
+      const was = o.cut;
+      o.cut = Math.max(0, was - dt);
+      if (Math.floor(was / 0.8) !== Math.floor(o.cut / 0.8)) this.stain(o.x, o.y + 0.3, o.z, 0.12 + R() * 0.16);
     }
     if (o.stun > 0) {
       o.stun -= dt;
@@ -286,6 +307,13 @@ export const Fighting = {
       o.walk += gait(v) * dt * 1.3;
       o.m.position.set(o.x, o.y, o.z);
       posePerson(o.m, v > 0.3 ? "walk" : "idle", v > 0.3 ? o.walk : this.t, back > 0 ? -v : v, { crouch: 0.25 });
+      return true;
+    }
+    if (o.moan > 0) {
+      o.moan -= dt;
+      o.yaw += angDiff(o.yaw, Math.atan2(this.p.x - o.x, this.p.z - o.z)) * Math.min(1, dt * 5);
+      o.m.rotation.y = o.yaw;
+      posePerson(o.m, "idle", this.t, 0, { talk: this.t });
       return true;
     }
     return false;
@@ -305,7 +333,9 @@ export const Fighting = {
       l = hyp(dx, dz) || 1,
       hy = this.hitY || 1.35,
       dies = !o.hp,
-      down = o.sleep > 0;
+      down = o.sleep > 0,
+      slap = this.how === "fist" && by === "player",
+      fist = slap && !o.s ? punched(o) : null;
     this.hitY = 0;
     o.kx = (dx / l) * push;
     o.kz = (dz / l) * push;
@@ -313,7 +343,7 @@ export const Fighting = {
       const S = Math.sin(o.yaw),
         C = Math.cos(o.yaw),
         strong = push > 4.5,
-        punchDown = this.how === "fist" && !dies && (strong || (this.floor && R() < 0.7));
+        punchDown = this.how === "fist" && !dies && (strong || fist?.out || (this.floor && R() < 0.7));
       hitReact(o.m, (dx * C - dz * S) / l, (dx * S + dz * C) / l, clamp(push * 2.2, 3, 9), hy > 1.3);
       o.stun = 0.35 + push * 0.06;
       if (dies || punchDown) {
@@ -325,7 +355,7 @@ export const Fighting = {
           z: (dz / l) * push * (car ? 0.35 : 1.5),
         });
         o.up = 0;
-        if (!dies) o.sleep = Math.max(o.sleep || 0, 2.2 + push * 0.15);
+        if (!dies) o.sleep = Math.max(o.sleep || 0, fist?.out ? (o.foe ? 90 : 14) : 2.2 + push * 0.15);
       }
     }
     this.floor = 0;
@@ -333,7 +363,6 @@ export const Fighting = {
       const y = o.y + (down ? 0.3 : o.s ? Math.min(hy, o.s.seat || 0.6) : hy),
         X = dx / l,
         Z = dz / l,
-        slap = this.how === "fist" && by === "player",
         deep = this.how === "blade" || this.how === "gun" || (this.how === "car" && d >= 30);
       if (slap || this.how === "blade")
         this.puff(o.x - X * 0.2, y, o.z - Z * 0.2, [0.9, 0.84, 0.74], 5, {
@@ -344,7 +373,19 @@ export const Fighting = {
           dx: X * 2.5,
           dz: Z * 2.5,
         });
-      if (!slap || dies) this.bleed(o.x, y, o.z, X, Z, deep || dies, o.y + 0.3);
+      if (!slap) this.bleed(o.x, y, o.z, X, Z, deep, o.y + 0.3);
+      else if (fist?.bleeds) {
+        this.bleed(o.x, o.y + (down ? 0.3 : 1.55), o.z, X, Z, false, o.y + 0.3);
+        if (o.blows === BLEEDS_AT || o.blows === BLEEDS_AT + 3) this.nose(o);
+      }
+      if (deep && !o.s) {
+        o.cut = 12;
+        if (this.how === "blade") this.mark(o, y, X, Z, 0.34, 0.16);
+        else if (this.how === "gun") {
+          this.mark(o, y, X, Z, 0.2, 0.26);
+          this.mark(o, y, -X, -Z, 0.26, 0.32); // where the bullet came out
+        }
+      }
     }
     {
       const v = this.vol(o);
@@ -365,7 +406,6 @@ export const Fighting = {
       else if (by === "player" && o.s.tame) ((o.mad = o.k === "elephant" ? 12 : 0), (o.fear = 6));
     } else {
       if (by === "player") {
-        const slap = this.how === "fist";
         if (o.cop) this.wanted(slap ? 1 : 2);
         else {
           o.fear = slap ? 5 : 14;

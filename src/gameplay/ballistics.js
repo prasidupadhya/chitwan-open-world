@@ -1,6 +1,7 @@
 // Shots that fly. A bullet leaves at its real speed, slows in the air, drops, and hits what it meets on the way: head, body, leg, tyre, engine, glass, wall, ground or water.
 import * as THREE from "three";
 import { audio } from "../audio/audio.js";
+import { bulletDamage } from "./blows.js";
 import { clamp, hyp, lerp } from "../world/world.js";
 
 const R = Math.random,
@@ -401,9 +402,9 @@ export const Guns = {
       return;
     }
     this.how = "gun";
-    const m = zone === "head" ? 3.2 : zone === "leg" ? 0.55 : 1;
+    const d = e.s ? g.dmg * (zone === "head" ? 3.2 : zone === "leg" ? 0.55 : 1) : bulletDamage(zone);
     const push = zone === "head" ? 5.4 : clamp(g.v / 140, 2.6, 5);
-    this.hurt(e, g.dmg * m, b.x - b.vx, b.z - b.vz, "player", push);
+    this.hurt(e, d, b.x - b.vx, b.z - b.vz, "player", push);
     this.pip(zone, e.dead);
   },
   puncture(v, n = 1) {

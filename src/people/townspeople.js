@@ -252,7 +252,12 @@ export const Townspeople = {
           const armed = p.weapon >= 1 && this.dist(o) < 16;
           this.talk.shout(o, armed && R() < 0.5 ? "fear2" : R() < 0.5 ? "run" : "no1");
         }
-        this.walker(o, dt, 5.6, Math.atan2(o.x - p.x, o.z - p.z) + Math.sin(o.walk * 0.2 + o.sp * 9) * 0.5);
+        this.walker(
+          o,
+          dt,
+          o.cut > 0 ? 3.2 : 5.6,
+          Math.atan2(o.x - p.x, o.z - p.z) + Math.sin(o.walk * 0.2 + o.sp * 9) * 0.5,
+        );
         posePerson(o.m, "walk", o.walk, o.v);
         o.ri = undefined;
         continue;

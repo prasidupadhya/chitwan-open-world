@@ -49,17 +49,18 @@ test("What counts as a crime, and who sees it", async ({ game: { page: p, ok } }
       await fresh();
       const v = stand(G.p.x, G.p.z + 1.1);
       stand(G.p.x + 6, G.p.z + 5);
-      for (let i = 0; i < 8 && !v.dead; i++) {
+      for (let i = 0; i < 24 && !(v.sleep > 8); i++) {
         G.p.x = v.x;
         G.p.z = v.z - 1.1;
         G.p.yaw = 0;
         G.attack();
         sim(0.6);
       }
+      const out = v.sleep > 8;
       sim(9);
-      return [!!v.dead, G.stars()];
+      return [out, !!v.dead, G.stars()];
     },
-    (x) => x[0] && x[1] === 0,
+    (x) => x[0] && !x[1] && x[2] === 0,
   );
   await T(
     "khukuri kill with a witness: 1 star, after the phone call",

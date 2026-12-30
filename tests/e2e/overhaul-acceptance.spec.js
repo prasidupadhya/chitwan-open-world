@@ -23,15 +23,20 @@ test("Overhaul acceptance checks: death, blood, khukuri, spawning, radio, speech
       // Non-lethal punch knockdown stands up later and flees; pistol kill stays dead permanently
       const punched = G.addPed(G.p.x + 2.5, G.p.z, 1);
       G.how = "fist";
-      G.hurt(punched, 20, G.p.x, G.p.z, "player", 5);
+      G.hurt(punched, 4, G.p.x, G.p.z, "player", 5);
       const knockedDown = !punched.dead && punched.sleep > 0;
       sim(5.5);
-      const wokeAndFled = !punched.dead && punched.sleep <= 0 && !punched.up && punched.fear > 0;
+      const complained = punched.shoutT > 0;
+      const wokeAndFled = complained && !punched.dead && punched.sleep <= 0 && !punched.up && punched.fear > 0;
 
       const shot = G.addPed(G.p.x, G.p.z + 3, 1);
       G.how = "gun";
-      G.hurt(shot, 62, G.p.x, G.p.z, "player", 3.5);
-      const pistolDead = !!shot.dead && shot.sleep <= 0;
+      const { bulletDamage } = await import("/src/gameplay/blows.js");
+      G.hurt(shot, bulletDamage("body"), G.p.x, G.p.z, "player", 3.5);
+      const aliveAfterOne = !shot.dead && shot.cut > 0;
+      G.how = "gun";
+      G.hurt(shot, bulletDamage("body"), G.p.x, G.p.z, "player", 3.5);
+      const pistolDead = aliveAfterOne && !!shot.dead && shot.sleep <= 0;
       sim(8);
       const pistolNeverWoke = !!shot.dead && !shot.up && shot.sleep <= 0;
 
@@ -77,6 +82,40 @@ test("Overhaul acceptance checks: death, blood, khukuri, spawning, radio, speech
       return { before, afterOn, afterOff };
     },
     (r) => r.afterOn > r.before && r.afterOff === r.afterOn,
+  );
+
+  await T(
+    "punches: no blood until the fifth, and nobody dies of a few",
+    async () => {
+      await tp(-320, -745);
+      const o = G.addPed(G.p.x + 1.2, G.p.z, 1);
+      const marks = () => o.m.userData.wounds?.length || 0;
+      const seen = [];
+      for (let i = 0; i < 6; i++) {
+        G.how = "fist";
+        G.hurt(o, 4, G.p.x, G.p.z, "player", 2.6);
+        seen.push(marks());
+      }
+      return { seen, dead: !!o.dead, stains: G.stN || 0, hp: o.hp };
+    },
+    (r) => r.seen.join() === "0,0,0,0,1,1" && !r.dead && r.hp > 30,
+  );
+
+  await T(
+    "a bullet marks the body on both sides, and a pool grows under the dead",
+    async () => {
+      await tp(-330, -745);
+      const o = G.addPed(G.p.x + 2, G.p.z, 1);
+      for (let i = 0; i < 2; i++) {
+        G.how = "gun";
+        G.hurt(o, 45, G.p.x, G.p.z, "player", 3);
+      }
+      sim(4);
+      const early = G.pools.length;
+      sim(8);
+      return { dead: !!o.dead, marks: o.m.userData.wounds?.length, early, late: G.pools.length };
+    },
+    (r) => r.dead && r.marks === 4 && r.early > 0 && r.late === 0,
   );
 
   await T(

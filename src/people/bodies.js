@@ -12,6 +12,7 @@ export function retire(o) {
   o?.traverse?.((n) => {
     if (n.isSkinnedMesh) n.skeleton.dispose();
   });
+  for (const n of o?.userData.wounds || []) n.geometry.dispose();
   return o;
 }
 export async function loadFolk() {

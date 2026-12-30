@@ -2,6 +2,7 @@
 
 import * as THREE from "three";
 import { audio } from "../audio/audio.js";
+import { showWounds, wound } from "../people/wounds.js";
 import { NOISE } from "../render/filmLook.js";
 import { night } from "../render/sharedUniforms.js";
 import { headlight } from "../vehicles/drivingFeel.js";
@@ -9,26 +10,28 @@ import { SPEC } from "../vehicles/physics.js";
 import { clamp, lerp } from "../world/world.js";
 
 const R = Math.random,
-  STAINS = 48,
+  STAINS = 96,
+  POOL = 9, // seconds until a pool of blood has its full size
   TRACERS = 16,
   UP = new THREE.Vector3(0, 1, 0),
   N_ = new THREE.Vector3(),
   M_ = new THREE.Matrix4(),
   Q_ = new THREE.Quaternion(),
-  T_ = new THREE.Quaternion();
+  T_ = new THREE.Quaternion(),
+  S_ = new THREE.Vector3();
 
 // a pool with drops around it
 const stainMap = () => {
   const c = document.createElement("canvas"),
     g = c.getContext("2d");
   c.width = c.height = 128;
-  g.fillStyle = "#2c0306";
+  g.fillStyle = "#3d0306";
   const blot = (a, d, r) => {
     g.beginPath();
     g.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, r, 0, 7);
     g.fill();
   };
-  for (let i = 0; i < 16; i++) blot(i * 0.393, 10 + R() * 12, 9 + R() * 8);
+  for (let i = 0; i < 40; i++) blot(R() * 7, R() * 24, 5 + R() * 9);
   for (let i = 0; i < 34; i++) {
     const d = 34 + R() * 26;
     blot(R() * 7, d, 0.6 + R() * (64 - d) * 0.13);
@@ -98,13 +101,68 @@ export const Effects = {
     if (this.camShake !== false && !this.reducedMotion) this.shake = clamp(this.shake + a, 0, 1);
   },
 
-  // blood flies on the way the blow went. A deep wound also marks the ground
+  // blood flies on the way the blow went. A deep wound also makes a red mist and marks the ground
   bleed(x, y, z, dx, dz, deep, ground) {
     if (this.blood === false) return;
-    const v = deep ? 2.8 : 1.4;
-    this.puff(x, y, z, [0.13, 0.004, 0.005], deep ? 14 : 6, { v: 1.7, s: 0.04, L: 0.5, g: 8, dx: dx * v, dz: dz * v });
-    const d = 0.3 + R() * 0.6;
-    if (deep) this.stain(x + dx * d, ground, z + dz * d, 0.5 + R() * 0.5);
+    const v = deep ? 2.6 : 0.9;
+    this.puff(x, y, z, [0.3, 0.008, 0.01], deep ? 22 : 5, {
+      v: deep ? 1.9 : 1,
+      s: deep ? 0.05 : 0.028,
+      L: 0.75,
+      g: 8,
+      a: 0.95,
+      dx: dx * v,
+      dz: dz * v,
+    });
+    if (!deep) return;
+    this.puff(x + dx * 0.15, y, z + dz * 0.15, [0.42, 0.02, 0.02], 5, {
+      v: 0.8,
+      s: 0.13,
+      L: 0.4,
+      g: 1,
+      gr: 2.4,
+      soft: 1,
+      a: 0.6,
+      dx: dx * 1.6,
+      dz: dz * 1.6,
+    });
+    for (let i = 0; i < 3; i++) {
+      const d = 0.3 + R() * 1.1,
+        a = (R() - 0.5) * 0.7;
+      this.stain(x + dx * d - dz * a, ground, z + dz * d + dx * a, 0.12 + R() * 0.26);
+    }
+  },
+
+  // blood on the body itself, at the height of the blow and on the side it came from
+  mark(o, y, dx, dz, w, h) {
+    if (this.blood !== false) wound(o.m, o.x - dx * 0.25, y, o.z - dz * 0.25, w, h);
+  },
+
+  // a nose that bleeds
+  nose(o) {
+    if (this.blood === false) return;
+    N_.set(0, 0.07, 0.16).applyMatrix4(o.m.userData.B.head.matrixWorld);
+    wound(o.m, N_.x, N_.y, N_.z, 0.07, 0.1);
+  },
+
+  // the pool that grows under a body
+  pool(x, y, z, size) {
+    const i = this.stN % STAINS;
+    if (this.stain(x, y, z, 0.2)) (this.pools ||= []).push({ i, n: this.stN, t: 0, size });
+  },
+
+  growPools(dt) {
+    if (!this.pools?.length) return;
+    this.pools = this.pools.filter((q) => q.t < POOL && this.stN - q.n < STAINS);
+    for (const q of this.pools) {
+      q.t += dt;
+      const k = 1 - (1 - Math.min(1, q.t / POOL)) ** 2.4;
+      this.stains.getMatrixAt(q.i, M_);
+      M_.decompose(N_, Q_, S_);
+      S_.x = S_.z = 0.2 + (q.size - 0.2) * k;
+      this.stains.setMatrixAt(q.i, M_.compose(N_, Q_, S_));
+    }
+    this.stains.instanceMatrix.needsUpdate = true;
   },
 
   stain(x, y, z, size) {
@@ -113,13 +171,14 @@ export const Effects = {
       e = 0.3,
       gx = w.surface(x - e, z, y) - w.surface(x + e, z, y),
       gz = w.surface(x, z - e, y) - w.surface(x, z + e, y);
-    if (this.blood === false || w.waterLevel(x, z) > s) return;
+    if (this.blood === false || w.waterLevel(x, z) > s) return false;
     N_.set(gx, 2 * e, gz).normalize();
     if (N_.y < 0.85) N_.copy(UP); // a kerb or a step, not a slope
     Q_.setFromUnitVectors(UP, N_).multiply(T_.setFromAxisAngle(UP, R() * 6.283));
     this.stains.setMatrixAt(this.stN % STAINS, M_.compose(N_.set(x, s + 0.015, z), Q_, { x: size, y: 1, z: size }));
     this.stains.count = Math.min(++this.stN, STAINS);
     this.stains.instanceMatrix.needsUpdate = true;
+    return true;
   },
 
   trace(...ends) {
@@ -201,7 +260,9 @@ export const Effects = {
       a.needsUpdate = true;
       this.tracers.visible = lit;
     }
+    this.growPools(dt);
     this.stains.visible = this.blood !== false;
+    showWounds(this.blood !== false);
     this.shake = this.camShake === false || this.reducedMotion ? 0 : Math.min(1, this.shake);
   },
 
