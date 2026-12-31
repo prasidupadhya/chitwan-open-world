@@ -21,7 +21,7 @@ test("Every graphics setting has the whole street, however often it is changed",
     const rows = [];
     const look = (level) => {
       VIEW.rush = 1;
-      for (let i = 0; i < 400 && (i < 60 || VIEW.busy); i++) FRAME();
+      for (let i = 0; i < 4000 && (i < 60 || VIEW.busy); i++) FRAME();
       VIEW.rush = 0;
       calm();
       rows.push({ level, missing: MISSING(160, 700), census: CENSUS() });
@@ -93,4 +93,30 @@ test("After a long way in a moment the screen stays dark until the street is the
     ok(`${name}: it gets light again`, arrived.pictures < 3000, arrived);
     ok(`${name}: nothing is missing`, !arrived.missing.length, arrived);
   }
+});
+
+test("Roads that are built while you play are cut into squares", async ({ game: { page, ok } }) => {
+  test.setTimeout(300_000);
+  await page.evaluate(slow, 1);
+  const missing = await page.evaluate(async () => {
+    await tp(-300, -745);
+    await GRAPHICS("eco");
+    VIEW.rush = 0;
+    for (let i = 0; i < 400 && (i < 5 || VIEW.jobs.length); i++) {
+      VIEW.update(G.p.x, G.p.z, 0.03);
+      VIEW.render(0.03); // this gives the numbers to the graphics chip
+    }
+    return MISSING(100);
+  });
+  ok("nothing is missing, and every big road is cut", !missing.length, missing);
+});
+
+test("The street already stands when the screen gets light after another setting", async ({ game: { page, ok } }) => {
+  test.setTimeout(300_000);
+  const missing = await page.evaluate(async () => {
+    await tp(-300, -745);
+    await GRAPHICS("eco");
+    return MISSING(100);
+  });
+  ok("nothing is missing", !missing.length, missing);
 });

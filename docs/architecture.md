@@ -44,7 +44,8 @@ Some things keep their own state and get one `step()` a frame from `Game`: `g.pa
 | Milliseconds before it gets less sharp | 25                        | 20                          | 25                      |
 
 - **The first setting** comes from `engine/device.js`: a phone gets Low, a fast phone chip Medium. High is never chosen for you
-- **A change of the setting** (`setGraphics` in `main.js`) keeps the people, vehicles and the game. The scenery is given back (`render/release.js`) and built again
+- **A change of the setting** (`setGraphics` in `main.js`) keeps the people, vehicles and the game. The scenery is given back (`render/release.js`) and built again while the screen is dark, so the street stands when it gets light
+- **People** choose the full or the light body by themselves, by the distance from the camera (`people/bodies.js`)
 - **Dynamic resolution** is `engine/frameBudget.js`: the mean of the last 60 pictures against the limit above
 - **Pictures** come from one loader, `engine/pictures.js`, as KTX2. `scripts/textures/ktx2.js` makes them from the files in `scripts/textures/sources`
 - **Ground, leaves and grass** (`world/undergrowth.js` lets the graphics card place grass, bushes and stones) are modelled in Blender: `scripts/nature/model_nature.py` photographs them, `pack_nature.py` puts them together. `world/terrain.js` lets two grounds meet by their heights, so blades lie over soil and sand between stones; `cutouts` in `world/trees.js` keeps leaves whole at every size

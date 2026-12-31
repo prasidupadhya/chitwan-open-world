@@ -442,6 +442,7 @@ function setGraphics(wanted) {
       await lenses();
       view.setTime(g.time);
       g.places.redress();
+      await street();
       await shaders();
     } finally {
       busy = false;
@@ -451,6 +452,18 @@ function setGraphics(wanted) {
     }
   });
   return changing;
+}
+/** Builds what is around the player at once: the roads, and as many houses as there is time for. */
+async function street() {
+  const { p } = g,
+    start = performance.now();
+  view.rush = 1;
+  for (let spent = 0; spent < 15_000; spent = performance.now() - start) {
+    view.update(p.x, p.z, STEP);
+    if (view.settled(p.x, p.z, spent < 2500 ? 130 : 1)) break;
+    await turn();
+  }
+  view.rush = 0;
 }
 /** The surfaces of everybody who stays. Their shaders were made for the old setting. */
 function actorSurfaces() {

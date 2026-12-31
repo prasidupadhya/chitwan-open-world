@@ -56,6 +56,11 @@ export function sceneryHelpers() {
       }
     if (dry.length > wet * 0.02)
       words.push(`water at ${dry.length} of ${wet} places of the canals, like ${dry.slice(0, 3).join(" and ")}`);
+    // big roads are cut into squares, so that only those in the picture are drawn
+    const whole = surfaces.filter(
+      (m) => m.material === VIEW.asphalt && !m.userData.at && m.geometry.index.count >= 9000,
+    );
+    if (VIEW.q.thin && whole.length) words.push(`the cut through ${whole.length} big roads`);
     if (!w.ready(p.x, p.z)) words.push("the ground under the player");
     if (bare.length > roads * 0.01)
       words.push(`road at ${bare.length} of ${roads} places, like ${bare.slice(0, 3).join(" and ")}`);
