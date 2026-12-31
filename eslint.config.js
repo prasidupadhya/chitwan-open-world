@@ -23,15 +23,14 @@ export default [
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
-    // what a test finds in the page: see tests/e2e/support/game.js
+    // what a test finds in the page: see tests/e2e/support/game.js and tests/support/scenery.js
     files: ["tests/**", "scripts/dev/**"],
     rules: { "no-unused-vars": "off" }, // many tests measure more than they check
     languageOptions: {
       globals: Object.fromEntries(
-        ["G", "VIEW", "MS", "UIX", "GRAPHICS", "STEP", "FRAME", "sim", "tp", "near", "FRIEND"].map((name) => [
-          name,
-          "readonly",
-        ]),
+        "G VIEW MS UIX GRAPHICS STEP FRAME sim tp near FRIEND MISSING CENSUS ROADSHARE LOOK calm"
+          .split(" ")
+          .map((name) => [name, "readonly"]),
       ),
     },
   },

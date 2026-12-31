@@ -63,10 +63,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox
       - run: npm run build && npm run build:single
-      - name: Run built-game & offline Playwright checks
-        run: npx playwright test --project=built
+      - name: Run built-game, offline & Firefox Playwright checks
+        run: npx playwright test --project=built --project=firefox
       - uses: actions/upload-artifact@v5
         if: failure()
         with:

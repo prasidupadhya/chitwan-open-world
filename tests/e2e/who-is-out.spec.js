@@ -69,6 +69,7 @@ test("People fear big animals, rain and the night", async ({ game: { page: p, ok
     out.deer = deer.fear > 0;
     G.dropAnimal(deer);
 
+    G.peds.forEach((q, i) => (q.sp = 1.3 + ((i % 10) + 0.5) * 1e-4)); // it decides who has one: seven of ten
     G.weather.rain = 1;
     G.weather.set("rain");
     sim(3);

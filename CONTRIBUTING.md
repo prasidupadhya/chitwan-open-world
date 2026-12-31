@@ -20,13 +20,14 @@ Thank you for looking. You do not need to understand the whole project: every fi
 
 ## Tests
 
-| Command                                                     | When                                                                       |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `npm test`                                                  | Always. It takes seconds                                                   |
-| `npx playwright install chromium`                           | Once, before the browser tests                                             |
-| `npx playwright test police`                                | The topic you touched: the names are the files in `tests/e2e`              |
-| `npm run test:e2e`                                          | Everything. It draws without a graphics card, so it takes about 10 minutes |
-| `npm run build`, then `npx playwright test --project=built` | After changes to loading, files or sound                                   |
+| Command                                                                       | When                                                                                      |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `npm test`                                                                    | Always. It takes seconds                                                                  |
+| `npx playwright install chromium firefox`                                     | Once, before the browser tests                                                            |
+| `npx playwright test police`                                                  | The topic you touched: the names are the files in `tests/e2e`                             |
+| `npm run test:e2e`                                                            | Everything. It draws without a graphics card, so it takes about 10 minutes                |
+| `npx playwright test scenery`                                                 | After every change to the world or the graphics settings: is anything of the map missing? |
+| `npm run build`, then `npx playwright test --project=built --project=firefox` | After changes to loading, files or sound                                                  |
 
 When you open a pull request, GitHub runs `npm run check` and plays the whole game. It is quicker to run your topic on your own computer first.
 

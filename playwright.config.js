@@ -6,6 +6,15 @@ export default defineConfig({
   projects: [
     { name: "game", testDir: "tests/e2e" }, // the source, through the Vite server
     { name: "built", testDir: "tests/built" }, // the finished game in dist/: run "npm run build" first
+    {
+      name: "firefox", // the finished game again, in the other kind of browser
+      testDir: "tests/built",
+      testMatch: "scenery.spec.js",
+      use: {
+        browserName: "firefox",
+        launchOptions: { args: [], firefoxUserPrefs: { "webgl.force-enabled": true } },
+      },
+    },
   ],
   timeout: process.env.CI ? 360_000 : 240_000, // the tests draw without a graphics card
   workers: process.env.CI ? 2 : 3,
