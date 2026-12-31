@@ -15,6 +15,7 @@ test("Rain, puddles, fires and the paper round", async ({ game: { page: p, ok } 
     W.wet = 0;
     W.rain = 0;
     W.cloud = 0;
+    G.view.sunDir.set(0.4, 0.8, 0.4); // streets dry by the height of the sun, and before the first picture there is none
     let wet = 0,
       rain = 0,
       stop = 0;
