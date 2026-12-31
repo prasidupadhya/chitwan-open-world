@@ -16,6 +16,7 @@ export default defineConfig({
     { ...BUILT, name: "android", testMatch: PHONE, use: { ...devices["Pixel 7 landscape"], deviceScaleFactor: 0.5 } },
   ],
   timeout: process.env.CI ? 360_000 : 240_000, // the tests draw without a graphics card
+  globalTimeout: process.env.CI ? 25 * 60_000 : 0, // stops before the CI job does: then there is still a report
   workers: process.env.CI ? 2 : 3,
   retries: process.env.CI ? 1 : 0, // the streets are different every time
   fullyParallel: false,
