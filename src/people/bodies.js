@@ -176,6 +176,7 @@ export function makeFolk(id) {
 export function detail(o, far) {
   const u = o.userData;
   if (!u.who || u.far === far) return;
-  u.far = far;
-  u.mesh.geometry = geo(u.who, far) || geo(u.who, true);
+  const wanted = geo(u.who, far);
+  if (wanted) u.far = far; // the full bodies may still be on their way: then it is asked again
+  u.mesh.geometry = wanted || geo(u.who, true);
 }
