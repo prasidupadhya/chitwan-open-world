@@ -45,6 +45,7 @@ Some things keep their own state and get one `step()` a frame from `Game`: `g.pa
 - **A change of the setting** (`setGraphics` in `main.js`) keeps the people, vehicles and the game. The scenery is given back (`render/release.js`) and built again
 - **Dynamic resolution** is `engine/frameBudget.js`: the mean of the last 60 pictures against the limit above
 - **Pictures** come from one loader, `engine/pictures.js`, as KTX2. `scripts/textures/ktx2.js` makes them from the files in `scripts/textures/sources`
+- **Ground, leaves and grass** are modelled in Blender: `scripts/nature/model_nature.py` photographs them, `pack_nature.py` puts them together. `world/terrain.js` lets two grounds meet by their heights, so blades lie over soil and sand between stones; `cutouts` in `world/trees.js` keeps leaves whole at every size
 - **Nothing is thrown away in a frame.** No new vectors, matrices, shapes or lists in the loop: `node scripts/dev/allocations.js` shows who does. `node scripts/dev/switch-presets.js` shows the graphics memory from Low to High and back
 - F3, `?debug=1` or the pause menu show frame time, draw calls and memory
 

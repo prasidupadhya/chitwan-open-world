@@ -5,7 +5,7 @@ import { picture } from "../engine/pictures.js";
 import { clock } from "../render/sharedUniforms.js";
 import { PAVED } from "./landmarkSites.js";
 import { TER } from "./terrain.js";
-import { leafAtlas, tree } from "./trees.js";
+import { cutouts, tree } from "./trees.js";
 import { RG, TAU, hyp, rngOf } from "./world.js";
 
 export const V = THREE.Vector3;
@@ -17,7 +17,7 @@ export class Nature {
     Object.assign(this, { view, w: view.w, Q, gx: 1e9, gz: 1e9 });
     const S = view.scene,
       pbr = Q.pbr,
-      atlas = (this.atlas = leafAtlas(Q.mat === 256 ? 128 : 256));
+      atlas = (this.atlas = cutouts(view.assets.leaves, Q.cut, 4, 2));
     this.geos = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => tree(k, Q.leaf || 1));
     const mat = (this.mat = pbr
       ? new THREE.MeshStandardMaterial({
@@ -178,108 +178,7 @@ export class Nature {
   // ---------- grass: every blade works out its own place, height and kind on the graphics card ----------
   makeGrass() {
     const Q = this.Q,
-      S = 256,
-      c = document.createElement("canvas");
-    c.width = S * 8;
-    c.height = S * 2;
-    const g = c.getContext("2d"),
-      r = rngOf(14);
-    g.scale(2, 2);
-    const blade = (x, w, h, lean, a, b) => {
-      const q = g.createLinearGradient(0, S, 0, S - h);
-      q.addColorStop(0, a);
-      q.addColorStop(1, b);
-      g.fillStyle = q;
-      g.beginPath();
-      g.moveTo(x - w, S);
-      g.quadraticCurveTo(x + lean * 0.35 - w * 0.7, S - h * 0.55, x + lean, S - h);
-      g.quadraticCurveTo(x + lean * 0.35 + w * 0.7, S - h * 0.55, x + w, S);
-      g.fill();
-    };
-    for (let i = 0; i < 70; i++)
-      blade(
-        24 + r() * 208,
-        1.8 + r() * 1.6,
-        90 + r() * 150,
-        (r() - 0.5) * 90,
-        "rgb(150,150,150)",
-        `rgb(${215 + r() * 40},${215 + r() * 40},${200 + r() * 40})`,
-      );
-    g.save();
-    g.translate(S, 0);
-    for (let i = 0; i < 62; i++)
-      blade(
-        20 + r() * 216,
-        1.3 + r() * 1.3,
-        110 + r() * 125,
-        (r() - 0.5) * 120,
-        "rgb(140,140,140)",
-        "rgb(235,232,215)",
-      );
-    for (let i = 0; i < 12; i++) {
-      const x = 30 + r() * 196,
-        l = (r() - 0.5) * 50,
-        h = 190 + r() * 46;
-      blade(x, 0.9, h, l, "rgb(170,165,150)", "rgb(240,235,220)");
-      for (let k = 0; k < 110; k++) {
-        const t = k / 110;
-        g.strokeStyle = `rgba(255,252,246,${0.7 - t * 0.3})`;
-        g.lineWidth = 0.6;
-        const X = x + l * (0.78 + t * 0.24),
-          Y = S - h * (0.72 + t * 0.3),
-          s = (r() < 0.5 ? -1 : 1) * (5.5 * (1 - t) + 1.5) * (0.5 + r() * 0.5);
-        g.beginPath();
-        g.moveTo(X, Y);
-        g.lineTo(X + s, Y - 7);
-        g.stroke();
-      }
-    }
-    g.restore(); // plumes of kans grass
-    g.save();
-    g.translate(S * 2, 0);
-    for (let i = 0; i < 30; i++) {
-      const x = 20 + r() * 216,
-        h = 120 + r() * 110;
-      blade(x, 2, h, (r() - 0.5) * 30, "rgb(120,120,120)", "rgb(200,200,190)");
-      for (let k = 0; k < 5; k++) {
-        g.fillStyle = `rgb(${170 + r() * 50},${175 + r() * 50},${160 + r() * 30})`;
-        g.beginPath();
-        g.ellipse(x + (r() - 0.5) * 26, S - h * (0.2 + r() * 0.6), 12, 5, r() * 3, 0, 7);
-        g.fill();
-      }
-      for (let k = 0; k < 12; k++) {
-        g.fillStyle = "rgb(255,255,255)";
-        g.beginPath();
-        g.arc(x + (r() - 0.5) * 22, S - h + (r() - 0.3) * 28, 3.2, 0, 7);
-        g.fill();
-      }
-    }
-    g.restore(); // mustard in flower
-    g.save();
-    g.translate(S * 3, 0);
-    for (let i = 0; i < 13; i++) {
-      const a = -Math.PI / 2 + (i / 12 - 0.5) * 2.7,
-        L = 130 + r() * 80,
-        x0 = 128,
-        y0 = S;
-      g.strokeStyle = "rgb(150,150,140)";
-      g.lineWidth = 2;
-      for (let t = 0; t < 1; t += 0.045) {
-        const x = x0 + Math.cos(a) * L * t,
-          y = y0 + Math.sin(a) * L * t + t * t * 46,
-          w = 26 * (1 - t) + 3;
-        g.strokeStyle = `rgb(${170 + t * 70},${175 + t * 70},${165 + t * 50})`;
-        g.beginPath();
-        g.moveTo(x - Math.sin(a) * w, y + Math.cos(a) * w - 6);
-        g.lineTo(x, y);
-        g.lineTo(x + Math.sin(a) * w, y - Math.cos(a) * w - 6);
-        g.stroke();
-      }
-    }
-    g.restore(); // fern
-    const tx = new THREE.CanvasTexture(c);
-    tx.colorSpace = THREE.SRGBColorSpace;
-    tx.anisotropy = 4;
+      tx = cutouts(this.view.assets.grass, Math.min(Q.cut * 2, 512), 4, 1); // blades, kans with its plumes, mustard, fern
     this.uG = {
       t: clock,
       uC: { value: new THREE.Vector2() },
@@ -341,7 +240,7 @@ export class Nature {
             "#include <beginnormal_vertex>",
             `const float R=${R.toFixed(1)}; vec2 b=iA.xy*R, wrel=b+R*floor((uC-b)/R+.5); vec2 off=wrel-uC; float dc=length(off); vec2 lp=uO.xy+off; ivec2 ri=ivec2(floor(lp/8192.)); int L=uLay[(ri.y+1)*3+ri.x+1]; vec2 q=lp-vec2(ri)*8192.; float S=0.,H=0.,hy=0.; vT=vec3(1.); float cell=0.; vec3 objectNormal=vec3(0.,1.,0.);
 if(L>=0&&dc<R*.5){ vec2 j=(vec2(vno(q*.11),vno(q*.11+40.))-.5)*20.+(vec2(vno(q*.9),vno(q*.9+7.))-.5)*4.; float c=floor(kAt(ivec2((q+j)/16.+.5),L)/10.); vec3 sat=textureLod(tC,vec3(q/8192.,float(L)),1.).rgb; float n=vno(q*.21),e=iA.z; vec3 gr=1.65*mix(vec3(.30,.36,.13),vec3(.52,.48,.24),vno(q*.06)*.7+e*.3);
- if(c==3.){ float ln=smoothstep(.40,.52,vno(q*.022+20.)); H=mix(1.7,3.7,vno(q*.035)*.6+e*.4)*ln; S=H*.46; cell=e<.42?1.:0.; vT=mix(vec3(.66,.54,.30),vec3(.50,.47,.22),vno(q*.02+5.))*(.85+.3*e); if(ln<.1){ H=.12+.2*e; S=.5; cell=0.; vT=vec3(.62,.70,.30); } }
+ if(c==3.){ float ln=smoothstep(.40,.52,vno(q*.022+20.)); H=mix(1.7,3.7,vno(q*.035)*.6+e*.4)*ln; S=H*.46; cell=e<.3?1.:0.; vT=mix(vec3(.72,.58,.28),vec3(.54,.51,.20),vno(q*.02+5.))*(.85+.3*e); if(ln<.1){ H=.12+.2*e; S=.5; cell=0.; vT=vec3(.62,.70,.30); } }
  else if(c==8.){ H=1.2*(.6+e); S=.9; vT=vec3(.34,.42,.16); }
  else if(c==1.||c==2.){ float k=smoothstep(.42,.62,n); H=(.35+.6*e)*k; S=.8*k; cell=e<.55?3.:0.; vT=vec3(.36,.46,.17)*(.8+.5*iA.w); }
  else if(c==0.){ H=(.22+.42*e)*smoothstep(.62,.4,n); S=.55; vT=gr; }
@@ -349,7 +248,7 @@ if(L>=0&&dc<R*.5){ vec2 j=(vec2(vno(q*.11),vno(q*.11+40.))-.5)*20.+(vec2(vno(q*.
  else if(c==5.){ H=(.1+.22*e)*step(.5,n); S=.45; vT=gr*.9; }
  else if(c==4.){ vec3 p=parcel(q,sat); if(p.y>.8){ if(p.x<.5){ H=.16+.1*e; S=.42; vT=vec3(.70,.60,.36); } else if(p.x<1.5){ H=.75+.35*e; S=.62; cell=2.; vT=vec3(1.); } else if(p.x<2.5){ H=.2+.12*e; S=.5; vT=vec3(.56,.80,.26); } } else if(p.y>.15){ H=.2+.2*e; S=.45; vT=gr; } }
  ${far ? "if(H<.6){H=0.;} S*=2.1; float fd=smoothstep(R*.5,R*.42,dc)*smoothstep(24.,36.,dc);" : "float fd=smoothstep(R*.5,R*.4,dc);"}
- vec2 pu=(wrel-uP.xy)/uP.z; if(max(abs(pu.x),abs(pu.y))<.5){ vec4 pw=textureLod(tP,pu+.5,0.); if(pw.g>.34||pw.r>.1) H=0.; } H*=fd; { vec2 pa=wrel-uCam.xy,ba=uPush.xy-uCam.xy; float hh=clamp(dot(pa,ba)/max(dot(ba,ba),.01),0.,1.),sd=length(pa-ba*hh); H*=mix(.16,1.,smoothstep(.9,2.6,sd)); } for(int i=0;i<6;i++){ float ad=distance(wrel,uAn[i].xy); H*=mix(.12,1.,smoothstep(uAn[i].z*.75,uAn[i].z*1.35,ad)); } if(H>.02) hy=hTri(q,L); }`,
+ vec2 pu=(wrel-uP.xy)/uP.z; if(max(abs(pu.x),abs(pu.y))<.5){ vec4 pw=textureLod(tP,pu+.5,0.); if(pw.g>.34||pw.r>.1) H=0.; } H*=fd; float tall=H; { vec2 pa=wrel-uCam.xy,ba=uPush.xy-uCam.xy; float hh=clamp(dot(pa,ba)/max(dot(ba,ba),.01),0.,1.),sd=length(pa-ba*hh); H*=mix(.16,1.,smoothstep(.9,2.6,sd)); } for(int i=0;i<6;i++){ float ad=distance(wrel,uAn[i].xy); H*=mix(.12,1.,smoothstep(uAn[i].z*.75,uAn[i].z*1.35,ad)); } S*=mix(.4,1.,H/max(tall,.01)); if(H>.02) hy=hTri(q,L); }`,
           )
           .replace(
             "#include <begin_vertex>",
@@ -359,7 +258,7 @@ if(L>=0&&dc<R*.5){ vec2 j=(vec2(vno(q*.11),vno(q*.11+40.))-.5)*20.+(vec2(vno(q*.
           .replace("#include <common>", "#include <common>\nvarying vec3 vT; varying float vUy;")
           .replace(
             "#include <map_fragment>",
-            "vec4 lf=texture2D(map,vMapUv); float cl=floor(vUy/10.+.02),uy=vUy-cl*10.; vec3 tn=vT; if(cl==2.) tn=lf.r>.93&&uy>.35?vec3(.93,.76,.04):vec3(.34,.44,.14); if(cl==1.&&lf.b>.8&&uy>.62) tn=vec3(.70,.62,.50); diffuseColor*=vec4(lf.rgb*mix(lf.rgb,vec3(1.),.35)*tn*1.3*mix(.6,1.08,uy),lf.a*1.15);",
+            "vec4 lf=texture2D(map,vMapUv); float uy=vUy-floor(vUy/10.+.02)*10.,own=smoothstep(.02,.08,max(lf.r,max(lf.g,lf.b))-min(lf.r,min(lf.g,lf.b))); /* grey blades take the green of the place, flowers and plumes keep their colour */ diffuseColor*=vec4(lf.rgb*mix(vT*1.5,vec3(1.12,1.06,.94),own)*mix(.6,1.08,uy),lf.a*1.15);",
           )
           .replace(
             "#include <normal_fragment_begin>",

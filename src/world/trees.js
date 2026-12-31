@@ -4,253 +4,71 @@ import * as THREE from "three";
 import { V } from "./vegetation.js";
 import { TAU, clamp, hyp, lerp, rngOf } from "./world.js";
 
-// ---------- leaf atlas: 4 x 2 cells ----------
-export function leafAtlas(S) {
-  const c = document.createElement("canvas");
-  c.width = S * 4;
-  c.height = S * 2;
-  const g = c.getContext("2d"),
-    r = rngOf(33),
-    k = S / 256;
-  const leaf = (x, y, a, l, w, col, rib = 1) => {
-    g.save();
-    g.translate(x, y);
-    g.rotate(a);
-    g.fillStyle = col;
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.quadraticCurveTo(l * 0.45, -w, l, 0);
-    g.quadraticCurveTo(l * 0.45, w, 0, 0);
-    g.fill();
-    if (rib) {
-      g.strokeStyle = "rgba(225,235,170,.28)";
-      g.lineWidth = 0.9;
-      g.beginPath();
-      g.moveTo(2, 0);
-      g.lineTo(l * 0.92, 0);
-      g.stroke();
-    }
-    g.restore();
-  };
-  const green = (v, a = 0.62, b = 0.34) => {
-    const q = (v + (r() - 0.5) * 34) * 0.8;
-    return `rgb(${q * (a + 0.16)},${q * 0.94},${q * (b + 0.13)})`;
-  };
-  const cell = (i, f) => {
-    g.save();
-    g.translate((i % 4) * S, (i >> 2) * S);
-    g.scale(k, k);
-    g.beginPath();
-    g.rect(2, 2, 252, 252);
-    g.clip();
-    f();
-    g.restore();
-  };
-  const spray = (n, L, W, f) => {
-    for (let b = 0; b < n; b++) {
-      const a = (b / n) * TAU + r() * 0.5;
-      let x = 128,
-        y = 128;
-      const R = 74 + r() * 34;
-      g.strokeStyle = "rgb(84,66,42)";
-      g.lineWidth = 2.4;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + Math.cos(a) * R * 0.8, y + Math.sin(a) * R * 0.8);
-      g.stroke();
-      for (let q = 0.15; q < 1; q += 0.13)
-        for (const s of [-1, 1])
-          leaf(
-            x + Math.cos(a) * R * q,
-            y + Math.sin(a) * R * q,
-            a + s * (0.75 + r() * 0.4),
-            L * (0.7 + r() * 0.5),
-            W * (0.8 + r() * 0.4),
-            f(q),
-          );
-      leaf(x + Math.cos(a) * R, y + Math.sin(a) * R, a, L, W, f(1));
-    }
-  };
-  cell(0, () => {
-    spray(19, 23, 4.8, (q) => green(70 + q * 58));
-    spray(15, 22, 4.6, (q) => green(92 + q * 58));
-  });
-  cell(1, () => {
-    spray(15, 31, 8.2, (q) => green(80 + q * 52, 0.66, 0.3));
-    spray(11, 29, 7.8, (q) => green(104 + q * 50, 0.74, 0.32));
-  });
-  cell(2, () => {
-    for (let i = 0; i < 26; i++) {
-      const a = r() * TAU,
-        d = r() * 34,
-        x = 128 + Math.cos(a) * d,
-        y = 128 + Math.sin(a) * d,
-        L = 60 + r() * 32,
-        b = a + (r() - 0.5);
-      g.strokeStyle = green(92, 0.7);
-      g.lineWidth = 1.4;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + Math.cos(b) * L, y + Math.sin(b) * L);
-      g.stroke();
-      for (let q = 0.1; q < 1; q += 0.055)
-        for (const s of [-1, 1])
-          leaf(
-            x + Math.cos(b) * L * q,
-            y + Math.sin(b) * L * q,
-            b + s * 1.25,
-            13,
-            2.6,
-            green(104 + q * 40, 0.72, 0.36),
-            0,
-          );
-    }
-  });
-  cell(3, () => {
-    spray(5, 34, 9, (q) => green(120 + q * 40, 0.86, 0.36));
-    for (let i = 0; i < 5; i++) {
-      const x = 60 + r() * 136,
-        y = 60 + r() * 136;
-      for (let p = 0; p < 5; p++)
-        leaf(x, y, (p / 5) * TAU + r(), 15, 6, `rgb(${196 + r() * 40},${48 + r() * 24},30)`, 0);
-    }
-  });
-  cell(4, () => {
-    g.strokeStyle = "rgb(150,150,80)";
-    g.lineWidth = 5;
-    g.beginPath();
-    g.moveTo(4, 128);
-    g.lineTo(250, 128);
-    g.stroke();
-    for (let x = 8; x < 250; x += 4.6)
-      for (const s of [-1, 1]) {
-        const q = x / 250,
-          L = 108 * Math.sin(Math.min(1, q * 1.35 + 0.16) * 1.57) * (1 - q ** 4 * 0.7);
-        leaf(x, 128, s * (1.15 - q * 0.35), L, 3.4, green(96 + r() * 40), 0);
-      }
-  });
-  cell(5, () => {
-    g.fillStyle = "rgb(104,146,52)";
-    g.beginPath();
-    g.moveTo(2, 128);
-    g.bezierCurveTo(50, 40, 200, 52, 252, 128);
-    g.bezierCurveTo(200, 204, 50, 216, 2, 128);
-    g.fill();
-    for (let x = 6; x < 246; x += 5) {
-      g.strokeStyle = `rgba(${r() < 0.5 ? "190,214,110" : "56,92,28"},.35)`;
-      g.lineWidth = 1.4;
-      for (const s of [-1, 1]) {
-        g.beginPath();
-        g.moveTo(x, 128);
-        g.lineTo(x + 16, 128 + s * 78);
-        g.stroke();
-      }
-    }
-    g.globalCompositeOperation = "destination-out";
-    for (let i = 0; i < 9; i++) {
-      const x = 40 + r() * 190,
-        s = r() < 0.5 ? -1 : 1;
-      g.beginPath();
-      g.moveTo(x, 128 + s * 12);
-      g.lineTo(x + 8, 128 + s * 90);
-      g.lineTo(x + 13, 128 + s * 90);
-      g.fill();
-    }
-    g.globalCompositeOperation = "source-over";
-    g.strokeStyle = "rgb(196,206,130)";
-    g.lineWidth = 5;
-    g.beginPath();
-    g.moveTo(2, 128);
-    g.lineTo(250, 128);
-    g.stroke();
-  });
-  cell(6, () => {
-    for (let i = 0; i < 44; i++) {
-      const x = 40 + r() * 176,
-        y = 40 + r() * 176,
-        a = 1.2 + r() * 0.9;
-      leaf(x, y, a, 58 + r() * 26, 5.4, green(124, 0.78, 0.4));
-      leaf(x, y, a + 0.5, 48, 5, green(140, 0.8, 0.42));
-    }
-  });
-  cell(7, () => {
-    g.fillStyle = "rgb(116,98,80)";
-    g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 520; i++) {
-      const x = r() * 256,
-        v = r() * 70 - 40;
-      g.strokeStyle = `rgba(${106 + v},${90 + v},${74 + v},.75)`;
-      g.lineWidth = 1 + r() * 3.4;
-      const y = r() * 256;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + (r() - 0.5) * 9, y + 20 + r() * 60);
-      g.stroke();
-    }
-  });
-  // smaller pictures for the distance that keep as much leaf as the big one: plain shrinking makes crowns thin out or clot
-  const im = (cv, w, h) => cv.getContext("2d").getImageData(0, 0, w, h),
-    W = c.width,
-    H_ = c.height,
-    share = (D, w, h, k, f) => {
-      const x0 = ((k % 4) * w) / 4,
-        y0 = ((k >> 2) * h) / 2;
-      let n = 0,
-        m = 0;
-      for (let y = 0; y < h / 2; y++)
-        for (let x = 0; x < w / 4; x++) {
-          m++;
-          if (D[((y0 + y) * w + x0 + x) * 4 + 3] * f > 102) n++;
-        }
-      return n / m;
+/**
+ * A picture of things that are cut out (leaves, grass) as a texture, `size` points to a cell. Its smaller sizes keep as much leaf as the
+ * large one, because plain shrinking makes crowns thin out; and what is see-through has the colour next to it, or edges would go dark.
+ */
+export function cutouts(picture, size, columns, rows) {
+  const sizes = [],
+    share = (d, w, k, f) => {
+      const n = w / columns,
+        from = (k % columns) * n + ((k / columns) | 0) * n * w;
+      let leaf = 0;
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[(from + y * w + x) * 4 + 3] * f > 102) leaf++;
+      return leaf / (n * n);
     },
-    base = im(c, W, H_),
-    want = Array.from({ length: 8 }, (_, k) => share(base.data, W, H_, k, 1));
-  const M = [c];
-  let q = c,
-    w = W,
-    h = H_;
-  while (w > 1 || h > 1) {
-    const w1 = Math.max(1, w >> 1),
-      h1 = Math.max(1, h >> 1),
-      d = document.createElement("canvas");
-    d.width = w1;
-    d.height = h1;
-    const x = d.getContext("2d", { willReadFrequently: true });
-    x.imageSmoothingQuality = "high";
-    x.drawImage(q, 0, 0, w1, h1);
-    q = document.createElement("canvas");
-    q.width = w1;
-    q.height = h1;
-    q.getContext("2d").drawImage(d, 0, 0);
-    if (w1 >= 32) {
-      const I = im(d, w1, h1);
-      for (let k = 0; k < 7; k++) {
-        let lo = 0.5,
-          hi = 6;
-        for (let i = 0; i < 9; i++) {
-          const f = (lo + hi) / 2;
-          share(I.data, w1, h1, k, f) < want[k] ? (lo = f) : (hi = f);
-        }
-        const x0 = ((k % 4) * w1) / 4,
-          y0 = ((k >> 2) * h1) / 2;
-        for (let y = 0; y < h1 / 2; y++)
-          for (let X = 0; X < w1 / 4; X++) {
-            const o = ((y0 + y) * w1 + x0 + X) * 4 + 3;
-            I.data[o] = Math.min(255, I.data[o] * hi);
-          }
+    want = [];
+  let from = picture;
+  for (let n = size; n >= 1; n /= 2) {
+    const c = document.createElement("canvas"),
+      w = (c.width = n * columns),
+      h = (c.height = n * rows),
+      g = c.getContext("2d", { willReadFrequently: true });
+    g.imageSmoothingQuality = "high";
+    g.drawImage(from, 0, 0, w, h);
+    from = c;
+    const { data } = g.getImageData(0, 0, w, h);
+    for (let k = 0; k < columns * rows && n >= 8; k++) {
+      if (n === size) want[k] = share(data, w, k, 1);
+      let lo = 0.5,
+        hi = 6;
+      for (let i = 0; i < 9 && n < size; i++) {
+        const f = (lo + hi) / 2;
+        share(data, w, k, f) < want[k] ? (lo = f) : (hi = f);
       }
-      x.putImageData(I, 0, 0);
+      if (n < size && want[k] < 1)
+        for (let y = 0; y < n; y++)
+          for (let x = 0; x < n; x++) {
+            const o = ((((k / columns) | 0) * n + y) * w + (k % columns) * n + x) * 4 + 3;
+            data[o] = Math.min(255, data[o] * hi);
+          }
     }
-    M.push(d);
-    w = w1;
-    h = h1;
+    sizes.push({ data: new Uint8Array(data.buffer), width: w, height: h });
   }
-  const t = new THREE.CanvasTexture(c);
-  t.mipmaps = M;
-  t.generateMipmaps = false;
+  for (let k = sizes.length - 2; k >= 0; k--) {
+    const { data, width, height } = sizes[k],
+      small = sizes[k + 1];
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const o = (y * width + x) * 4;
+        if (data[o + 3] > 20) continue;
+        const q = ((y >> 1) * small.width + (x >> 1)) * 4;
+        for (let i = 0; i < 3; i++) data[o + i] = small.data[q + i];
+      }
+  }
+  const t = new THREE.DataTexture(sizes[0].data, sizes[0].width, sizes[0].height);
+  t.mipmaps = sizes;
+  t.flipY = true;
   t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
   t.anisotropy = 4;
+  t.needsUpdate = true;
+  t.onUpdate = () => {
+    t.source.dataReady = false; // the graphics card has it
+    t.image.data = null;
+    t.mipmaps = [];
+  };
   return t;
 }
 
@@ -326,7 +144,7 @@ const SPEC = [
   { trunk: 0.017, bare: 0.5, n: 17, len: 0.2, rise: 0.55, cell: 1, card: 0.062, top: 1, rx: 0.17 },
   { trunk: 0.034, bare: 0.24, n: 15, len: 0.4, rise: 0.5, cell: 0, card: 0.092, rx: 0.4 },
   null,
-  { trunk: 0.026, bare: 0.34, n: 18, len: 0.34, rise: 0.12, cell: 3, card: 0.062, top: 1, tier: 1, rx: 0.3 },
+  { trunk: 0.026, bare: 0.34, n: 27, len: 0.3, rise: 0.2, cell: 3, card: 0.062, top: 1, tier: 1, rx: 0.3 },
   null,
   null,
   { trunk: 0.02, bare: 0.28, n: 14, len: 0.36, rise: 0.75, cell: 2, card: 0.084, rx: 0.32 },
@@ -362,23 +180,29 @@ export function tree(k, q) {
       }
     const cy = (S.bare + 1) / 2,
       out = (p) => hyp(hyp(p.x, p.z) / S.rx, (p.y - cy) / (1 - cy)), // 1 on the skin of the crown
-      put = (p, s, cell = S.cell) => {
+      put = (p, s, c) => {
+        // c: the middle of the bunch of leaves that this one belongs to. Every bunch has its own light and dark side.
         const n = new V(p.x / S.rx, (p.y - cy) / (1 - cy) + 0.25, p.z / S.rx),
-          d = n.length();
-        n.normalize();
+          d = n.length(),
+          out = new V().subVectors(p, c).divideScalar(S.card * 1.6),
+          under = clamp(out.y, -1, 1);
+        n.normalize().multiplyScalar(0.55).add(out).normalize();
         // every tuft has leaves that face you, wherever you stand: seen from its edge a card is nothing
         const a = rv().addScaledVector(n, 0.45).normalize(),
           x = new V().crossVectors(a, rv()).normalize(),
           y = new V().crossVectors(a, x).normalize();
-        P.card(p, x, y, s, s, cell, clamp(0.42 + 0.5 * d, 0.45, 1), n);
+        P.card(p, x, y, s, s, S.cell, clamp((0.4 + 0.45 * d) * (0.86 + 0.24 * under + 0.2 * r()), 0.3, 1), n);
       };
     for (let i = 0; i < S.n; i++) {
       const f = i / (S.n - 1),
-        y = lerp(S.bare, H, S.tier ? Math.floor(f * 6) / 6 : f),
+        y = lerp(S.bare, H, S.tier ? Math.floor(f * 5.99) / 5 : f),
         a = i * 2.399 + r() * 0.5,
         o = at(y),
         e = S.rise * (0.6 + r() * 0.7);
-      let L = S.len * (S.top ? 1 - f * 0.72 : 0.62 + 0.5 * Math.sin(f * 3)) * (0.75 + r() * 0.45);
+      let L =
+        S.len *
+        (S.tier ? 0.6 + 0.45 * Math.sin(0.7 + f * 2.3) : S.top ? 1 - f * 0.72 : 0.62 + 0.5 * Math.sin(f * 3)) *
+        (0.75 + r() * 0.45);
       const pt = (t) =>
         new V(
           o.x + Math.cos(a) * L * t,
@@ -390,15 +214,20 @@ export function tree(k, q) {
       const m = Math.round(q * (S.top ? 6 : 8) * (k === 3 ? 0.8 : S.leaf || 1)),
         tufts = m > 9 ? 3 : 2;
       for (let j = 0; j < m; j++) {
-        const s = (S.card * (0.85 + r() * 0.5)) / Math.sqrt(q);
-        put(pt(1 - ((j % tufts) + r() * 0.5) * (S.top ? 0.4 : 0.27)).addScaledVector(rv(), s * 0.8 * r()), s);
+        const s = (S.card * (0.85 + r() * 0.5)) / Math.sqrt(q),
+          c = pt(1 - (j % tufts) * (S.top ? 0.4 : 0.27));
+        put(new V().copy(c).addScaledVector(rv(), S.card * (0.5 + 0.9 * r())), s, c.setY(c.y - S.card * 0.4));
       }
     }
     for (let i = 0; i < (S.top ? 9 : 14) * q; i++) {
       const a = r() * TAU,
         d = Math.sqrt(r()) * S.rx * (S.top ? 0.45 : 0.62),
         y = S.top ? lerp(H, 1, r()) - 0.02 : cy + (1 - cy) * Math.sqrt(1 - (d / S.rx) ** 2) * (0.7 + r() * 0.2);
-      put(new V(Math.cos(a) * d, y, Math.sin(a) * d), (S.card * (0.8 + r() * 0.4)) / Math.sqrt(q));
+      put(
+        new V(Math.cos(a) * d, y, Math.sin(a) * d),
+        (S.card * (0.8 + r() * 0.4)) / Math.sqrt(q),
+        new V(Math.cos(a) * d * 0.8, y - S.card, Math.sin(a) * d * 0.8),
+      );
     }
   } else if (k === 2) {
     const at = (t) => new V(t * t * 0.05, t * 0.82, 0);

@@ -17,25 +17,29 @@ float isF(ivec2 c,int L){ float k=floor(kAt(c,L)/10.); return k==1.?1.:k==2.?.62
 float canopy(ivec2 c,int L){ float k=isF(c,L); if(k<.1) return 0.; float n=min(min(isF(c+ivec2(1,0),L),isF(c-ivec2(1,0),L)),min(isF(c+ivec2(0,1),L),isF(c-ivec2(0,1),L))); if(n<.1) return 0.; float w=(isF(c+ivec2(3,0),L)+isF(c-ivec2(3,0),L)+isF(c+ivec2(0,3),L)+isF(c-ivec2(0,3),L)+isF(c+ivec2(6,5),L)+isF(c-ivec2(6,5),L)+isF(c+ivec2(-5,6),L)+isF(c-ivec2(-5,6),L))/8.; return k*smoothstep(.55,1.,w)*(16.+7.*hsh(vec2(c)*1.7+3.)); /* the wood rises over a hundred metres, a small grove not at all: no pyramids */ }
 // field mosaic: 0 stubble, 1 mustard in flower, 2 young wheat, 3 ploughed
 vec3 parcel(vec2 p,vec3 sat){ vec2 w=p+vec2(vno(p*.012),vno(p*.012+9.))*22.; float s=step(.5,hsh(floor(w/260.))); w=s>.5?w:w.yx; vec2 g=vec2(46.,27.),c=floor(w/g),f=abs(fract(w/g)-.5)*g; float e=min(g.x*.5-f.x,g.y*.5-f.y),r=hsh(c+7.); float green=smoothstep(.92,1.3,sat.g/max(sat.r,.02)); float k=r<green*.52?1.:r<green?2.:r<green+(1.-green)*.72?0.:3.; return vec3(k,e,hsh(c+31.)); }`;
-export function matArray(size, defs) {
-  // one texture holding every ground material, height in alpha
-  let d = new Uint8Array(size * size * 4 * defs.length);
-  defs.forEach((f, k) => {
-    const c = document.createElement("canvas");
-    c.width = c.height = size;
-    const g = c.getContext("2d", { willReadFrequently: true });
-    g.scale(size / 512, size / 512);
-    f(g, rngOf(k * 91 + 5));
-    const q = g.getImageData(0, 0, size, size).data,
-      o = k * size * size * 4;
-    for (let i = 0; i < size * size * 4; i += 4) {
-      d[o + i] = q[i];
-      d[o + i + 1] = q[i + 1];
-      d[o + i + 2] = q[i + 2];
-      d[o + i + 3] = clamp((q[i] * 0.3 + q[i + 1] * 0.5 + q[i + 2] * 0.2) * 1.1, 0, 255);
-    }
-  });
-  const t = new THREE.DataArrayTexture(d, size, size, defs.length);
+const KINDS = 9; // meadow, tall grass, soil, leaf litter, cobbles, sand, stubble, crop, rock (scripts/nature/model_nature.py)
+/** The nine grounds as one texture, the height in the alpha channel. In the picture they stand under one another, colour left and height right. */
+function grounds(picture, size) {
+  const c = document.createElement("canvas");
+  c.width = size * 2;
+  c.height = size;
+  const g = c.getContext("2d", { willReadFrequently: true }),
+    d = new Uint8Array(size * size * 4 * KINDS);
+  g.imageSmoothingQuality = "high";
+  for (let k = 0, o = 0; k < KINDS; k++) {
+    const h = picture.height / KINDS;
+    g.drawImage(picture, 0, k * h, h * 2, h, 0, 0, size * 2, size);
+    const q = g.getImageData(0, 0, size * 2, size).data;
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++, o += 4) {
+        const i = (y * size * 2 + x) * 4;
+        d[o] = q[i];
+        d[o + 1] = q[i + 1];
+        d[o + 2] = q[i + 2];
+        d[o + 3] = q[i + size * 4];
+      }
+  }
+  const t = new THREE.DataArrayTexture(d, size, size, KINDS);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.generateMipmaps = true;
@@ -44,222 +48,11 @@ export function matArray(size, defs) {
   t.anisotropy = 4;
   t.needsUpdate = true;
   t.onUpdate = () => {
-    d = null;
     t.image.data = null;
     t.source.dataReady = false;
   };
   return t;
 }
-const wrap = (g, x, y, s, f) => {
-  for (const a of x < s ? [0, 512] : x > 512 - s ? [0, -512] : [0])
-    for (const b of y < s ? [0, 512] : y > 512 - s ? [0, -512] : [0]) {
-      g.save();
-      g.translate(x + a, y + b);
-      f();
-      g.restore();
-    }
-};
-const fill = (g, c) => {
-    g.fillStyle = c;
-    g.fillRect(0, 0, 512, 512);
-  },
-  rgb = (r, v, a, b, c, o = 1) =>
-    `rgba(${(a + (r() - 0.5) * v) | 0},${(b + (r() - 0.5) * v) | 0},${(c + (r() - 0.5) * v) | 0},${o})`;
-const blades =
-  (r, n, len, cols, w = 1.6) =>
-  (g) => {
-    for (let i = 0; i < n; i++) {
-      const x = r() * 512,
-        y = r() * 512,
-        a = r() * TAU,
-        l = len * (0.5 + r()),
-        c = cols[(r() * cols.length) | 0];
-      wrap(g, x, y, len * 1.6, () => {
-        g.strokeStyle = rgb(r, 26, ...c, 0.9);
-        g.lineWidth = w * (0.6 + r() * 0.8);
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.quadraticCurveTo(
-          Math.cos(a) * l * 0.5 + r() * 4,
-          Math.sin(a) * l * 0.5,
-          Math.cos(a + 0.4) * l,
-          Math.sin(a + 0.4) * l,
-        );
-        g.stroke();
-      });
-    }
-  };
-const stones = (g, r, n, a, b, cols) => {
-  for (let i = 0; i < n; i++) {
-    const s = a + r() ** 3 * (b - a),
-      x = r() * 512,
-      y = r() * 512,
-      t = r() * TAU,
-      c = cols[(r() * cols.length) | 0],
-      f = 0.65 + r() * 0.35;
-    wrap(g, x, y, b * 1.4, () => {
-      g.rotate(t);
-      g.fillStyle = "rgba(20,18,15,.45)";
-      g.beginPath();
-      g.ellipse(s * 0.1, s * 0.18, s * 1.06, s * f * 1.08, 0, 0, 7);
-      g.fill();
-      const q = g.createRadialGradient(-s * 0.3, -s * 0.3, s * 0.1, 0, 0, s * 1.1);
-      q.addColorStop(0, rgb(r, 20, ...c.map((v) => v * 1.18)));
-      q.addColorStop(1, rgb(r, 20, ...c.map((v) => v * 0.72)));
-      g.fillStyle = q;
-      g.beginPath();
-      g.ellipse(0, 0, s, s * f, 0, 0, 7);
-      g.fill();
-    });
-  }
-};
-export const GROUND = [
-  (g, r) => {
-    fill(g, "#4c7432");
-    stones(g, r, 360, 2, 10, [
-      [84, 108, 52],
-      [68, 96, 44],
-    ]);
-    blades(r, 5600, 20, [
-      [86, 136, 52],
-      [112, 152, 64],
-      [64, 112, 38],
-      [126, 160, 74],
-    ])(g);
-  }, // lush Chitwan meadow grass
-  (g, r) => {
-    fill(g, "#6b7d42");
-    blades(
-      r,
-      6200,
-      44,
-      [
-        [136, 148, 76],
-        [108, 128, 60],
-        [156, 162, 92],
-        [86, 104, 48],
-      ],
-      2,
-    )(g);
-  }, // subtropical tall grass
-  (g, r) => {
-    fill(g, "#94806a");
-    for (let i = 0; i < 1500; i++)
-      wrap(g, r() * 512, r() * 512, 40, () => {
-        g.fillStyle = rgb(r, 40, 146, 124, 100, 0.16);
-        g.beginPath();
-        g.ellipse(0, 0, 6 + r() * 30, 4 + r() * 18, r() * 3, 0, 7);
-        g.fill();
-      });
-    stones(g, r, 1300, 0.8, 5, [
-      [158, 138, 114],
-      [122, 104, 86],
-      [176, 160, 136],
-    ]);
-  }, // bare soil
-  (g, r) => {
-    fill(g, "#544531");
-    for (let i = 0; i < 5600; i++) {
-      const c = [
-          [140, 104, 62],
-          [112, 80, 48],
-          [166, 128, 80],
-          [96, 88, 50],
-          [128, 74, 40],
-        ][(r() * 5) | 0],
-        x = r() * 512,
-        y = r() * 512,
-        a = r() * TAU,
-        l = 5 + r() * 8;
-      wrap(g, x, y, 26, () => {
-        g.rotate(a);
-        g.fillStyle = "rgba(20,14,8,.4)";
-        g.beginPath();
-        g.ellipse(2, 3, l, l * 0.42, 0, 0, 7);
-        g.fill();
-        g.fillStyle = rgb(r, 26, ...c);
-        g.beginPath();
-        g.ellipse(0, 0, l, l * 0.42, 0, 0, 7);
-        g.fill();
-        g.strokeStyle = "rgba(50,34,18,.5)";
-        g.lineWidth = 0.8;
-        g.beginPath();
-        g.moveTo(-l, 0);
-        g.lineTo(l, 0);
-        g.stroke();
-      });
-    }
-  }, // sal leaf litter
-  (g, r) => {
-    fill(g, "#8d8a80");
-    stones(g, r, 3400, 3, 21, [
-      [168, 165, 155],
-      [130, 130, 126],
-      [188, 180, 164],
-      [108, 112, 114],
-      [150, 134, 116],
-    ]);
-  }, // river cobbles
-  (g, r) => {
-    fill(g, "#c0b399");
-    for (let y = -20; y < 540; y += 9) {
-      g.strokeStyle = `rgba(120,104,78,${0.1 + r() * 0.12})`;
-      g.lineWidth = 3 + r() * 3;
-      g.beginPath();
-      for (let x = -10; x < 530; x += 16) g.lineTo(x, y + Math.sin((x / 512) * TAU * 3 + y * 0.05) * 5);
-      g.stroke();
-    }
-    stones(g, r, 1600, 0.5, 1.8, [
-      [206, 194, 168],
-      [150, 136, 112],
-    ]);
-  }, // sand
-  (g, r) => {
-    fill(g, "#9b8a63");
-    for (let y = 8; y < 512; y += 16)
-      for (let x = 6; x < 512; x += 12)
-        wrap(g, x + r() * 5, y + r() * 4, 9, () => {
-          for (let k = 0; k < 7; k++) {
-            g.strokeStyle = rgb(r, 40, 196, 172, 112);
-            g.lineWidth = 1.3;
-            g.beginPath();
-            g.moveTo(0, 0);
-            g.lineTo((r() - 0.5) * 9, (r() - 0.5) * 9);
-            g.stroke();
-          }
-        });
-    blades(r, 1300, 16, [
-      [190, 168, 110],
-      [150, 130, 86],
-    ])(g);
-  }, // rice stubble in rows
-  (g, r) => {
-    fill(g, "#3d6b26");
-    blades(
-      r,
-      7000,
-      12,
-      [
-        [82, 136, 42],
-        [58, 112, 30],
-        [108, 156, 54],
-      ],
-      2.6,
-    )(g);
-  }, // lush green crop / paddy
-  (g, r) => {
-    fill(g, "#7d766a");
-    stones(g, r, 420, 12, 58, [
-      [136, 128, 116],
-      [112, 104, 94],
-      [150, 140, 122],
-    ]);
-    stones(g, r, 1200, 1, 6, [
-      [126, 116, 98],
-      [96, 98, 72],
-    ]);
-  },
-]; // rock slope
 
 const lay = (mesh, x, z, s, lx, lz, L) => {
     const { iO, iL } = mesh.geometry.attributes;
@@ -298,7 +91,7 @@ export class Terrain {
     this.tH = arr(S);
     this.tL = arr(129);
     this.tC = arr(this.cs, 1, 1);
-    this.mats = matArray(Q.mat || 512, GROUND);
+    this.mats = grounds(view.assets.ground, Q.mat || 512);
     this.u = {
       tH: { value: this.tH },
       tL: { value: this.tL },
@@ -483,16 +276,41 @@ vec3 objectNormal=normalize(vec3(HC(ivec2(-sp,0))-HC(ivec2(sp,0)),32.*float(sp),
           `#include <common>\nvarying vec2 vL; varying vec3 vWp; flat varying int vLay; varying float vCan; uniform sampler2DArray tM; uniform sampler2D tP; uniform vec4 uP; ${TER}
 ${WET}
 float gS=0.,gH,gPud=0.,gWet=0.; vec3 matl(float k,vec2 p,vec2 dx,vec2 dy,out float h){ float s=k==4.?.53:k==1.||k==0.?.4375:k==8.?.125:.25; vec4 a=textureGrad(tM,vec3(p*s,k),dx*s,dy*s),b=textureGrad(tM,vec3(p.yx*s*.21+.3,k),dx.yx*s*.21,dy.yx*s*.21); h=a.a; float w=k==4.?.16:.45; return a.rgb*(1.-w+w*b.rgb/max(textureLod(tM,vec3(.5,.5,k),8.).rgb,.02)); }
-float matOf(float c,float n){ return c==0.?(n>.78?2.:0.):c==1.?3.:c==2.?(n>.5?3.:0.):c==3.?1.:c==5.?(n>.64?2.:0.):c==6.?(n>.42?4.:5.):c==7.?4.:c==8.?0.:c==9.?0.:c==10.?8.:0.; }`,
+float lie[9]; // how much of every ground lies here
+void lay(int a,int b,float m,float w){ lie[a]+=w*(1.-m); lie[b]+=w*m; }
+void lies(float c,float n,float lawn,vec3 field,float w){
+ if(c==0.) lay(0,2,smoothstep(.62,.86,n),w);
+ else if(c==1.) lay(3,0,smoothstep(.6,.85,n)*.6,w);
+ else if(c==2.) lay(0,3,smoothstep(.36,.62,n),w);
+ else if(c==3.){ lay(1,1,0.,w*(1.-lawn)); lay(0,2,smoothstep(.55,.8,n),w*lawn); }
+ else if(c==4.){ int k=field.x<.5?6:field.x<2.5?7:2; lay(0,k,smoothstep(.4,1.1,field.y-vno(vL*.7)*.5),w); }
+ else if(c==5.) lay(0,2,smoothstep(.44,.74,n),w);
+ else if(c==6.) lay(5,4,smoothstep(.32,.54,n),w);
+ else if(c==7.) lay(4,4,0.,w);
+ else if(c==10.) lay(8,8,0.,w);
+ else lay(0,0,0.,w); }`,
         )
         .replace(
           "#include <map_fragment>",
           `vec3 sat=texture(tC,vec3(vL/8192.,float(vLay))).rgb; vec2 gx=dFdx(vL),gy=dFdy(vL); float dd=length(vViewPosition); vec4 pw=vec4(0.,0.,.5,0.); vec2 pu=(vWp.xz-uP.xy)/uP.z; if(max(abs(pu.x),abs(pu.y))<.5) pw=texture(tP,pu+.5); float pe=smoothstep(.5,.42,max(abs(pu.x),abs(pu.y))); if(pw.r>.5&&pe>.5) discard;
 vec3 alb=sat*mix(1.,.8,vCan); gH=0.; float nk=1.-smoothstep(170.,460.,dd);
-if(nk>0.&&vCan<.5){ vec2 j=vec2(vno(vL*.11),vno(vL*.11+40.))-.5; j=j*20.+(vec2(vno(vL*.9),vno(vL*.9+7.))-.5)*4.; ivec2 ci=ivec2((vL+j)/16.+.5); float c=floor(kAt(ci,vLay)/10.),n=vno(vL*.23)*.65+vno(vL*1.3)*.35,k,h1=0.; vec3 dc;
- float lawn=c==3.?1.-smoothstep(.40,.52,vno(vL*.022+20.)):0.; if(c==4.){ vec3 q=parcel(vL,sat); k=q.y<.7+vno(vL*.7)*.5?0.:q.x<.5?6.:q.x<2.5?7.:2.; dc=matl(k,vL,gx,gy,h1); if(k==7.&&q.x<1.5) dc=mix(dc,vec3(.62,.5,.03),.5*smoothstep(20.,120.,dd)); if(k==2.){ float fr=sin(vL.x*5.2); dc*=.72+.2*fr; h1+=fr*.3; } }
- else { k=matOf(c,n); if(lawn>.5) k=n>.66?2.:0.; dc=matl(k,vL,gx,gy,h1); float k2=c==0.||c==5.?(k==0.?2.:0.):c==6.?(k==4.?5.:4.):c==1.?0.:-1.; if(k2>=0.){ float e=c==1.?smoothstep(.62,.8,n)*.6:1.-smoothstep(.0,.12,abs(n-(c==0.?.62:c==5.?.48:.42))); float h2; if(e>.01) dc=mix(dc,matl(k2,vL,gx,gy,h2),e*.5); } dc=mix(dc,dc*vec3(.86,1.14,.72),lawn*.8); }
- vec3 av=textureLod(tM,vec3(.5,.5,k),8.).rgb; float tw=c==1.||c==2.?.12:c==4.?.35:c==3.?.45:.6; { vec3 q=clamp(sat*1.12/max(av,.03),.35,2.2); float ql=dot(q,vec3(.3,.5,.2)); dc*=mix(vec3(1.),mix(vec3(ql),q,.3),tw); } /* brightness from the satellite, only a hint of its colour noise */ gS=k==2.?1.:k==0.?.45:0.; float rd=pw.g*pe; dc=mix(dc,matl(2.,vL,gx,gy,h1),clamp(rd*.8,0.,.8)); dc*=mix(1.,.55+pw.b*.95,pe*(1.-step(pw.b,.02))); if(k==2.||k==0.){ float pm=smoothstep(.38,.7,vno(vL*.31+60.)*.6+vno(vL*1.1+5.)*.4); dc=mix(av*(.86+.28*vno(vL*2.3))*mix(vec3(1.),dc/max(dc,vec3(.02)),1.),dc,mix(1.,mix(.22,.9,pm),1.-smoothstep(14.,60.,dd)*.4)); h1*=pm; } if(c==1.||c==2.){ float sh=smoothstep(.36,.66,vno(vL*.33+uClk*.05)*.55+vno(vL*1.25-uClk*.09)*.3+vno(vL*3.7)*.15); dc*=mix(.46,1.12,sh); } alb=mix(alb,dc,nk); gH=h1*nk*(1.-smoothstep(12.,60.,dd)); }
+if(nk>0.&&vCan<.5){
+ vec2 j=vec2(vno(vL*.11),vno(vL*.11+40.))-.5; j=j*20.+(vec2(vno(vL*.9),vno(vL*.9+7.))-.5)*4.;
+ vec2 at=(vL+j)/16.,f=smoothstep(.2,.8,fract(at)); ivec2 ci=ivec2(at);
+ float n=vno(vL*.23)*.65+vno(vL*1.3)*.35,lawn=1.-smoothstep(.40,.52,vno(vL*.022+20.)),wood=0.,crop=0.; vec3 field=vec3(-1.);
+ for(int i=0;i<9;i++) lie[i]=0.;
+ for(int i=0;i<4;i++){ ivec2 o=ivec2(i&1,i>>1); float c=floor(kAt(ci+o,vLay)/10.),w=(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y); if(c==4.){ if(field.x<0.) field=parcel(vL,sat); crop+=w; } if(c==1.||c==2.) wood+=w; lies(c,n,lawn,field,w); }
+ lie[2]+=smoothstep(.1,.9,pw.g*pe)*1.5;
+ // the two that there is most of meet: whichever stands higher at a point covers the other, so blades lie over soil and sand between stones
+ int k1=0,k2=0; float w1=-1.,w2=-1.; for(int i=0;i<9;i++){ float w=lie[i]; if(w>w1){ w2=w1; k2=k1; w1=w; k1=i; } else if(w>w2){ w2=w; k2=i; } }
+ float h1,h2=0.,m=0.; vec3 dc=matl(float(k1),vL,gx,gy,h1),av=textureLod(tM,vec3(.5,.5,k1),9.).rgb; gS=k1==2?1.:k1==0?.45:0.;
+ if(w2>.04){ vec3 d2=matl(float(k2),vL,gx,gy,h2); m=smoothstep(-.22,.22,(w2-w1)/(w1+w2)+(h2-h1)*.8); dc=mix(dc,d2,m); av=mix(av,textureLod(tM,vec3(.5,.5,k2),9.).rgb,m); gS=mix(gS,k2==2?1.:k2==0?.45:0.,m); h1=mix(h1,h2,m); }
+ if(crop>0.&&field.x>2.5){ float fr=sin(vL.x*5.2); dc*=mix(1.,.76+.2*fr,crop); h1+=fr*.3*crop; } // the furrows of the plough
+ if(crop>0.&&field.x>.5&&field.x<1.5) dc=mix(dc,vec3(.62,.5,.03),.5*crop*smoothstep(20.,120.,dd)); // mustard in flower, from afar
+ { float ql=dot(clamp(sat*1.12/max(av,.03),.35,2.2),vec3(.3,.5,.2)); dc*=mix(1.,ql,.6-.48*wood-.25*crop); } // brightness from the satellite
+ dc*=mix(1.,.55+pw.b*.95,pe*(1.-step(pw.b,.02)));
+ if(wood>0.) dc*=mix(1.,mix(.46,1.12,smoothstep(.36,.66,vno(vL*.33+uClk*.05)*.55+vno(vL*1.25-uClk*.09)*.3+vno(vL*3.7)*.15)),wood);
+ alb=mix(alb,dc,nk); gH=h1*nk*(1.-smoothstep(12.,60.,dd)); }
 alb*=mix(1.,.86+.28*vno(vL*.02),.8); if(uWet>.01){ float nr=1.-smoothstep(35.,75.,dd); gWet=uWet; if(nr>0.&&gS>.1) gPud=pudOf(vWp.xz,-.055+.05*(gS-.45))*nr*smoothstep(.2,.6,gS); alb*=mix(1.,.62,gWet*(.5+.5*gS)); alb=mix(alb,alb*vec3(.7,.62,.52),gPud); gH*=(1.-gPud)*(1.-.75*gWet); } diffuseColor.rgb=alb;`,
         );
       s.fragmentShader = s.fragmentShader.replace(
@@ -510,7 +328,7 @@ alb*=mix(1.,.86+.28*vno(vL*.02),.8); if(uWet>.01){ float nr=1.-smoothstep(35.,75
             "{ vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec2 hh=vec2(dFdx(gH),dFdy(gH))*.05; vec3 gr=sign(dt)*(hh.x*r1+hh.y*r2); normal=normalize(abs(dt)*normal-gr); }",
           );
     };
-    m.customProgramCacheKey = () => "ter3" + !!pbr;
+    m.customProgramCacheKey = () => "ter4" + !!pbr;
     return dry(m);
   }
   waterMat(pbr) {

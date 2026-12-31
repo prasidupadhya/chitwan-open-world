@@ -59,13 +59,18 @@ export async function load(bar) {
       .catch(no("voices"))
       .then(() => bar.done("voices"));
   let files = 0;
-  const step = (v) => (bar.reach("map", ++files / 14), v); // six files, and picture and streets of the four squares of the town
+  const step = (v) => (bar.reach("map", ++files / 17), v); // nine files, and picture and streets of the four squares of the town
   // BLOCKED as KTX2: materials.webp is drawn into canvases, which mix it with paint, signs and dirt (materials.js). A canvas
   // cannot read a compressed picture. What comes out is held to the size that the graphics setting allows (fitted).
   const mats = new THREE.ImageLoader()
       .loadAsync(FILE("textures/materials.webp"))
       .catch(() => null)
       .then(step),
+    nature = Promise.all(
+      ["ground", "leaves", "grass"].map((name) =>
+        retry(() => new THREE.ImageLoader().loadAsync(FILE(`textures/nature/${name}.webp`))).then(step),
+      ),
+    ),
     sky = retry(() => bin("textures/sky.bin")).then(step);
   const [W, F, map, places] = await Promise.all([
     J("map/main.json").then(step),
@@ -93,5 +98,6 @@ export async function load(bar) {
   );
   w.places = places.map(([name, kind, x, z, nepali]) => ({ name, kind, x, z, nepali }));
   await Promise.all([folk, vehicles]);
-  return { w, assets: { map, mats: await mats }, heard: Promise.all([sounds, voices]) };
+  const [ground, leaves, grass] = await nature;
+  return { w, assets: { map, mats: await mats, ground, leaves, grass }, heard: Promise.all([sounds, voices]) };
 }

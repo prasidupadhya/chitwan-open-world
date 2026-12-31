@@ -74,6 +74,7 @@ export const LEVELS = {
     peds: 8,
     sat: 512,
     mat: 256,
+    cut: 128, // points across one picture of leaves
     cell: 160,
     paint: 512,
     tex: 256,
@@ -97,6 +98,7 @@ export const LEVELS = {
     peds: 12,
     sat: 768,
     mat: 512,
+    cut: 256, // points across one picture of leaves
     cell: 192,
     paint: 512,
     tex: 512,
@@ -123,6 +125,7 @@ export const LEVELS = {
     peds: 20,
     sat: 768,
     mat: 512,
+    cut: 256, // points across one picture of leaves
     cell: 224,
     paint: 768,
     tex: 1024,
@@ -147,6 +150,7 @@ export const LEVELS = {
     peds: 26,
     sat: 1024,
     mat: 512,
+    cut: 512, // points across one picture of leaves
     cell: 256,
     paint: 1024,
     tex: 1024,
@@ -171,6 +175,7 @@ export const LEVELS = {
     peds: 32,
     sat: 1024,
     mat: 512,
+    cut: 512, // points across one picture of leaves
     cell: 256,
     paint: 1024,
     tex: 1024,
