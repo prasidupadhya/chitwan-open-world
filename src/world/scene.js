@@ -6,7 +6,7 @@ import { FILE } from "../engine/assets.js";
 import { underway } from "../engine/loading.js";
 import { picture } from "../engine/pictures.js";
 import { wetU } from "../render/filmLook.js";
-import { release } from "../render/release.js";
+import { freeShape, release } from "../render/release.js";
 import { clock, look, night, power } from "../render/sharedUniforms.js";
 import { simpler } from "../vehicles/carBodies.js";
 import { DrawnFloors } from "./drawnFloors.js";
@@ -409,6 +409,7 @@ export class Scene3D {
               if (
                 !o.isMesh ||
                 o.userData.whole ||
+                g.userData.shared || // an animal: the graphics chip may have the only copy
                 !g.attributes.normal ||
                 (g.index || g.attributes.position).count * (o.isInstancedMesh ? o.count : 1) < 9000
               )
@@ -424,7 +425,7 @@ export class Scene3D {
           this.scene.remove(p.o);
           p.off?.(p.o);
           p.o.traverse((o) => {
-            if (!p.keep) o.geometry?.dispose();
+            if (!p.keep) freeShape(o.geometry);
             if (o.isInstancedMesh) o.dispose();
           });
           p.o = null;

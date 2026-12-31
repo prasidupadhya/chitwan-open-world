@@ -203,6 +203,23 @@ test("Every bug that was fixed stays fixed", async ({ game: { page: p, ok } }) =
     (routes) => routes.every(([name, point]) => name === "Sauraha" && point?.[0] === 6477 && point[1] === 12404),
   );
   await T(
+    "elephants keep their shape after you leave a place with an elephant statue",
+    async () => {
+      const statues = VIEW.props.find((q) => q.x === 6507 && q.z === 11953); // Hatti Chowk
+      await tp(statues.x + 12, statues.z);
+      for (let i = 0; i < 200 && !statues.o; i++) await live(5);
+      const elephant = G.addAnimal("elephant", statues.x + 14, statues.z, { fix: 1 }).m.userData.mesh.geometry;
+      let shown = 0,
+        lost = 0;
+      statues.o?.traverse((o) => (shown += o.geometry === elephant));
+      elephant.addEventListener("dispose", () => lost++);
+      await tp(-470, -900);
+      for (let i = 0; i < 100 && statues.o; i++) await live(5);
+      return { shown, gone: !statues.o, lost };
+    },
+    (x) => x.shown > 0 && x.gone && !x.lost,
+  );
+  await T(
     "no errors on the page",
     async () => err,
     (x) => !x.length,

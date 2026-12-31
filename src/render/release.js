@@ -6,6 +6,9 @@ export const shared = (thing) => {
   return thing;
 };
 
+/** Gives one shape back, unless more than one owner uses it. */
+export const freeShape = (geometry) => geometry && !geometry.userData.shared && geometry.dispose();
+
 /** `things`: any mix of objects, materials, textures, geometries, render targets, uniforms and lists of them. */
 export function release(things) {
   const done = new Set();
