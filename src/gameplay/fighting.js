@@ -341,7 +341,7 @@ export const Fighting = {
       down = o.sleep > 0,
       slap = this.how === "fist" && by === "player",
       fist = slap && !o.s ? punched(o) : null,
-      collapses = this.how === "blade" && !o.s && !o.thief && !dies && o.hp <= COLLAPSES_AT;
+      collapses = !o.s && !o.thief && !dies && o.hp <= (COLLAPSES_AT[this.how] || 0);
     this.hitY = 0;
     o.kx = (dx / l) * push;
     o.kz = (dz / l) * push;

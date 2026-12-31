@@ -395,7 +395,7 @@ export const Guns = {
         e.mad = 0;
         this.ui.toast(`${e.s.n[0].toUpperCase() + e.s.n.slice(1)} is dazed. Climb on with E!`);
       } else if (!e.s) {
-        e.sleep = 12;
+        e.sleep = 600; // a dose for a rhino: this person sleeps until long after you have left
         if (e.cop) this.wanted(1);
       }
       this.pip(zone);

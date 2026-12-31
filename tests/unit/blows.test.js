@@ -1,13 +1,13 @@
 // How much a person can take.
 import { expect, test } from "vitest";
-import { bladeDamage, bulletDamage, fistDamage, punched } from "../../src/gameplay/blows.js";
+import { COLLAPSES_AT, bladeDamage, bulletDamage, fistDamage, punched } from "../../src/gameplay/blows.js";
 
 const hits = (health, damage) => Math.ceil(health / damage);
 
 test("a person dies of the second bullet, a police officer too, and of one in the head", () => {
   expect(hits(60, bulletDamage("body"))).toBe(2);
   expect(hits(90, bulletDamage("body"))).toBe(2);
-  expect(hits(60, bulletDamage("leg"))).toBe(3);
+  expect(90 - 2 * bulletDamage("leg")).toBeLessThan(COLLAPSES_AT.gun); // nor do they stand up again after two in the leg
   expect(hits(60, bulletDamage("head"))).toBe(1);
 });
 

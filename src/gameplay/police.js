@@ -157,7 +157,7 @@ export const Police = {
     let sv = 0;
     for (const v of this.vehicles)
       if (v.m.userData.siren) {
-        const on = (v.drv === "police" && s > 0) || v === this.patrol.van,
+        const on = v.drv === "police" && s > 0,
           k = Math.sin(this.t * 14) > 0;
         v.m.userData.siren[0].material.color.setHex(on && k ? 0xff3030 : 0x400808);
         v.m.userData.siren[1].material.color.setHex(on && !k ? 0x4080ff : 0x081040);
@@ -183,7 +183,11 @@ export const Police = {
         if (this.stars() !== s) this.ui.stars(this.stars());
       }
       this.pt = (this.pt || 0) - dt;
-      if (V.length + (this.cops.filter((c) => !c.dead).length >> 1) < Math.min(s, 4) && p.seen < 12 && this.pt <= 0) {
+      if (
+        V.length + (this.cops.filter((c) => !c.dead && !(c.sleep > 0)).length >> 1) < Math.min(s, 4) &&
+        p.seen < 12 &&
+        this.pt <= 0
+      ) {
         this.pt = 3.5;
         const q = this.spot(70, 160, 3);
         if (q) {

@@ -112,27 +112,48 @@ test("The traffic police stop reckless drivers and ask why", async ({ game: { pa
     (x) => (!x[0] || x[1] === "wrong") && x[2] === "crash",
   );
   await T(
-    "nobody near: a van comes after you, and an officer gets out and walks to your window",
+    "nobody near, or no highway: nobody minds, however fast",
     async () => {
-      let van, stop;
-      for (let i = 0; i < 3 && !G.talk.L; i++) {
-        // when the van finds no way to you, the fine comes by phone: then once more
-        await road(false);
-        drive(110, 20);
-        van = !!G.patrol.van;
-        stop = !!G.patrol.stop;
-        sim(60, () => G.talk.L);
-      }
-      const o = G.talk.o;
-      return [
-        stop,
-        van && G.patrol.van && Math.round(G.dist(G.patrol.van)),
-        !!o?.cop,
-        o && Math.round(G.dist(o) * 10) / 10,
-        G.stars(),
-      ];
+      await road(false);
+      drive(110, 20);
+      const alone = !!G.patrol.stop;
+      const v = await road(true);
+      const o = G.peds.find((q) => q.cop);
+      const side = G.w.roads.find(
+        (r) => r.kind === 3 && r.len > 60 && (G.w.nearestRoad(r.mx, r.mz, 0)?.d ?? 99) > 40 && G.w.ready(r.mx, r.mz),
+      );
+      Object.assign(v, { x: side.mx, z: side.mz });
+      Object.assign(o, { x: side.mx + 5, z: side.mz });
+      Object.assign(G.p, { x: side.mx, z: side.mz });
+      drive(110, 20);
+      return [alone, !!G.patrol.stop, G.patrol.over, G.stars()];
     },
-    (x) => x[0] && x[1] && x[2] && x[3] < 3 && x[4] === 0,
+    (x) => !x[0] && !x[1] && !x[2] && x[3] === 0,
+  );
+  await T(
+    "drive on: the fine comes by phone, no police car and no star",
+    async () => {
+      const v = await road(true);
+      drive(100, 5);
+      const money = G.p.money;
+      for (let i = 0; i < 500 && G.patrol.stop; i++) {
+        G.p.sp = 20;
+        G.patrol.pull(1 / 30);
+      }
+      return [money - G.p.money, G.stars(), !!G.patrol.stop, G.vehicles.filter((q) => q.k === "police").length];
+    },
+    (x) => x[0] > 0 && x[1] === 0 && !x[2] && x[3] === 0,
+  );
+  await T(
+    "stop beside the officer",
+    async () => {
+      await road(true);
+      drive(100, 5);
+      sim(60, () => G.talk.L);
+      const o = G.talk.o;
+      return [!!o?.cop, o && Math.round(G.dist(o) * 10) / 10];
+    },
+    (x) => x[0] && x[1] < 3,
   );
   await T(
     "drive off instead: one star",
@@ -143,17 +164,51 @@ test("The traffic police stop reckless drivers and ask why", async ({ game: { pa
     (x) => x[0] === 1 && !x[1],
   );
   await T(
-    "officers stand at the junctions by day",
+    "officers stand at the main junctions by day, and direct the traffic",
     async () => {
       delete G.patrol.staff;
       delete G.populate;
       G.p.heat = 0;
       G.time = 11;
-      await tp(-60, -400);
-      G.camYaw += Math.PI;
-      sim(3);
-      return G.peds.filter((o) => o.cop && o.post).length;
+      const out = [];
+      for (const { name, x, z } of G.patrol.posts) {
+        await tp(x + 25, z + 25);
+        for (let i = 0; i < 4; i++) {
+          G.camYaw += Math.PI / 2;
+          sim(1.2);
+        }
+        const o = G.peds.find((o) => o.cop && o.post);
+        out.push([name, !!o, o && Math.round(G.w.nearestRoad(o.x, o.z, 0)?.d)]);
+      }
+      return out;
     },
-    (x) => x > 0,
+    (x) => x.length === 8 && x.every(([, there, d]) => there && d < 30),
+  );
+  await T(
+    "whoever is shot stays down: an officer dies of the second bullet, a dart lasts, and nobody takes over the place at once",
+    async () => {
+      const P = G.patrol.posts.find((q) => q.name === "Chaubiskothi");
+      await tp(P.x + 25, P.z + 25);
+      for (let i = 0; i < 4 && !P.o; i++) {
+        G.camYaw += Math.PI / 2;
+        sim(1.2);
+      }
+      G.p.god = 1;
+      const { o } = P;
+      const leg = G.patrol.officer(o.x + 3, o.z);
+      const dart = G.patrol.officer(o.x - 3, o.z);
+      const shot = (q, zone, g) =>
+        G.struck({ g, x: q.x, y: q.y + 1.2, z: q.z, vx: 1, vy: 0, vz: 1, s: 5, T: 0 }, q, zone);
+      const pistol = { v: 350, dmg: 62 };
+      for (const q of [o, leg]) for (let i = 0; i < 2; i++) shot(q, q === o ? "body" : "leg", pistol);
+      shot(dart, "body", { v: 78, dart: 1 });
+      const rose = new Set();
+      sim(60, () => {
+        G.p.heat = 0;
+        [o, leg, dart].forEach((q, i) => (q.up || q.m.userData.rag === null) && rose.add(i));
+      });
+      return [!!o.dead, !!leg.dead, dart.sleep > 0 || !!dart.dead, [...rose], P.o === o || !P.o];
+    },
+    (x) => x[0] && x[1] && x[2] && !x[3].length && x[4],
   );
 });

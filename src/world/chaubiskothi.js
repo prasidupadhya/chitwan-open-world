@@ -1,12 +1,10 @@
 // Chaubiskothi: the tower with the rhino heads, arches, fountain, railing and police booths.
 
 import * as THREE from "three";
-import { makeFolk } from "../people/bodies.js";
-import { posePerson } from "../people/poses.js";
 import { clock, night } from "../render/sharedUniforms.js";
 import { Build, V3, ball, box, canvas, clump, cyl, lit, shine, sign, spray, tube } from "./landmarkParts.js";
 import { CHOWK, signal } from "./landmarkSites.js";
-import { TAU, hyp, lerp, rngOf } from "./world.js";
+import { TAU, hyp, rngOf } from "./world.js";
 
 function rhinoHead(B, x, y, z, ry, s) {
   // the greater one-horned rhino: one horn, folds at the neck
@@ -647,13 +645,6 @@ export function chowk(view, w) {
   }
   B.done(G);
   w.addPost(X, Z, 7.9);
-  // the traffic policeman on the concrete ring
-  S.copAt = [380.4, 716.6];
-  S.cop = makeFolk("traffic");
-  S.cop.position.set(...at(...S.copAt));
-  S.cop.position.y += 0.17;
-  G.add(S.cop);
-  w.addPost(...S.copAt, 0.35);
   // Shanghai Plaza's long boards above the shops on the north-east corner
   const boards = (x, z, a, y, L) => {
     const [px, , pz] = at(x, z),
@@ -760,24 +751,6 @@ export function chowk(view, w) {
       S.sig[x].forEach((m, n) =>
         m.color.setHex(2 - n === on ? [0xff2a18, 0xffa51e, 0x28ff8a][n] : [0x300a08, 0x2e1c06, 0x08281a][n]),
       );
-    }
-    {
-      const m = S.cop,
-        t = clock.value,
-        c = view.cam.position,
-        near = hyp(c.x - S.copAt[0], c.z - S.copAt[1]) < 90;
-      m.visible = near;
-      if (near) {
-        posePerson(m, "idle", t, 0, { root: null });
-        const u = m.userData.B,
-          go = signal(0) === 0;
-        m.rotation.y = lerp(m.rotation.y, go ? Math.PI / 2 : 0, 0.05);
-        const w = Math.sin(t * 5) * 0.25;
-        u.aL.rotation.set(0, 0, 1.5);
-        u.fL.rotation.set(-0.06, 0, 0);
-        u.aR.rotation.set(-1.35, 0, -0.25);
-        u.fR.rotation.set(-1.2 - w, 0, 0);
-      }
     }
     sp.userData.u.uC.value.setRGB(hor.r * 0.8 + sun.r * 0.5, hor.g * 0.8 + sun.g * 0.5, hor.b * 0.85 + sun.b * 0.5);
   };

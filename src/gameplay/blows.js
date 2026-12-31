@@ -6,7 +6,7 @@ const PUNCH = 4,
 
 export const BLEEDS_AT = 5, // the punch that makes a nose bleed
   OUT_AT = 9, // the punch that knocks somebody out for a while
-  COLLAPSES_AT = 20, // with so little health left a cut brings somebody down for good
+  COLLAPSES_AT = { blade: 20, gun: 44 }, // with so little health left a cut or a bullet brings somebody down for good
   BLEEDS_FOR = 6; // seconds until they are dead
 
 export const fistDamage = (kick) => (kick ? KICK : PUNCH);

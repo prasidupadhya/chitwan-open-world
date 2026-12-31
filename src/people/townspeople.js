@@ -266,6 +266,7 @@ export const Townspeople = {
           0,
           sit ? { eat: T } : { talk: says && !me ? T : 0, listen: !says, root: d < 14 && standing(o) },
         );
+        if (s[3] === "traffic" && !me && !o.m.still) this.patrol.signal(o);
         continue;
       }
       if (o.fear > 0) {
