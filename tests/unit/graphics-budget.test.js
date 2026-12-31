@@ -43,6 +43,8 @@ test("A phone starts on Low, a fast one on Medium, nobody on High", () => {
   expect(firstLevel({ ...phone, gpu: "Adreno (TM) 740" })).toBe("medium");
   for (const gpu of ["Mali-G52", "Adreno (TM) 610", "Apple GPU", ""])
     expect(budgetOf(firstLevel({ ...phone, gpu }), true).preset, gpu).toBe("Low");
+  expect(firstLevel({ ...phone, gpu: "Apple GPU" })).toBe("low");
+  expect(firstLevel({ ...phone, gpu: "Mali-G52" })).toBe("eco");
   expect(firstLevel({ touch: false, side: 900, gpu: "Apple M2" })).toBe("medium");
   expect(firstLevel({ touch: false, side: 900, gpu: "Google SwiftShader" })).toBe("eco");
 });

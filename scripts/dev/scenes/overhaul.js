@@ -1,5 +1,5 @@
 // 10 fixed camera viewpoints for repeatable before-and-after visual comparisons across day, dusk/rain, night, downtown, elevated, vehicle, character, facade, and national park.
-import { detail, makeFolk } from "/src/people/bodies.js";
+import { makeFolk } from "/src/people/bodies.js";
 import { face } from "/src/people/face.js";
 import { posePerson } from "/src/people/poses.js";
 
@@ -91,7 +91,6 @@ export default async function overhaul({ grab, setting, settle, show, stand, vis
   setting(10.5, 0);
   await stand(hx + 30, hz, 0);
   const npc = makeFolk("r_fleece");
-  detail(npc, false);
   npc.position.set(hx + 30, G.w.home.y + 0.02, hz + 3);
   G.scene.add(npc);
   await new Promise((r) => setTimeout(r, 800));

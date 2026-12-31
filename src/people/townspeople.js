@@ -3,7 +3,7 @@
 import { audio } from "../audio/audio.js";
 import { LAZY } from "../gameplay/game.js";
 import { openLand } from "../gameplay/player.js";
-import { detail, retire } from "./bodies.js";
+import { retire } from "./bodies.js";
 import { TOWNSFOLK, makePed, makePerson } from "./cast.js";
 import { M as motion, gait } from "./motion.js";
 import { posePerson } from "./poses.js";
@@ -723,8 +723,6 @@ export const Townspeople = {
       for (const o of L) {
         const d = this.dist(o);
         o.m.userData.mesh.castShadow = d < (o.s?.mass > 0.9 ? 90 : 42);
-        if (!o.s) detail(o.m, d > 26);
       }
-    for (const v of this.vehicles) if (v.dm) detail(v.dm, this.dist(v) > 22);
   },
 };

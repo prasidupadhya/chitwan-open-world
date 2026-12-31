@@ -14,7 +14,9 @@ export const gpuTier = (name) => (SOFTWARE.test(name) || WEAK.test(name) ? 0 : S
 export function firstLevel({ touch, gpu, side }) {
   const tier = gpuTier(gpu);
   if (SOFTWARE.test(gpu)) return "eco";
-  if (touch) return tier === 2 ? "medium" : tier === 0 || side < 600 ? "eco" : "low";
+  if (touch && tier === 2) return "medium";
+  // an iPhone only says "Apple GPU": every one that can start the game is fast enough for Low
+  if (touch) return tier === 0 || (side < 600 && !/apple/i.test(gpu)) ? "eco" : "low";
   return tier === 0 || /mali|adreno/i.test(gpu) ? "low" : "medium";
 }
 

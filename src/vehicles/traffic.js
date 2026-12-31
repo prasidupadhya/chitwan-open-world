@@ -2,7 +2,7 @@
 
 import * as THREE from "three";
 import { audio } from "../audio/audio.js";
-import { detail, retire } from "../people/bodies.js";
+import { retire } from "../people/bodies.js";
 import { TOWNSFOLK, makePed, makePerson, makeRider } from "../people/cast.js";
 import { driverOf, mayEnter } from "../people/whoIsOut.js";
 import { posePerson } from "../people/poses.js";
@@ -138,7 +138,6 @@ export const Traffic = {
     v.look = lerp(v.look || 0, to, 1 - Math.exp(-dt * 3));
     for (let i = 0; i < v.guests.length; i++) {
       const o = v.guests[i];
-      detail(o, this.dist(v) > 22);
       posePerson(o, "drive", 0, 0, { lap: 1, look: v.look + Math.sin(this.t * 0.4 + i * 2) * 0.25 });
     }
   },

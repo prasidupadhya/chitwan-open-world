@@ -185,6 +185,7 @@ export class Scene3D {
       { q } = gfx,
       S = this.scene;
     this.q = q;
+    S.userData.folk = q.folk;
     this.woodT =
       mats &&
       tex(
@@ -296,9 +297,12 @@ export class Scene3D {
     this.farTile(T, g);
     this.scene.add(g);
     yield;
-    yield* this.roadTile(T, g);
+    for (const road = this.roadTile(T, g); !road.next().done; yield)
+      // at once: after the first picture its numbers are only on the graphics chip
+      if (this.q.thin)
+        for (const m of [...g.children])
+          if ((m.material === this.asphalt || m.material === this.dirtMat) && !m.userData.at) split(m, 256);
     yield* this.canalTile(T, g);
-    if (this.q.thin) for (const m of [...g.children]) if (m.material === this.asphalt) split(m, 256);
     yield* this.thingsTile(T, g);
     g.traverse((o) => {
       if (!o.isMesh || o.isInstancedMesh) o.updateMatrixWorld();

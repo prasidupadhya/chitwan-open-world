@@ -52,7 +52,7 @@ export const BUDGET = Object.freeze({
   }),
 });
 
-// post: the full stack after the scene (High), lens: the light one (Medium). tex: the longest side of the pictures of people, bark and rooms. shR: metres of shadow around you. bare: only people, vehicles, trees and houses throw shadows. trim: window sills and balconies, roads: road surfaces, carFar: full car bodies, all up to so many metres. thin: coarser far ground, and landmarks without parts smaller than so many metres
+// post: the full stack after the scene (High), lens: the light one (Medium). tex: the longest side of the pictures of people, bark and rooms. shR: metres of shadow around you. bare: only people, vehicles, trees and houses throw shadows. trim: window sills and balconies, roads: road surfaces, carFar: full car bodies, folk: full bodies of people, all up to so many metres. thin: coarser far ground, and landmarks without parts smaller than so many metres
 export const LEVELS = {
   eco: {
     dpr: 1,
@@ -63,6 +63,7 @@ export const LEVELS = {
     trim: 0,
     roads: 800,
     carFar: 10,
+    folk: 16,
     thin: 0.25,
     leaf: 0.45,
     grass: 900,
@@ -87,6 +88,7 @@ export const LEVELS = {
     trim: 16,
     roads: 1300,
     carFar: 20,
+    folk: 22,
     thin: 0.22,
     leaf: 0.55,
     grass: 2800,
@@ -114,6 +116,7 @@ export const LEVELS = {
     trim: 40,
     roads: 2200,
     carFar: 32,
+    folk: 30,
     thin: 0.12,
     leaf: 0.78,
     grass: 8000,
@@ -140,6 +143,7 @@ export const LEVELS = {
     trim: 120,
     roads: 1400,
     carFar: 44,
+    folk: 30,
     leaf: 1,
     grass: 13000,
     trees: 680,
@@ -165,6 +169,7 @@ export const LEVELS = {
     trim: 260,
     roads: 3000,
     carFar: 60,
+    folk: 30,
     leaf: 1,
     grass: 24000,
     trees: 1000,

@@ -1,5 +1,5 @@
 // The feelings that a face can show, on Saurav and Richa. Add other people to the list.
-import { detail, makeFolk } from "/src/people/bodies.js";
+import { makeFolk } from "/src/people/bodies.js";
 import { face } from "/src/people/face.js";
 import { posePerson } from "/src/people/poses.js";
 
@@ -14,7 +14,6 @@ export default async function faces({ grab, setting, show, stand }) {
   const camera = VIEW.cam;
   for (const who of PEOPLE) {
     const person = makeFolk(who);
-    detail(person, false);
     person.position.set(x, G.w.home.y + 0.02, z);
     G.scene.add(person);
     await new Promise((resolve) => setTimeout(resolve, 1500)); // the clothes arrive

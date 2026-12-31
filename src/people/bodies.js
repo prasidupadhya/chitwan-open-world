@@ -154,7 +154,7 @@ export function makeFolk(id) {
     } else c.position.set(...r);
     c.userData.r = c.position.clone();
   }
-  const m = new THREE.SkinnedMesh(geo(id) || geo(id, true), skinM(id));
+  const m = new THREE.SkinnedMesh(geo(id, true), skinM(id));
   m.add(B.hip);
   m.bindMode = THREE.DetachedBindMode;
   m.bind(
@@ -170,13 +170,19 @@ export function makeFolk(id) {
   const o = new THREE.Group();
   o.add(m);
   o.scale.setScalar(h.sc);
-  o.userData = { B, mesh: m, who: id };
+  o.userData = { B, mesh: m, who: id, at: new THREE.Vector3() };
+  m.onBeforeRender = detail;
   return o;
 }
-export function detail(o, far) {
-  const u = o.userData;
-  if (!u.who || u.far === far) return;
+const EYE = new THREE.Vector3();
+/** Whoever is drawn chooses the full or the light body, by the distance from the camera. The settings say from how far (`folk`). */
+function detail(_, scene, camera) {
+  const u = this.parent.userData;
+  const far =
+    EYE.setFromMatrixPosition(camera.matrixWorld).distanceTo(u.at.setFromMatrixPosition(this.matrixWorld)) >
+    (scene.userData.folk || 30);
+  if (u.far === far) return;
   const wanted = geo(u.who, far);
   if (wanted) u.far = far; // the full bodies may still be on their way: then it is asked again
-  u.mesh.geometry = wanted || geo(u.who, true);
+  this.geometry = wanted || geo(u.who, true);
 }
