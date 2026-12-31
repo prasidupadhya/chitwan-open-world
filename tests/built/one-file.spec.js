@@ -8,8 +8,9 @@ const FILE = path.resolve(import.meta.dirname, "../../dist-single/chitwan.html")
 
 test("the one-file game plays from disk without a network", async ({ browser, browserName }) => {
   test.skip(!fs.existsSync(FILE), "dist-single/chitwan.html is not built");
-  const late = browserName === "webkit"; // without a network it opens no files from disk, either
-  const context = await browser.newContext({ offline: !late, viewport: { width: 960, height: 560 } });
+  const safari = browserName === "webkit"; // offline, it opens no files from disk, either: there every request to the network fails instead
+  const context = await browser.newContext({ offline: !safari, viewport: { width: 960, height: 560 } });
+  if (safari) await context.route(/^https?:/, (route) => route.abort());
   const page = await context.newPage();
   const problems = [];
   page.on("pageerror", (error) => problems.push(error.message));
@@ -18,8 +19,7 @@ test("the one-file game plays from disk without a network", async ({ browser, br
     if (!/^(file|blob|data):/.test(request.url())) problems.push(`asks for ${request.url().slice(0, 90)}`);
   });
   await page.goto(pathToFileURL(FILE).href);
-  if (late) await context.setOffline(true);
-  await page.waitForFunction("window.G", null, { timeout: 90_000 });
+  await page.waitForFunction("window.G", null, { timeout: 240_000 }); // 97 MB in one file: slow computers need a while
   await page.evaluate(() => {
     VIEW.renderer.render = () => {}; // drawing without a graphics card would slow down everything else
   });
