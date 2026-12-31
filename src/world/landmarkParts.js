@@ -28,34 +28,27 @@ const MAT = {
   lamp: new THREE.MeshBasicMaterial({ color: 0xffffff }),
 };
 
+/** The picture of leaves of the trees; the vegetation puts it here. */
+export const leafPicture = { value: null };
+
 const bush = () =>
   (MAT.leaf ||= (() => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 256;
-    const g = c.getContext("2d"),
-      r = rngOf(4);
-    g.fillStyle = "#7f8f62";
-    g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2600; i++) {
-      const v = 90 + r() * 165;
-      g.fillStyle = `rgb(${(v * 0.86) | 0},${v | 0},${(v * 0.56) | 0})`;
-      g.beginPath();
-      g.ellipse(r() * 256, r() * 256, 3 + r() * 5, 1.4 + r() * 2.4, r() * 3.2, 0, 7);
-      g.fill();
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.repeat.set(3, 2);
-    return new THREE.MeshStandardMaterial({
-      map: t,
-      bumpMap: t,
-      bumpScale: 1.5,
+    const m = new THREE.MeshStandardMaterial({
+      map: leafPicture.value,
+      alphaTest: 0.4,
       vertexColors: true,
-      roughness: 0.8,
+      roughness: 0.75,
       side: THREE.DoubleSide,
-      userData: { leaf: 1 },
+      shadowSide: THREE.DoubleSide,
     });
+    // the picture gives the shape and the light and dark of the leaves, the plant its own colour: green, or red for a bougainvillea
+    m.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        "#include <map_fragment>",
+        "vec4 leaf=texture2D(map,vMapUv); diffuseColor*=vec4(vec3(dot(leaf.rgb,vec3(.3,.6,.1))*5.6),leaf.a);",
+      );
+    };
+    return m;
   })());
 
 export class Build {
@@ -169,10 +162,9 @@ export const shine = (S) => {
   MAT.lamp.color.setScalar(lerp(0.62, 1.7, on));
 };
 
+/** A round plant or the crown of a small tree: sprigs of leaves all round, and something dark in the middle. */
 export const clump = (r, seed) => {
-  const g = new THREE.IcosahedronGeometry(1, r < 0.35 ? 2 : 3),
-    p = g.attributes.position,
-    R = rngOf((seed * 97 + 13) | 0 || 5),
+  const R = rngOf((seed * 97 + 13) | 0 || 5),
     P = [],
     N = [],
     C = [],
@@ -180,57 +172,43 @@ export const clump = (r, seed) => {
     v = new V3(),
     e = new V3(),
     f = new V3(),
-    bump = (v) =>
-      1 +
-      Math.sin(v.x * 5 + seed) * Math.sin(v.y * 6 + seed * 2) * Math.sin(v.z * 5.5) * 0.12 +
-      Math.sin(v.x * 11 + v.y * 9) * Math.sin(v.z * 12 + seed) * 0.06;
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize();
-    const k = bump(v) * 0.9;
-    P.push(v.x * k * r, v.y * k * r, v.z * k * r);
-    N.push(v.x, v.y, v.z);
-    const s = 0.2 + 0.16 * clamp(v.y + 0.5, 0, 1);
-    C.push(s, s, s);
-    U.push(v.x + v.z, v.y);
-  }
-  const n = r < 0.35 ? 110 : clamp(r * 1050, 520, 1300) | 0,
-    L = r < 0.35 ? 0.075 : 0.1 + r * 0.035;
-  for (let i = 0; i < n; i++) {
-    const y = 1 - ((i + 0.5) / n) * 1.86,
-      q = Math.sqrt(1 - y * y),
-      a = i * 2.39996;
-    v.set(Math.cos(a) * q, y, Math.sin(a) * q);
-    const k = bump(v) * (0.93 + R() * 0.13) * r,
-      l = L * (0.7 + R() * 0.7),
-      t = R() * TAU;
-    e.set(-v.z, 0, v.x).normalize();
-    f.crossVectors(v, e);
-    const ux = e.x * Math.cos(t) + f.x * Math.sin(t) + v.x * 0.55,
-      uy = f.y * Math.sin(t) + v.y * 0.55 + 0.15,
-      uz = e.z * Math.cos(t) + f.z * Math.sin(t) + v.z * 0.55,
-      wx = (f.x * Math.cos(t) - e.x * Math.sin(t)) * 0.42,
-      wy = f.y * Math.cos(t) * 0.42,
-      wz = (f.z * Math.cos(t) - e.z * Math.sin(t)) * 0.42,
-      c = [v.x * k, v.y * k, v.z * k],
-      A = c,
-      B = [c[0] + (ux * 0.5 + wx) * l, c[1] + (uy * 0.5 + wy) * l, c[2] + (uz * 0.5 + wz) * l],
-      D = [c[0] + ux * l, c[1] + uy * l, c[2] + uz * l],
-      E = [c[0] + (ux * 0.5 - wx) * l, c[1] + (uy * 0.5 - wy) * l, c[2] + (uz * 0.5 - wz) * l],
-      s = (0.72 + 0.5 * clamp(v.y * 0.6 + 0.5, 0, 1)) * (0.72 + R() * 0.56),
-      h = R() * 0.12;
-    const nx = (B[1] - A[1]) * (D[2] - A[2]) - (B[2] - A[2]) * (D[1] - A[1]),
-      ny = (B[2] - A[2]) * (D[0] - A[0]) - (B[0] - A[0]) * (D[2] - A[2]),
-      nz = (B[0] - A[0]) * (D[1] - A[1]) - (B[1] - A[1]) * (D[0] - A[0]),
-      q1 = [A, 0.62],
-      q2 = [B, 1],
-      q3 = [D, 1.15],
-      q4 = [E, 1];
-    for (const [T, k2] of nx * v.x + ny * v.y + nz * v.z > 0 ? [q1, q2, q3, q1, q3, q4] : [q1, q3, q2, q1, q4, q3]) {
-      P.push(...T);
-      N.push(v.x, v.y * 0.8 + 0.2, v.z);
-      C.push(s * k2 * (1 + h), s * k2, s * k2 * (1 - h));
-      U.push(0.1 + (i % 9) * 0.1, 0.2);
+    face = new V3(),
+    bump = (v) => 1 + Math.sin(v.x * 5 + seed) * Math.sin(v.y * 6 + seed * 2) * Math.sin(v.z * 5.5) * 0.14,
+    half = r < 0.35 ? 0.4 * r + 0.03 : 0.12 + r * 0.17, // half the size of a sprig
+    n = clamp((r / half) ** 2 * 13, 40, 420) | 0;
+  if (r < 1) {
+    const g = new THREE.IcosahedronGeometry(r * 0.72, 1),
+      p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      P.push(v.x, v.y, v.z);
+      v.normalize();
+      N.push(v.x, v.y, v.z);
+      C.push(0.12, 0.12, 0.12);
+      U.push(0.875, 0.25); // bark
     }
+  }
+  for (let i = 0; i < n; i++) {
+    const y = 1 - ((i + 0.5) / n) * 1.9,
+      q = Math.sqrt(1 - y * y),
+      a = i * 2.39996,
+      deep = i % 3 ? 0.86 + R() * 0.12 : 0.5 + R() * 0.3,
+      t = R() * TAU,
+      k = bump(v.set(Math.cos(a) * q, y, Math.sin(a) * q)) * deep * r,
+      s = (0.5 + 0.55 * clamp(y * 0.6 + 0.5, 0, 1)) * (0.8 + R() * 0.4) * deep,
+      l = half * (0.8 + R() * 0.45);
+    face.set(v.x + R() - 0.5, v.y + R() - 0.3, v.z + R() - 0.5).normalize();
+    e.set(-face.z, 0.01, face.x).normalize();
+    f.crossVectors(face, e);
+    const at = (a, b) => {
+      const c = Math.cos(t) * a - Math.sin(t) * b,
+        d = Math.sin(t) * a + Math.cos(t) * b;
+      P.push(v.x * k + (e.x * c + f.x * d) * l, v.y * k + (e.y * c + f.y * d) * l, v.z * k + (e.z * c + f.z * d) * l);
+      N.push(v.x, v.y * 0.8 + 0.2, v.z);
+      C.push(s, s, s);
+      U.push(a > 0 ? 0.244 : 0.006, b > 0 ? 0.994 : 0.506);
+    };
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) at(a, b); // prettier-ignore
   }
   const o = new THREE.BufferGeometry();
   o.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));

@@ -5,6 +5,7 @@ import { picture } from "../engine/pictures.js";
 import { clock } from "../render/sharedUniforms.js";
 import { PAVED } from "./landmarkSites.js";
 import { cutouts, tree } from "./trees.js";
+import { leafPicture } from "./landmarkParts.js";
 import { undergrowth } from "./undergrowth.js";
 import { RG, TAU, hyp } from "./world.js";
 
@@ -17,7 +18,7 @@ export class Nature {
     Object.assign(this, { view, w: view.w, Q, gx: 1e9, gz: 1e9 });
     const S = view.scene,
       pbr = Q.pbr,
-      atlas = (this.atlas = cutouts(view.assets.leaves, Q.cut, 4, 2));
+      atlas = (this.atlas = leafPicture.value = cutouts(view.assets.leaves, Q.cut, 4, 2));
     this.geos = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => tree(k, Q.leaf || 1));
     const mat = (this.mat = pbr
       ? new THREE.MeshStandardMaterial({
