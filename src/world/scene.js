@@ -53,7 +53,10 @@ const gap = (a, b, size, x, z) =>
   gapOf = (key, x, z) => {
     const i = key.indexOf("_");
     return gap(+key.slice(0, i), +key.slice(i + 1), CHUNK, x, z);
-  };
+  },
+  gapTo = (T, x, z) => gap(T.a, -T.b - 1, TL, x, z);
+/** 1 while the sun is low, 0 at noon. */
+const dusk = (y) => 1 - clamp((y - 0.05) / 0.35, 0, 1);
 // the ground grid with every second line left out: a quarter of the triangles. The first and last line are the skirt
 const thinner = (geometry) => {
   const n = Math.sqrt(geometry.attributes.position.count),
@@ -295,7 +298,7 @@ export class Scene3D {
     yield;
     yield* this.roadTile(T, g);
     yield* this.canalTile(T, g);
-    if (this.q.thin) for (const m of [...g.children]) if (m.material === this.asphalt) split(m, 128);
+    if (this.q.thin) for (const m of [...g.children]) if (m.material === this.asphalt) split(m, 256);
     yield* this.thingsTile(T, g);
     g.traverse((o) => {
       if (!o.isMesh || o.isInstancedMesh) o.updateMatrixWorld();
@@ -307,8 +310,8 @@ export class Scene3D {
   dropTile(T) {
     const g = T.g;
     this.tilesOn.delete(T.k);
+    this.jobs = this.jobs.filter((job) => job[0] !== T);
     if (!g) return;
-    T.off = 1;
     this.scene.remove(g);
     g.traverse((o) => {
       if (
@@ -334,9 +337,12 @@ export class Scene3D {
     this.w.posts_.delete(k);
     this.hideFar(k, 1);
   }
-  settled(r = 130) {
-    return !!this.want && !this.jobs.length && !this.want.some((a) => a[0] < r && !this.nearC.has(a[1]));
-  } // is the street around the player built?
+  /** Are all roads within 130 m of this place built, and the houses within `r` metres? */
+  settled(x, z, r) {
+    if (!this.want || this.want.some((a) => a[0] < r && !this.nearC.has(a[1]))) return false;
+    for (const T of this.w.tiles.values()) if (!T.ready && gapTo(T, x, z) < 130) return false;
+    return !this.jobs.some(([T]) => gapTo(T, x, z) < 130);
+  }
   /** How much of the scenery around the place of the last `update` stands, from 0 to 1. */
   get share() {
     return this.want?.length ? this.want.filter((a) => this.nearC.has(a[1])).length / this.want.length : 0;
@@ -363,6 +369,7 @@ export class Scene3D {
           if (T.lines) T.lines.visible = hyp(T.lines.position.x - x, T.lines.position.z - z) < 900;
         }
       }
+      this.jobs.sort((a, b) => gapTo(a[0], x, z) - gapTo(b[0], x, z));
       const m = new Map();
       for (const e of W) {
         const o = m.get(e[1]);
@@ -428,6 +435,10 @@ export class Scene3D {
       }
     const t0 = performance.now(),
       ms = this.rush ? 60 : 2.6;
+    // the nearest goes first: the road you stand on before the houses along it. And while there are always more houses to
+    // build, every third picture still belongs to the roads
+    if (this.jobs.length && (!n || gapTo(this.jobs[0][0], x, z) <= n[0] || this.tick % 3 === 0))
+      while (this.jobs.length && performance.now() - t0 < ms) if (this.jobs[0][1].next().done) this.jobs.shift();
     if (n) {
       if (this.jobK !== n[1]) {
         this.jobK = n[1];
@@ -441,12 +452,6 @@ export class Scene3D {
           this.jobK = null;
           break;
         }
-    }
-    if (this.jobs.length && (!n || this.rush || this.tick % 3 === 0)) {
-      while (this.jobs.length && performance.now() - t0 < ms) {
-        const [T, j] = this.jobs[0];
-        if (T.off || T.dead || j.next().done) this.jobs.shift();
-      }
     }
     if (this.tick % 9 === 0) {
       this.thinOut(x, z);
@@ -535,6 +540,8 @@ export class Scene3D {
       1.15 + eye * 0.92,
       night.value,
     );
+    // Medium and High have an eye that opens up in the evening (Eye in mediumPipeline.js). Low follows the sun instead
+    if (!q.pbr) this.renderer.toneMappingExposure *= 1 + 0.7 * dusk(this.sunDir.y) * (1 - night.value);
     /* away from the lamps your eyes get used to the dark, within a couple of seconds */ this.nature.rush = this.rush;
     this.nature.update(x, z, dt);
     this.cam.updateMatrixWorld();
@@ -582,8 +589,8 @@ export class Scene3D {
     }
     for (const T of this.tilesOn.values()) {
       if (!T.g) continue;
-      const d = gap(T.a, -T.b - 1, TL, x, z);
-      shade(T.g, !q.bare && gap(T.a, -T.b - 1, TL, at.x, at.z) < cast);
+      const d = gapTo(T, x, z);
+      shade(T.g, !q.bare && gapTo(T, at.x, at.z) < cast);
       for (const m of T.g.children) {
         const u = m.material,
           { at } = m.userData;
@@ -663,7 +670,7 @@ export class Scene3D {
       const { x, z } = this.cam.position;
       off(this.nature.far);
       for (const [k, g] of this.nearC) if (gapOf(k, x, z) > reach) off(g);
-      for (const T of this.tilesOn.values()) if (T.g && gap(T.a, -T.b - 1, TL, x, z) > reach) off(T.g);
+      for (const T of this.tilesOn.values()) if (T.g && gapTo(T, x, z) > reach) off(T.g);
     }
     for (const g of this.nearC.values()) off(g.userData.trim); // too small to see in a puddle
     for (const g of this.tilesOn.values())
