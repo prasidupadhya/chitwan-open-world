@@ -4,9 +4,7 @@ import { expect, test } from "@playwright/test";
 import { sceneryHelpers } from "../support/scenery.js";
 import { serveDist } from "./support/server.js";
 
-test.use({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 0.5 });
-
-test("the whole street, before and after another graphics setting", async ({ page }) => {
+test("the whole street, before and after another graphics setting", async ({ page, browserName }) => {
   const server = await serveDist();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -33,7 +31,9 @@ test("the whole street, before and after another graphics setting", async ({ pag
     Object.assign(G.p, { x: -300, z: -745 });
     G.time = 10;
   });
-  for (const level of ["low", "eco", "low"]) {
+  // Chromium has no graphics chip here, and tests/e2e/scenery.spec.js looks at all five settings in it
+  const levels = browserName === "chromium" ? ["low", "eco", "low"] : ["low", "eco", "medium", "low"];
+  for (const level of levels) {
     await page.evaluate((level) => {
       const choice = document.getElementById("gfx");
       choice.value = level;
@@ -45,7 +45,7 @@ test("the whole street, before and after another graphics setting", async ({ pag
           return ["everything"];
         return MISSING(100);
       }, level);
-    await expect.poll(missing, { message: `${level}: nothing is missing`, timeout: 60_000 }).toEqual([]);
+    await expect.poll(missing, { message: `${level}: nothing is missing`, timeout: 120_000 }).toEqual([]);
     const share = await page.evaluate(() => LOOK());
     expect(share, `${level}: the road is in the picture`).toBeGreaterThan(0.05);
   }

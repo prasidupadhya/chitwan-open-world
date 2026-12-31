@@ -1,20 +1,19 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 4173;
+const BUILT = { testDir: "tests/built" };
+const PHONE = ["scenery.spec.js", "mobile.spec.js"];
+const plain = { launchOptions: { args: [] } }; // the switches below are for Chromium only
 
 export default defineConfig({
   projects: [
     { name: "game", testDir: "tests/e2e" }, // the source, through the Vite server
     { name: "built", testDir: "tests/built" }, // the finished game in dist/: run "npm run build" first
-    {
-      name: "firefox", // the finished game again, in the other kind of browser
-      testDir: "tests/built",
-      testMatch: "scenery.spec.js",
-      use: {
-        browserName: "firefox",
-        launchOptions: { args: [], firefoxUserPrefs: { "webgl.force-enabled": true } },
-      },
-    },
+    // the finished game again, on every other browser engine and on phones. Edge, Opera and Samsung Internet are Chromium inside
+    { ...BUILT, name: "firefox", testIgnore: "mobile.spec.js", use: { ...plain, browserName: "firefox" } },
+    { ...BUILT, name: "safari", testIgnore: "mobile.spec.js", use: { ...plain, browserName: "webkit" } },
+    { ...BUILT, name: "iphone", testMatch: PHONE, use: { ...devices["iPhone 15 landscape"], ...plain } },
+    { ...BUILT, name: "android", testMatch: PHONE, use: { ...devices["Pixel 7 landscape"], deviceScaleFactor: 0.5 } },
   ],
   timeout: process.env.CI ? 360_000 : 240_000, // the tests draw without a graphics card
   workers: process.env.CI ? 2 : 3,
@@ -26,7 +25,13 @@ export default defineConfig({
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 0.25, // small pictures: without a graphics card a full one takes seconds
     launchOptions: {
-      args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+      args: [
+        "--autoplay-policy=no-user-gesture-required",
+        "--use-gl=angle",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+        "--ignore-gpu-blocklist",
+      ],
     },
     trace: "off",
   },

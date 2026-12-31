@@ -106,16 +106,18 @@ test("Overhaul acceptance checks: death, blood, khukuri, spawning, radio, speech
     async () => {
       await tp(-330, -745);
       const o = G.addPed(G.p.x + 2, G.p.z, 1);
+      const others = new Set(G.pools);
       for (let i = 0; i < 2; i++) {
         G.how = "gun";
         G.hurt(o, 45, G.p.x, G.p.z, "player", 3);
       }
       sim(4);
-      const early = G.pools.length;
+      const pool = G.pools.find((q) => !others.has(q)); // the first new one: later somebody else may bleed, too
       sim(8);
-      return { dead: !!o.dead, marks: o.m.userData.wounds?.length, early, late: G.pools.length };
+      const grown = !!pool && !G.pools.includes(pool);
+      return { dead: !!o.dead, marks: o.m.userData.wounds?.length, pool: !!pool, grown };
     },
-    (r) => r.dead && r.marks === 4 && r.early > 0 && r.late === 0,
+    (r) => r.dead && r.marks === 4 && r.grown,
   );
 
   await T(

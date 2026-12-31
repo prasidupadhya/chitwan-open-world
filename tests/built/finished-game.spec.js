@@ -18,9 +18,8 @@ const SAVED = {
 };
 const ready = (page) => page.waitForFunction("window.G", null, { timeout: 150_000 });
 
-test.use({ launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] } });
-
 test("old saves, sound and the offline start", async ({ context }) => {
+  test.setTimeout(600_000); // four starts, in CI without a graphics card
   const server = await serveDist();
   const errors = [];
   const open = async () => {
@@ -36,6 +35,9 @@ test("old saves, sound and the offline start", async ({ context }) => {
   await test.step("a saved game goes on", async () => {
     const page = await open();
     await page.goto(server.url);
+    await ready(page); // a whole first visit: from now on every file is kept
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
+    await page.goto(server.url + "brand/icon-16.png"); // the game saves when you leave it: the old save comes after that
     await page.evaluate((save) => localStorage.setItem("narayanghat-save-v1", JSON.stringify(save)), SAVED);
     await page.goto(server.url);
     await ready(page);
@@ -124,10 +126,17 @@ test("The loading bar tells the truth", async ({ page }) => {
     document.getElementById("play").click();
     VIEW.want = null;
     VIEW.update(G.p.x, G.p.z, 0.016);
-    const lightest = Math.min(
-      ...G.peds.filter((o) => G.dist(o) < 14).map((o) => o.m.userData.mesh.geometry.index.count / 3),
-    );
-    return { street: VIEW.settled(VIEW.q.near), lightest, naked: G.peds.some((o) => !o.m.userData.mesh.material.map) };
+    const triangles = (mesh) => {
+      mesh.onBeforeRender(VIEW.renderer, VIEW.scene, VIEW.cam); // as if the camera saw them
+      return mesh.geometry.index.count / 3;
+    };
+    const near = G.peds.filter((o) => VIEW.cam.position.distanceTo(o.m.position) < 14);
+    const lightest = Math.min(...near.map((o) => triangles(o.m.userData.mesh)));
+    return {
+      street: VIEW.settled(G.p.x, G.p.z, VIEW.q.near),
+      lightest,
+      naked: G.peds.some((o) => !o.m.userData.mesh.material.map),
+    };
   });
   expect(first.street, "every house around the player stands").toBe(true);
   expect(first.lightest, "full bodies").toBeGreaterThan(2000);
