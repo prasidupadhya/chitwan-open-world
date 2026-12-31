@@ -81,9 +81,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: # the WebKit of a Mac is the one of Safari; Firefox gets no graphics chip on GitHub's Macs, and Linux draws faster without one
-          - { name: Firefox 1/2, project: firefox, engine: firefox, on: ubuntu-latest, shard: --shard=1/2 }
-          - { name: Firefox 2/2, project: firefox, engine: firefox, on: ubuntu-latest, shard: --shard=2/2 }
+        include: # the WebKit of a Mac is the one of Safari; Firefox gets no graphics chip on GitHub's Macs, and on Linux it needs a screen for WebGL (xvfb)
+          - {
+              name: Firefox 1/2,
+              project: firefox,
+              engine: firefox,
+              on: ubuntu-latest,
+              shard: --shard=1/2,
+              screen: xvfb-run -a,
+            }
+          - {
+              name: Firefox 2/2,
+              project: firefox,
+              engine: firefox,
+              on: ubuntu-latest,
+              shard: --shard=2/2,
+              screen: xvfb-run -a,
+            }
           - { name: Safari, project: safari, engine: webkit, on: macos-latest }
           - { name: Safari on an iPhone, project: iphone, engine: webkit, on: macos-latest }
           - { name: Chrome on an Android phone, project: android, engine: chromium, on: ubuntu-latest }
@@ -96,7 +110,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: npm run build && npm run build:single
-      - run: npx playwright test --project=${{ matrix.project }} ${{ matrix.shard }}
+      - run: ${{ matrix.screen }} npx playwright test --project=${{ matrix.project }} ${{ matrix.shard }}
       - uses: actions/upload-artifact@v5
         if: failure()
         with:

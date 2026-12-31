@@ -4,13 +4,18 @@ const PORT = 4173;
 const BUILT = { testDir: "tests/built" };
 const PHONE = ["scenery.spec.js", "mobile.spec.js"];
 const plain = { launchOptions: { args: [] } }; // the switches below are for Chromium only
+const FIREFOX = {
+  browserName: "firefox",
+  headless: !process.env.CI, // on Linux it has WebGL only with a screen
+  launchOptions: { args: [], firefoxUserPrefs: { "webgl.force-enabled": true } }, // also when it draws without a graphics card
+};
 
 export default defineConfig({
   projects: [
     { name: "game", testDir: "tests/e2e" }, // the source, through the Vite server
     { name: "built", testDir: "tests/built" }, // the finished game in dist/: run "npm run build" first
     // the finished game again, on every other browser engine and on phones. Edge, Opera and Samsung Internet are Chromium inside
-    { ...BUILT, name: "firefox", testIgnore: "mobile.spec.js", use: { ...plain, browserName: "firefox" } },
+    { ...BUILT, name: "firefox", testIgnore: "mobile.spec.js", use: FIREFOX },
     { ...BUILT, name: "safari", testIgnore: "mobile.spec.js", use: { ...plain, browserName: "webkit" } },
     { ...BUILT, name: "iphone", testMatch: PHONE, use: { ...devices["iPhone 15 landscape"], ...plain } },
     { ...BUILT, name: "android", testMatch: PHONE, use: { ...devices["Pixel 7 landscape"], deviceScaleFactor: 0.5 } },
