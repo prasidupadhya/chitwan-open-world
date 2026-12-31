@@ -266,6 +266,7 @@ export class UI {
         pick(i);
       };
     let chosen = ok ? start : -1;
+    const open = () => $("garage").classList.contains("on"); // the mouse also "leaves" a menu that closes under it
     const show = (i) => {
         if (i < 0 || list[i].off === true) return;
         this.facts(list[i].facts);
@@ -298,12 +299,12 @@ export class UI {
         b.disabled = !!m.off && !ok;
         // the mouse and a finger choose, and the button below takes it. Enter and the gamepad (detail 0) take what they stand on
         b.onclick = (e) => (!ok || (!e.detail && chosen === i && !m.off) ? take(i) : choose(i));
-        b.onpointerenter = (e) => e.pointerType === "mouse" && !b.disabled && show(i);
+        b.onpointerenter = (e) => e.pointerType === "mouse" && !b.disabled && open() && show(i);
         b.onfocus = () => (ok ? choose(i) : show(i));
         return b;
       }),
     );
-    L.onpointerleave = () => show(chosen);
+    L.onpointerleave = () => open() && show(chosen);
     $("gok").hidden = !ok || !list.length;
     $("gok").onclick = () => take(chosen);
     this.facts();
