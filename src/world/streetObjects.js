@@ -39,7 +39,32 @@ import { canvas, tex } from "./materials.js";
 import { Geo } from "./meshBuilder.js";
 import { narayaniBuddha } from "./narayaniBuddha.js";
 import { bhatBhateni, cgLandmarkMall } from "./shoppingMalls.js";
-import { TAU, TL, hyp, lerp } from "./world.js";
+import { Plant } from "./trees.js";
+import { TAU, TL, hyp, lerp, rngOf } from "./world.js";
+
+/** Leaves round a piece of hedge, `long` metres of it in the direction (dx, dz). */
+function leafy(P, x, y, z, dx, dz, long) {
+  const k = hyp(dx, dz) || 1,
+    along = new THREE.Vector3(dx / k, 0, dz / k),
+    out = new THREE.Vector3(-along.z, 0, along.x),
+    r = rngOf((x * 13 + z * 7) | 0), // the same leaves whenever you come back
+    n = Math.ceil(long * 9);
+  for (let i = 0; i < n; i++) {
+    const [a, b, c] = [r(), r(), r()],
+      side = (i % 3) - 1,
+      nor = new THREE.Vector3(0, side ? 0.35 : 1, 0).addScaledVector(out, side).normalize(),
+      face = nor
+        .clone()
+        .add(new THREE.Vector3(a - 0.5, b - 0.5, c - 0.5))
+        .normalize(),
+      right = new THREE.Vector3().crossVectors(new THREE.Vector3(0.1, 1, 0.2), face).normalize(),
+      up = side ? 0.2 + b * 0.75 : 1.05,
+      at = new THREE.Vector3(x, y + up, z)
+        .addScaledVector(along, ((i + a) / n - 0.5) * long)
+        .addScaledVector(out, side * 0.32);
+    P.card(at, right, face.clone().cross(right), 0.42, 0.42, 0, 0.35 + 0.45 * up, nor);
+  }
+}
 
 export const StreetObjects = {
   // ---------- power poles, wires, pylons, lamps, walls ----------
@@ -302,7 +327,8 @@ export const StreetObjects = {
       T.lines = l;
     }
     if (Math.abs(O[0]) < 3000 && Math.abs(O[2]) < 3400) {
-      const BR = uvCell(K.BRICK);
+      const BR = uvCell(K.BRICK),
+        hedge = new Plant();
       for (const [t, l] of w.W.walls)
         for (let i = 2; i < l.length; i += 2) {
           const ax = l[i - 2],
@@ -316,22 +342,29 @@ export const StreetObjects = {
             const f = (k + 0.5) / n,
               x = lerp(ax, bx, f),
               z = lerp(az, bz, f),
-              h = t === "hedge" ? 1.2 : t === "fence" ? 1.3 : t === "barrier" ? 0.55 : 1.9;
+              h = t === "hedge" ? 0.95 : t === "fence" ? 1.3 : t === "barrier" ? 0.55 : 1.9;
             const road = w.nearestRoad(x, z);
             if ((road && road.d < road.r.w / 2 + 0.4) || w.buildingAt(x, z)) continue;
+            if (t === "hedge") leafy(hedge, x - O[0], w.height(x, z) - O[1], z - O[2], bx - ax, bz - az, LL / n);
             W2.box(
               x,
               w.height(x, z) - 0.4,
               z,
               LL / n + 0.05,
               h + 0.4,
-              t === "hedge" ? 0.7 : 0.22,
+              t === "hedge" ? 0.4 : 0.22,
               Math.atan2(bz - az, bx - ax),
               t === "wall" ? BR : U,
-              t === "hedge" ? [0.2, 0.3, 0.15] : t === "wall" ? [1, 1, 1] : [0.72, 0.7, 0.66],
+              t === "hedge" ? [0.02, 0.035, 0.015] : t === "wall" ? [1, 1, 1] : [0.72, 0.7, 0.66],
             );
           }
         }
+      if (hedge.i.length) {
+        const m = new THREE.Mesh(hedge.geo(), this.nature.under.leaves);
+        m.position.set(...O);
+        m.castShadow = m.receiveShadow = true;
+        g.add(m);
+      }
     }
     if (G.n) g.add(G.mesh(this.solid));
     else G.geo();

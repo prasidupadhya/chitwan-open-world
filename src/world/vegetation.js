@@ -49,7 +49,7 @@ export class Nature {
         .replace("#include <common>", "#include <common>\nvarying vec3 vT,vPo; uniform sampler2D tBark; float bkH=0.;")
         .replace(
           "#include <map_fragment>",
-          "vec4 lf=texture2D(map,vMapUv); float bark=step(.75,vMapUv.x)*step(vMapUv.y,.5); { float nd=length(vViewPosition); if(bark<.5&&nd<3.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(1.3,3.,nd)) discard; } /* leaves right at the lens dissolve */ if(bark>.5){ vec3 wn_=abs(normalize(cross(dFdx(vPo),dFdy(vPo))+1e-9)); float mx=smoothstep(.35,.65,wn_.x/(wn_.x+wn_.z+.001)); vec3 b1=texture2D(tBark,vec2(vPo.z*.75,vPo.y*.42)).rgb,b2=texture2D(tBark,vec2(vPo.x*.75,vPo.y*.42)).rgb,bk=mix(b2,b1,mx); bkH=dot(bk,vec3(.4)); lf=vec4(mix(lf.rgb,bk*2.1*(.55+.9*dot(lf.rgb,vec3(.33))),.85),1.); lf.rgb*=mix(vec3(.55,.62,.42),vec3(1.),smoothstep(.0,1.6,vPo.y)); } if(bark<.5){ /* a card seen from its edge is a stripe, not leaves: it thins out as it turns */ vec3 fN=cross(dFdx(vViewPosition),dFdy(vViewPosition)); lf.a*=smoothstep(.05,.36,abs(dot(normalize(fN+1e-9),normalize(vViewPosition)))); } diffuseColor*=vec4(lf.rgb*mix(vT,vec3(1.),bark),lf.a);",
+          "vec4 lf=texture2D(map,vMapUv); float bark=step(.75,vMapUv.x)*step(vMapUv.y,.5); { float nd=length(vViewPosition); if(bark<.5&&nd<3.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(1.3,3.,nd)) discard; } /* leaves right at the lens dissolve */ if(bark>.5){ vec3 wn_=abs(normalize(cross(dFdx(vPo),dFdy(vPo))+1e-9)); float mx=smoothstep(.35,.65,wn_.x/(wn_.x+wn_.z+.001)); vec3 b1=texture2D(tBark,vec2(vPo.z*.75,vPo.y*.42)).rgb,b2=texture2D(tBark,vec2(vPo.x*.75,vPo.y*.42)).rgb,bk=mix(b2,b1,mx); bkH=dot(bk,vec3(.4)); lf=vec4(mix(lf.rgb,bk*2.1*(.55+.9*dot(lf.rgb,vec3(.33))),.85),1.); lf.rgb*=mix(vec3(.55,.62,.42),vec3(1.),smoothstep(.0,1.6,vPo.y)); } if(bark<.5&&(vMapUv.x>.5||vMapUv.y>.5)){ /* a card seen from its edge is a stripe, not leaves: it thins out as it turns (not the long leaves of palm and banana) */ vec3 fN=cross(dFdx(vViewPosition),dFdy(vViewPosition)); lf.a*=smoothstep(.05,.36,abs(dot(normalize(fN+1e-9),normalize(vViewPosition)))); } diffuseColor*=vec4(lf.rgb*mix(vT,vec3(1.),bark),lf.a);",
         )
         .replace(
           "#include <normal_fragment_begin>",
@@ -60,7 +60,7 @@ export class Nature {
           "#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n{ vec3 L=directionalLights[0].direction; float back=pow(max(dot(-normalize(vViewPosition),L),0.),3.)+.18*max(-dot(normal,L),0.); reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*vec3(.8,1.,.42)*back*.15*(1.-bark); reflectedLight.directSpecular*=mix(.12,1.,bark); reflectedLight.indirectSpecular*=mix(.25,1.,bark); }\n#endif",
         );
     };
-    mat.customProgramCacheKey = () => "leaf2";
+    mat.customProgramCacheKey = () => "leaf3";
     const dm = (this.depth = new THREE.MeshDepthMaterial({ map: atlas, alphaTest: 0.4, side: THREE.DoubleSide }));
     dm.onBeforeCompile = (s) => {
       s.uniforms.t = clock;

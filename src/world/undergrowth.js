@@ -88,7 +88,7 @@ function stone() {
   return m;
 }
 
-/** Makes it all and returns the meshes and the uniforms that have to follow the player: { uniforms, meshes }. */
+/** Makes it all and returns the meshes and the uniforms that have to follow the player: { uniforms, meshes, leaves }. */
 export function undergrowth({ view, Q, atlas }) {
   const T = view.terrain.u,
     uniforms = {
@@ -100,7 +100,6 @@ export function undergrowth({ view, Q, atlas }) {
       uCam: { value: new THREE.Vector2(1e6, 1e6) },
       uAn: { value: Array.from({ length: 6 }, () => new THREE.Vector3(1e7, 0, 1)) },
     };
-  if (!Q.grass) return { uniforms, meshes: [] };
   const Material = Q.pbr ? THREE.MeshStandardMaterial : THREE.MeshLambertMaterial,
     cards = (map) => new Material({ map, alphaTest: 0.42, side: THREE.DoubleSide, ...(Q.pbr && { roughness: 0.85 }) }),
     blades = cards(cutouts(view.assets.grass, Math.min(Q.cut * 2, 512), 4, 1)); // blades, kans with its plumes, mustard, fern
@@ -161,8 +160,12 @@ export function undergrowth({ view, Q, atlas }) {
   const shrub = cards(atlas);
   shrub.vertexColors = true;
   const near = tuft();
+  const leaves = cards(atlas); // for hedges
+  leaves.vertexColors = true;
+  leaves.shadowSide = THREE.DoubleSide;
   return {
     uniforms,
+    leaves,
     meshes: [
       make(
         "grass",

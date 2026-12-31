@@ -265,7 +265,7 @@ export function tree(k, q) {
       const ox = [0, 0.22, -0.16][s],
         oz = [0, 0.12, 0.2][s],
         h = [0.62, 0.44, 0.5][s];
-      P.limb([new V(ox, 0, oz), new V(ox + 0.02, h * 0.5, oz), new V(ox, h, oz)], 0.05, 0.028, 7, 0.95);
+      P.limb([new V(ox, 0, oz), new V(ox + 0.02, h * 0.5, oz), new V(ox, h, oz)], 0.036, 0.02, 7, 0.95);
       for (let i = 0; i < 8; i++) {
         const a = i * 2.4 + s,
           e = 1.25 - i * 0.17,

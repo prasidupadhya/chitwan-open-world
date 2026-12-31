@@ -1,6 +1,7 @@
 // Colours, pictures and surfaces that the scene is painted with.
 
 import * as THREE from "three";
+import { NZ, tNz } from "../render/filmLook.js";
 import { look } from "../render/sharedUniforms.js";
 import { OPEN } from "./facadeTextures.js";
 import { clamp, lerp } from "./world.js";
@@ -60,7 +61,7 @@ export const deep = (m) => {
         "totalEmissiveRadiance *= vColor.a * uNight * uPow;",
         "totalEmissiveRadiance *= vColor.a * uNight * uPow; totalEmissiveRadiance += inR*uDay*(pane*(1.-cur));",
       );
-    Object.assign(s.uniforms, { oA: { value: A }, oB: { value: B }, oD: { value: D }, tRm: roomU, uDay: dayU });
+    Object.assign(s.uniforms, { oA: { value: A }, oB: { value: B }, oD: { value: D }, tRm: roomU, uDay: dayU, tNz });
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vWp,vWn; flat varying float vId;")
       .replace(
@@ -70,7 +71,8 @@ export const deep = (m) => {
     s.fragmentShader = s.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vWp,vWn; flat varying float vId; uniform vec4 oA[32],oB[32]; uniform float oD[32]; uniform sampler2D tRm; uniform vec3 uDay;\n// what the line of sight meets in the room behind the glass: h is where it passes the pane, d its way, both in cells of 3.3 by 3.15 metres; the picture is the inside of a box 4 metres deep (scripts/textures/rooms.py)\nvec3 roomAt(vec2 h,vec3 d,float id,float lod){ vec3 w=vec3(d.x,d.y,d.z/4.); if(fract(id*91.7)>.5){ h.x=1.-h.x; w.x=-w.x; } vec3 s=vec3(clamp(h,.001,.999),0.),f=(step(0.,w)*1.-s)/(w+mix(vec3(-1e-4),vec3(1e-4),step(0.,w))); vec3 e=s+w*min(f.x,min(f.y,f.z)); vec2 a=(e.xy*2.-1.)/(1.+.6*e.z)*.488+.5; float k=floor(fract(id*37.3)*7.999); return textureLod(tRm,(vec2(mod(k,4.),1.-floor(k/4.))+a)/vec2(4.,2.),lod).rgb; }",
+        NZ +
+          "#include <common>\nvarying vec3 vWp,vWn; flat varying float vId; uniform vec4 oA[32],oB[32]; uniform float oD[32]; uniform sampler2D tRm; uniform vec3 uDay;\n// what the line of sight meets in the room behind the glass: h is where it passes the pane, d its way, both in cells of 3.3 by 3.15 metres; the picture is the inside of a box 4 metres deep (scripts/textures/rooms.py)\nvec3 roomAt(vec2 h,vec3 d,float id,float lod){ vec3 w=vec3(d.x,d.y,d.z/4.); if(fract(id*91.7)>.5){ h.x=1.-h.x; w.x=-w.x; } vec3 s=vec3(clamp(h,.001,.999),0.),f=(step(0.,w)*1.-s)/(w+mix(vec3(-1e-4),vec3(1e-4),step(0.,w))); vec3 e=s+w*min(f.x,min(f.y,f.z)); vec2 a=(e.xy*2.-1.)/(1.+.6*e.z)*.488+.5; float k=floor(fract(id*37.3)*7.999); return textureLod(tRm,(vec2(mod(k,4.),1.-floor(k/4.))+a)/vec2(4.,2.),lod).rgb; }",
       )
       .replace(
         "#include <map_fragment>",
@@ -79,7 +81,7 @@ export const deep = (m) => {
       if(dp>1.){ float fade=mix(1.,.5,z/dp); if(t==tb){ shd=fade; } else if(t==tx){ h=vec2(mix(o.x,o.z,.06+.88*z/dp),h.y); shd=.72*fade; } else if(d.y>0.){ h=vec2(-1.); shd=1.15*fade; } else { h=vec2(-2.); shd=fade*(mod(floor(z*1.6)+floor((q.x+d.x*t)*5.),2.)<.5?.52:.44); } }
       else { if(t==tb){ hp=h; rl=(h-o.xy)/(o.zw-o.xy); float e=min(min(h.x-o.x,o.z-h.x)*3.3,(o.w-h.y)*3.15); shd=mix(.62,1.,smoothstep(0.,.22,e)); } else { h=vec2(-1.); shd=t==ty&&d.y<0.?.95:.62; } }
       fu=h.x<-.5?h:(floor(c4)+clamp(h,.012,.988))*vec2(.25,.125); inn=dp>1.?2.:1.; } } }
-  vec4 sampledDiffuseColor=fu.x<-.5?vec4(.8,.78,.74,1.):textureGrad(map,fu,dFdx(vMapUv)*LODG,dFdy(vMapUv)*LODG); float pane=clamp((1.-sampledDiffuseColor.a)/.55,0.,1.)*step(abs(vWn.y),.3),pxm=length(fwidth(vMapUv)*vec2(13.2,25.2)),clr=1.-smoothstep(.09,.3,pxm),cur=0.; sampledDiffuseColor.a=1.; vec3 inR=vec3(.33,.3,.25),curC=vec3(.5); diffuseColor*=sampledDiffuseColor; diffuseColor.rgb*=shd; float v1=fract(vId*7.13),v2=fract(vId*13.7),v3=fract(vId*29.3); vec3 tn=v1<.3?vec3(1.):v1<.45?vec3(.62,.8,1.15):v1<.6?vec3(1.2,.86,.55):v1<.72?vec3(.7,1.02,.72):v1<.84?vec3(1.1,.72,.85):vec3(.42,.42,.44); bool tower=int(floor(vMapUv.x*4.))+(7-int(floor(vMapUv.y*8.)))*4==12; if(pane>.01){ // glass: a room behind it, curtains in some, all of them a little different
+  vec4 sampledDiffuseColor=fu.x<-.5?vec4(.8,.78,.74,1.):textureGrad(map,fu,dFdx(vMapUv)*LODG,dFdy(vMapUv)*LODG); float pane=clamp((1.-sampledDiffuseColor.a)/.55,0.,1.)*step(abs(vWn.y),.3),pxm=length(fwidth(vMapUv)*vec2(13.2,25.2)),clr=1.-smoothstep(.09,.3,pxm),cur=0.; sampledDiffuseColor.a=1.; vec3 inR=vec3(.33,.3,.25),curC=vec3(.5); diffuseColor*=sampledDiffuseColor; diffuseColor.rgb*=shd; if(inn<.5&&abs(vWn.y)<.3){ /* years of rain and dust: large pale and dark fields, and stripes where water runs down */ vec2 wc=vec2(dot(vWp,T0),vWp.y); float field=textureLod(tNz,wc*.0021,0.).r*.6+textureLod(tNz,wc*.0085+.37,0.).r*.4,run=textureLod(tNz,wc*vec2(.013,.0011)+.71,0.).r; diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.74,.72,.68),vec3(1.1),field)*mix(.84,1.05,smoothstep(.15,.6,run)),1.-pane); } float v1=fract(vId*7.13),v2=fract(vId*13.7),v3=fract(vId*29.3); vec3 tn=v1<.3?vec3(1.):v1<.45?vec3(.62,.8,1.15):v1<.6?vec3(1.2,.86,.55):v1<.72?vec3(.7,1.02,.72):v1<.84?vec3(1.1,.72,.85):vec3(.42,.42,.44); bool tower=int(floor(vMapUv.x*4.))+(7-int(floor(vMapUv.y*8.)))*4==12; if(pane>.01){ // glass: a room behind it, curtains in some, all of them a little different
     if(clr>0.) inR=mix(inR,roomAt(hp,dw,tower?(5.5+floor(vId*40.)*8.)/(8.*37.3):vId,clamp(log2(max(pxm*78.,1.)),0.,3.5)),clr); float dr=tower||v3<.22?0.:v3<.8?.1+.3*v2:.62; cur=smoothstep(dr+.012,dr-.012,min(rl.x,1.-rl.x)*(rl.x<-.5?9.:1.)); float fold=.8+.2*sin(hp.x*130.+v1*9.)*clr; curC=mix(vec3(.62,.55,.46),tn*vec3(.62,.5,.42),.75)*fold; cur=mix(dr*1.6,cur,clr); diffuseColor.rgb=mix(diffuseColor.rgb,mix(tower?diffuseColor.rgb*.5:vec3(.022,.027,.03),curC*.75,cur),pane); if(tower) inR*=.55; }
   if(inn>1.5) diffuseColor.rgb*=.82+.3*v2; else if(inn>.5) diffuseColor.rgb*=mix(mix(vec3(1.),tn,.45)*(.62+.6*v2),vec3(1.),pane);`,
       )
