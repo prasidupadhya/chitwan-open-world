@@ -4,7 +4,7 @@ import * as THREE from "three";
 import * as SHOP from "./bazaar.js";
 import { roadMat } from "../render/filmLook.js";
 import { ormOf } from "../render/ormMap.js";
-import { look, night, power } from "../render/sharedUniforms.js";
+import { lights, look, night, power } from "../render/sharedUniforms.js";
 import { K, OPEN, isShop, isShut, litPatch, mat4, mats, uvCell } from "./facadeTextures.js";
 import { C, NOP, PAINT, arr, canvas, roofTint, surf, tex } from "./materials.js";
 import { Geo, onGPU } from "./meshBuilder.js";
@@ -143,6 +143,7 @@ export const Houses = {
     m.onBeforeCompile = (s) => {
       s.uniforms.uNight = night;
       s.uniforms.uPow = power;
+      s.uniforms.uUp = lights;
       s.vertexShader = s.vertexShader
         .replace("#include <common>", "#include <common>\nattribute vec4 iA,iB,iW,iR; varying vec4 vK;")
         .replace(
@@ -155,11 +156,11 @@ export const Houses = {
           "vec3 transformed=ro*((position+vec3(0.,.5,0.))*sz)+vec3(iA.x,iA.y-low,iA.z);",
         );
       s.fragmentShader = s.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec4 vK; uniform float uNight,uPow;")
+        .replace("#include <common>", "#include <common>\nvarying vec4 vK; uniform float uNight,uPow,uUp;")
         .replace("#include <color_fragment>", "diffuseColor.rgb*=vK.rgb;")
         .replace(
           "#include <emissivemap_fragment>",
-          "#include <emissivemap_fragment>\ntotalEmissiveRadiance*=vK.a*uNight*uPow;",
+          "#include <emissivemap_fragment>\ntotalEmissiveRadiance*=vK.a*uNight*uPow*step(vK.a,.5+.51*uUp);",
         );
     };
     m.customProgramCacheKey = () => "farb";

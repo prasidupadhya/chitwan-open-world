@@ -2,8 +2,9 @@
 
 import * as THREE from "three";
 import { audio } from "../audio/audio.js";
-import { retire } from "../people/bodies.js";
-import { TOWNSFOLK, makePed, makeRider } from "../people/cast.js";
+import { detail, retire } from "../people/bodies.js";
+import { TOWNSFOLK, makePed, makePerson, makeRider } from "../people/cast.js";
+import { driverOf, mayEnter } from "../people/whoIsOut.js";
 import { posePerson } from "../people/poses.js";
 import { makeVehicle } from "./makeVehicle.js";
 import { VEH } from "./vehicleData.js";
@@ -12,7 +13,15 @@ import { angDiff, clamp, hyp, lerp } from "../world/world.js";
 
 const R = Math.random;
 
-const AT = {};
+const AT = {},
+  GUESTS = ["m_tourist", "f_tourist", "f_active", "m_polo", "f_jacket", "m_jacket"],
+  // the back seats of a safari jeep
+  BACK = [
+    [-0.36, 0.3, -0.75],
+    [0.36, 0.3, -0.75],
+    [-0.36, 0.42, -1.4],
+    [0.36, 0.42, -1.4],
+  ];
 // how far in front of vehicle v (heading S, C) the round thing o is, 99 if it is not in the way
 const ahead = (v, S, C, o, r) => {
     const dx = o.x - v.x,
@@ -68,7 +77,8 @@ export const Traffic = {
         seed: R(),
       };
     if (drv) {
-      const d = s.two ? makeRider() : makePed((R() * TOWNSFOLK) | 0);
+      const who = driverOf(k),
+        d = s.two && !who ? makeRider() : who ? makePerson({ who }) : makePed((R() * TOWNSFOLK) | 0);
       if (drv === "police") {
         d.traverse(() => {});
       }
@@ -81,6 +91,7 @@ export const Traffic = {
         v.pl.position.set(...s.seat);
         m.add(v.pl);
       }
+      if (k === "gypsy") this.seatGuests(v);
     }
     this.scene.add(m);
     this.vehicles.push(v);
@@ -92,6 +103,44 @@ export const Traffic = {
     this.scene.remove(retire(v.m));
     const i = this.vehicles.indexOf(v);
     if (i >= 0) this.vehicles.splice(i, 1);
+  },
+
+  /** Tourists on the back seats of a safari jeep. */
+  seatGuests(v) {
+    const n = this.view.q.peds > 15 ? 2 + ((R() * 3) | 0) : 2;
+    v.guests = [];
+    for (let i = 0; i < n; i++) {
+      const o = makePerson({ who: GUESTS[(R() * GUESTS.length) | 0] });
+      o.position.set(...BACK[i]);
+      posePerson(o, "drive", i, 0, { lap: 1 });
+      v.m.add(o);
+      v.guests.push(o);
+    }
+  },
+
+  /** A safari jeep stops where there is something to see, and everybody looks at it. */
+  sightsee(v, dt) {
+    v.seen = (v.seen ?? 4) - dt;
+    if (this.tick % 15 === v.sd % 15 && !(v.wait > 0)) {
+      v.sight = null;
+      if (v.seen < 0)
+        for (const a of this.animals)
+          if (a.on && !a.dead && !a.s.tame && !(a.mad > 0) && hyp(a.x - v.x, a.z - v.z) < 38) {
+            v.sight = a;
+            v.wait = 7 + R() * 6;
+            v.seen = v.wait + 25;
+            break;
+          }
+    }
+    if (this.dist(v) > 60) return;
+    const a = v.sight,
+      to = a ? clamp(angDiff(v.yaw, Math.atan2(a.x - v.x, a.z - v.z)), -1.25, 1.25) : 0;
+    v.look = lerp(v.look || 0, to, 1 - Math.exp(-dt * 3));
+    for (let i = 0; i < v.guests.length; i++) {
+      const o = v.guests[i];
+      detail(o, this.dist(v) > 22);
+      posePerson(o, "drive", 0, 0, { lap: 1, look: v.look + Math.sin(this.t * 0.4 + i * 2) * 0.25 });
+    }
   },
 
   spawnParked() {
@@ -226,6 +275,8 @@ export const Traffic = {
           v.m.remove(retire(v.dm));
           v.dm = null;
         }
+        for (const o of v.guests || []) v.m.remove(retire(o));
+        v.guests = null;
         v.drv = null;
         v.ttl = 25;
       }
@@ -356,15 +407,22 @@ export const Traffic = {
   nextRoad(v) {
     const { w } = this,
       r = w.roads[v.ri],
-      n = w.nodes[v.fw ? r.b : r.a];
+      n = w.nodes[v.fw ? r.b : r.a],
+      max = v.k === "gypsy" ? 5 : 4; // only jeeps take the tracks of the park
     let L = n.e.filter(
       (e) =>
         e[0] !== v.ri &&
-        w.roads[e[0]].kind <= 4 &&
+        w.roads[e[0]].kind <= max &&
         !(w.roads[e[0]] === w.bridge) &&
-        !inField(w.roads[e[0]].mx, w.roads[e[0]].mz),
+        !inField(w.roads[e[0]].mx, w.roads[e[0]].mz) &&
+        mayEnter(w, w.roads[e[0]], v.k, this.time),
     );
-    if (!L.length) L = n.e.filter((e) => w.roads[e[0]].kind <= 4 && w.roads[e[0]] !== w.bridge);
+    if (!L.length)
+      L = n.e.filter((e) => {
+        const q = w.roads[e[0]];
+        // no other way: into the forest only back along the road it came on
+        return q.kind <= max && q !== w.bridge && (e[0] === v.ri || mayEnter(w, q, v.k, this.time));
+      });
     if (!L.length) return false;
     const big = v.s.L > 6,
       c = w.along(r, r.len, v.fw),
@@ -372,7 +430,7 @@ export const Traffic = {
         const q = w.along(w.roads[e[0]], 0, e[1]),
           k = w.roads[e[0]].kind,
           dt = c.dx * q.dx + c.dz * q.dz;
-        return (big ? [9, 6, 3, 0.05, 0.01] : [6, 5, 4, 1.4, 0.3])[k] * (dt > 0.7 ? 3 : dt < -0.6 ? 0.05 : 1);
+        return (big ? [9, 6, 3, 0.05, 0.01] : [6, 5, 4, 1.4, 0.3, 4])[k] * (dt > 0.7 ? 3 : dt < -0.6 ? 0.05 : 1);
       });
     let s = R() * W.reduce((a, b) => a + b, 0),
       i = 0;
@@ -420,7 +478,8 @@ export const Traffic = {
     for (const o of this.peds)
       if (!o.dead && Math.abs(o.x - v.x) + Math.abs(o.z - v.z) < 24) gap = Math.min(gap, ahead(v, S, C, o, 0.4));
     for (const o of this.animals)
-      if (o.on && Math.abs(o.x - v.x) + Math.abs(o.z - v.z) < 28) gap = Math.min(gap, ahead(v, S, C, o, o.s.r));
+      if (o.on && Math.abs(o.x - v.x) + Math.abs(o.z - v.z) < 28)
+        gap = Math.min(gap, ahead(v, S, C, o, o.s.r) - (o.s.mass > 0.9 && !o.s.tame ? 6 : 0)); // nobody drives up to a rhino
     if (p.mode !== "veh") {
       const f = ahead(v, S, C, p, 0.5);
       if (f < gap) {
@@ -453,7 +512,8 @@ export const Traffic = {
       if (v.stuck > 1.6 && who && R() < dt * 0.5) audio.play(v.k === "bus" ? "bushorn" : "horn", this.vol(v) * 0.7);
       if (v.stuck > 9 && this.dist(v) > 45) v.kill = 1;
     } else v.stuck = 0;
-    this.follow(v, dt, r, gap, lead);
+    if (v.guests) this.sightsee(v, dt);
+    this.follow(v, dt, r, Math.max(gap, 0.2), lead);
     if (v.d >= r.len) {
       const ex = v.d - r.len,
         n = this.peekRoad(v);

@@ -330,6 +330,8 @@ export const Player = {
         v.m.remove(retire(v.dm));
         v.dm = null;
       }
+      for (const o of v.guests || []) v.m.remove(retire(o));
+      v.guests = null;
     }
     v.drv = null;
     v.panic = 0;

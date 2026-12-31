@@ -1,7 +1,7 @@
 // House fronts: one picture with 4 x 8 cells, each cell one bay of one storey, and what stands behind the glass.
 
 import * as SHOP from "./bazaar.js";
-import { night, power } from "../render/sharedUniforms.js";
+import { lights, night, power } from "../render/sharedUniforms.js";
 import { canvas, tex } from "./materials.js";
 import { rngOf } from "./world.js";
 
@@ -341,15 +341,16 @@ export const litPatch = (m, glass) => {
   m.onBeforeCompile = (s) => {
     s.uniforms.uNight = night;
     s.uniforms.uPow = power;
+    s.uniforms.uUp = lights;
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uNight,uPow;")
+      .replace("#include <common>", "#include <common>\nuniform float uNight,uPow,uUp;")
       .replace(
         "#include <color_fragment>",
         (glass ? "float lum0=dot(diffuseColor.rgb,vec3(.33)); " : "") + "diffuseColor.rgb*=vColor.rgb;",
       )
       .replace(
         "#include <emissivemap_fragment>",
-        "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.a * uNight * uPow;",
+        "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.a * uNight * uPow * step(vColor.a,.5+.51*uUp);",
       );
     if (glass)
       s.fragmentShader = s.fragmentShader.replace(

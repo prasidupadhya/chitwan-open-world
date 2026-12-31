@@ -560,7 +560,8 @@ export const Drive = {
     const S = v.s,
       turn = Math.abs(angDiff(Math.atan2(a.dx, a.dz), Math.atan2(b.dx, b.dz))),
       κ = turn / look;
-    let v0 = CRUISE[r.kind] * (0.78 + v.seed * 0.4);
+    let v0 = (CRUISE[r.kind] ?? 5) * (0.78 + v.seed * 0.4) * (1 - 0.2 * (this.weather?.rain || 0)); // slower in the rain
+    if (v.k === "bmx") v0 = Math.min(v0, 4.6);
     v0 = Math.min(v0, S.max * 0.8, Math.sqrt((S.L > 6 ? 1.4 : 2.4) / Math.max(κ, 0.004)));
     if (v.wait > 0) {
       v.wait -= dt;

@@ -7,15 +7,17 @@ import { detail, retire } from "./bodies.js";
 import { TOWNSFOLK, makePed, makePerson } from "./cast.js";
 import { M as motion, gait } from "./motion.js";
 import { posePerson } from "./poses.js";
-import { night } from "../render/sharedUniforms.js";
+import { drivers, isOpen, landAt, landOf, mayEnter, vehicleFor, walkerFor, walkers } from "./whoIsOut.js";
 import { VEH } from "../vehicles/vehicleData.js";
 import { inField } from "../world/landmarkSites.js";
-import { TAU, angDiff, clamp, hyp } from "../world/world.js";
+import { TAU, angDiff, clamp, hyp, rngOf } from "../world/world.js";
+import { umbrella } from "./umbrella.js";
 
 const R = Math.random,
   pick = (a) => a[(R() * a.length) | 0],
   approach = (a, b, d) => (a < b ? Math.min(a + d, b) : Math.max(a - d, b)),
   BODIES = 12, // dead people who may lie around at the same time
+  FIELD = 96, // one group of farmers in a square of this size at most
   AT = {}, // a place on a road, filled again for every walker
   standing = (o) => {
     const at = (o.root ||= [0, 0, 0]);
@@ -229,6 +231,7 @@ export const Townspeople = {
         posePerson(o.m, "idle", this.t + o.sp * 9, 0, { clip: o.sp > 1.3 ? "clap" : "cheer", ct: this.t + o.sp * 3 });
         continue;
       }
+      if (this.tick % 20 === ((o.sp * 1e4) | 0) % 20 && !o.quest) this.wary(o);
       if (o.stay) {
         posePerson(o.m, o.swim ? "swim" : "idle", this.t, 0, { call4help: this.dist(o) > 8 });
         if (o.swim && this.dist(o) < 60 && this.t - (o.shoutT || -9) > 7) this.talk.shout(o, "help");
@@ -249,6 +252,10 @@ export const Townspeople = {
         const T = this.t + (s[5] % 31),
           turn = Math.sin(T * 0.37) > 0,
           says = s[3] === "keeper" ? turn : s[3] === "buyer" ? !turn : 0;
+        if (s[3] === "field") {
+          this.till(o, T);
+          continue;
+        }
         o.y = w.surface(o.x, o.z, o.y);
         o.m.position.set(o.x, o.y + (sit ? -0.02 : 0), o.z);
         o.m.rotation.set(0, o.yaw, 0);
@@ -263,6 +270,8 @@ export const Townspeople = {
       }
       if (o.fear > 0) {
         o.fear -= dt;
+        const from = o.from && !o.from.dead ? o.from : p;
+        if (o.fear <= 0) o.from = null;
         if (R() < dt * 0.25) {
           const armed = p.weapon >= 1 && this.dist(o) < 16;
           this.talk.shout(o, armed && R() < 0.5 ? "fear2" : R() < 0.5 ? "run" : "no1");
@@ -271,7 +280,7 @@ export const Townspeople = {
           o,
           dt,
           o.cut > 0 ? 1.5 : 5.6, // wounded people only limp away
-          Math.atan2(o.x - p.x, o.z - p.z) + Math.sin(o.walk * 0.2 + o.sp * 9) * 0.5,
+          Math.atan2(o.x - from.x, o.z - from.z) + Math.sin(o.walk * 0.2 + o.sp * 9) * 0.5,
         );
         posePerson(o.m, "walk", o.walk, o.v, o.cut > 0 ? { crouch: 0.2 } : undefined);
         o.ri = undefined;
@@ -302,22 +311,41 @@ export const Townspeople = {
           }
         }
       }
-      const r = w.roads[o.ri];
+      const r = w.roads[o.ri],
+        haste = this.shelter(o);
       if (o.pause > 0) {
         o.pause -= dt;
         this.walker(o, dt, 0, null);
         posePerson(o.m, o.v > 0.15 ? "walk" : "idle", o.v > 0.15 ? o.walk : this.t + o.sp * 9, o.v, {
           root: this.dist(o) < 14 && standing(o),
+          brolly: o.brolly,
         });
         continue;
       }
-      if (R() < dt * 0.03) o.pause = 2 + R() * 6;
+      if (R() < dt * 0.03 && !o.brolly) o.pause = 2 + R() * 6;
+      if (this.tick % 30 === ((o.sp * 1e4) | 0) % 30) {
+        const a = w.along(r, Math.min(r.len, o.d + 14), o.fw, AT);
+        if (landAt(w, o.x, o.z) === "wild")
+          o.ttl = -1; // somebody who ran in there is gone when you look away
+        else if (landAt(w, a.x, a.z) === "wild") {
+          // nobody walks on into the forest: back on the same side of the road
+          o.fw = o.fw ? 0 : 1;
+          o.d = Math.max(0, r.len - o.d);
+          o.side = -o.side;
+        }
+      }
       const lag = o.lag || 0;
       o.d += o.sp * dt * clamp(1.6 - lag / 3, 0, 1);
       if (o.d > r.len) {
         const L = [];
         for (const q of w.nodes[o.fw ? r.b : r.a].e)
-          if (q[0] !== o.ri && w.roads[q[0]] !== w.bridge && !inField(w.roads[q[0]].mx, w.roads[q[0]].mz)) L.push(q);
+          if (
+            q[0] !== o.ri &&
+            w.roads[q[0]] !== w.bridge &&
+            !inField(w.roads[q[0]].mx, w.roads[q[0]].mz) &&
+            landOf(w, w.roads[q[0]]) !== "wild"
+          )
+            L.push(q);
         if (L.length) {
           const e = pick(L);
           o.ri = e[0];
@@ -344,10 +372,12 @@ export const Townspeople = {
       this.walker(
         o,
         dt,
-        car ? 0 : clamp(o.sp * (0.7 + dd * 0.15), 0.5, o.sp * 1.35),
+        car ? 0 : clamp(o.sp * (0.7 + dd * 0.15), 0.5, o.sp * 1.35) * haste,
         dd > 0.4 ? this.around(o, Math.atan2(tx - o.x, tz - o.z)) : null,
       );
-      posePerson(o.m, o.v > 0.15 ? "walk" : "idle", o.v > 0.15 ? o.walk : this.t + o.sp * 9, o.v);
+      posePerson(o.m, o.v > 0.15 ? "walk" : "idle", o.v > 0.15 ? o.walk : this.t + o.sp * 9, o.v, {
+        brolly: o.brolly,
+      });
     }
     motion.sl = null;
     for (const o of this.cops) {
@@ -448,15 +478,82 @@ export const Townspeople = {
     if (!this.cops.some((o) => !o.dead && this.dist(o) < 2.4)) p.arrest = Math.max(0, p.arrest - dt);
   },
 
+  /** Whoever sees a big or hungry animal coming runs away from it. */
+  wary(o) {
+    if (o.fear > 1) return;
+    for (const a of this.animals)
+      if (a.on && !a.dead && !(a.daze > 0) && !a.calf && !a.s.tame && a.s.aggro && !a.s.water) {
+        const d = hyp(a.x - o.x, a.z - o.z);
+        if (d < (a.mad > 0 || a.ridden || a.s.mass < 0.9 ? 26 : 13)) {
+          o.fear = 5;
+          o.from = a;
+          return;
+        }
+      }
+  },
+
+  /** In the rain most people put up an umbrella and the others hurry. Gives back how much faster they walk. */
+  shelter(o) {
+    const rain = this.weather?.rain || 0,
+      up = rain > 0.15 && (o.sp * 1e3) % 1 < 0.7 && !o.duty && !(o.sleep > 0);
+    if (up !== !!o.brolly && (up || rain < 0.05)) {
+      o.brolly = up ? umbrella((o.sp * 1e5) | 0) : (o.brolly.removeFromParent(), null);
+      if (up) o.m.add(o.brolly);
+    }
+    if (o.brolly) o.brolly.visible = this.dist(o) < 110;
+    return rain > 0.15 ? (o.brolly ? 1.15 : 1.9) : 1;
+  },
+
+  /** Two or three people at work in some of the fields, from the morning mist to sunset. The same field, the same people. */
+  farmers(first) {
+    const { w, p, time } = this,
+      dry = (this.weather?.rain || 0) < 0.3;
+    if (this.places.room || !dry || time < 7 || time > 17.5) return;
+    const most = this.view.q.peds >> 2;
+    let n = 0;
+    for (const o of this.peds) if (o.post?.[3] === "field") n++;
+    const a = Math.floor(p.x / FIELD),
+      b = Math.floor(p.z / FIELD);
+    for (let i = a - 1; i <= a + 1; i++)
+      for (let j = b - 1; j <= b + 1; j++) {
+        const k = i + "f" + j,
+          r = rngOf(i * 92821 + j * 68917),
+          x = (i + 0.2 + r() * 0.6) * FIELD,
+          z = (j + 0.2 + r() * 0.6) * FIELD,
+          many = r() < 0.5 ? 2 + ((r() * 2) | 0) : 0,
+          d = hyp(x - p.x, z - p.z);
+        if (!many || n + many > most || d > 110 || d < 12 || this.peds.some((o) => o.post?.[6] === k)) continue;
+        if (!w.ready(x, z) || w.cls(x, z) !== 4 || w.inPark(x, z)) continue;
+        if (!first && this.inView({ x, z }, 130)) continue;
+        for (let m = 0; m < many; m++) {
+          const X = x + (r() - 0.5) * 9,
+            Z = z + (r() - 0.5) * 9,
+            who = pick(["m_farmer", "f_tharu", "m_check", "f_sari2"]);
+          if (w.cls(X, Z) !== 4 || !openLand(w, X, Z) || w.canalAt(X, Z, 1)) continue;
+          const o = this.addPed(X, Z, 1, who);
+          o.post = [X, Z, r() * TAU, "field", 0, (r() * 1e4) | 0, k];
+          o.yaw = o.post[2];
+          n++;
+        }
+      }
+  },
+
+  till(o, T) {
+    // bent over the row, a step along it, and now and then upright to rest the back
+    const up = Math.sin(T * 0.21) > 0.75;
+    this.walker(o, 1 / 30, 0, null);
+    posePerson(o.m, "idle", T, 0, up ? {} : { work: T * 0.6, stoop: 1 });
+  },
+
   populate(first) {
     // keep the street around the player alive
     const p = this.p,
       NV = this.view.q.cars,
-      NP = this.view.q.peds,
-      rate = night.value > 0.6 ? 0.45 : 1;
+      NP = this.view.q.peds;
     for (const v of [...this.vehicles]) {
       if (v === p.veh) continue;
       const d = this.dist(v);
+      if (v.guests && !isOpen(this.time) && this.w.inPark(v.x, v.z)) v.ttl = -1; // the park closes at sunset
       if (v.ttl !== undefined) v.ttl -= 0.25;
       if (
         ((v.kill || (v.ttl < 0 && d > 30)) && !this.inView(v, 200)) ||
@@ -470,48 +567,22 @@ export const Townspeople = {
         this.removeVehicle(v);
       } else v.m.visible = true;
     }
+    const { w, time } = this,
+      rain = this.weather?.rain || 0,
+      park = w.inPark(p.x, p.z);
     let n = this.vehicles.filter((v) => v.drv && v.drv !== "police").length;
-    for (let i = 0; i < (first ? NV : 2) && n < NV * rate; i++) {
-      const q = this.spot(first ? 18 : 95, 270, 4, first);
+    for (let i = 0; i < (first ? NV : 2) && n < NV; i++) {
+      const q = this.spot(first ? 18 : 95, 270, park ? 5 : 4, first);
       if (!q) break;
-      const K = q.r.kind,
-        k = R();
-      const t =
-        K === 0
-          ? k < 0.36
-            ? "bike"
-            : k < 0.5
-              ? "scooter"
-              : k < 0.64
-                ? "hatch"
-                : k < 0.74
-                  ? "suv"
-                  : k < 0.83
-                    ? "micro"
-                    : k < 0.91
-                      ? "bus"
-                      : "truck"
-          : K < 3
-            ? k < 0.42
-              ? "bike"
-              : k < 0.6
-                ? "scooter"
-                : k < 0.8
-                  ? "safari"
-                  : k < 0.9
-                    ? "hatch"
-                    : k < 0.96
-                      ? "suv"
-                      : "tractor"
-            : k < 0.52
-              ? "bike"
-              : k < 0.78
-                ? "scooter"
-                : "safari";
-      if (VEH[t].W > q.r.w - 0.8) continue;
+      const land = landOf(w, q.r),
+        inside = w.inPark(q.q.x, q.q.z);
+      if (n >= NV * drivers(land, time, rain, q.r.kind, inside)) continue;
+      const t = vehicleFor(land, time, rain, q.r.kind, q.q.x, q.q.z, inside);
+      if (!mayEnter(w, q.r, t, time)) continue;
+      if (VEH[t].W > q.r.w - (inside ? 0.4 : 0.8)) continue;
       const fw = q.r.one ? (q.r.one > 0 ? 1 : 0) : R() < 0.5 ? 1 : 0,
         d = fw ? q.d : q.r.len - q.d,
-        a = this.w.along(q.r, d, fw),
+        a = w.along(q.r, d, fw),
         v = this.addVehicle(t, a.x, a.z, Math.atan2(a.dx, a.dz), "npc");
       Object.assign(v, { ri: q.r.i, fw, d, v: 4 });
       n++;
@@ -538,27 +609,33 @@ export const Townspeople = {
           L.splice(i, 1);
         }
       }
-    for (
-      let i = 0;
-      i < (first ? NP : 2) && this.peds.reduce((a, o) => a + !(o.post || o.duty || o.dead), 0) < NP * rate;
-      i++
-    ) {
+    let about = this.peds.reduce((a, o) => a + !(o.post || o.duty || o.dead), 0);
+    for (let i = 0; i < (first ? NP : 2) && about < NP; i++) {
       const q = this.spot(first ? 8 : p.mode === "foot" ? 34 : 48, p.mode === "foot" ? 125 : 155, 4, first);
       if (!q) break;
+      const land = landAt(w, q.q.x, q.q.z);
+      if (about >= NP * walkers(land, time, rain)) continue;
       const f = q.r.w / 2 + 0.8,
         o = { x: q.q.x - q.q.dz * f, z: q.q.z + q.q.dx * f };
       // beside a broad road you may see them where you do not see the middle of the road
-      if (openLand(this.w, o.x, o.z) && (first || !this.inView(o))) this.addPed(o.x, o.z);
+      if (openLand(w, o.x, o.z) && (first || !this.inView(o))) {
+        this.addPed(o.x, o.z, 0, walkerFor(land, time, o.x, o.z));
+        about++;
+      }
     }
+    this.farmers(first);
     if (!this.places.room) {
-      // people who belong to a shop: its keeper at the door, customers, guests on the stools. From nine at night only a few
+      // people who belong to a shop: its keeper at the door, customers, guests on the stools. A few are open late, none in the night
       const M = NP > 25 ? 26 : NP > 15 ? 16 : 7,
-        open = this.time > 6.5 && this.time < 20.5 ? 1 : 0.25;
+        open = time > 6.5 && time < 20.5 ? 1 : time > 5.5 && time < 22.5 ? 0.25 : 0;
       let n = 0;
       for (const o of this.peds)
         if (o.post) {
           n++;
           if (this.dist(o) > 100 && !o.quest && !o.talk) o.ttl = -1;
+          const [, , , what, , h] = o.post,
+            on = what === "field" ? time > 6.5 && time < 18 && rain < 0.3 : ((h >> 3) & 15) < 16 * open;
+          if (!on && !o.talk && R() < 0.03) o.post = null; // time to go home
         }
       if (n < M) {
         const L = [];
@@ -581,7 +658,7 @@ export const Townspeople = {
                 ? (fem ? ["f_sari", "f_sari2", "f_kurta"] : ["m_topi", "m_check", "m_waiter", "m_polo"])[
                     s[5] % (fem ? 3 : 4)
                   ]
-                : undefined,
+                : walkerFor(landAt(w, s[0], s[1]), time, s[0], s[1]),
             );
           o.post = s;
           s.used = o;
@@ -639,6 +716,7 @@ export const Townspeople = {
       const d = this.dist(o);
       this.detail(o, d);
       if (o.dm) o.dm.visible = d < 95;
+      for (const q of o.guests || []) q.visible = d < 95;
     }
     for (const L of [this.peds, this.cops, this.animals])
       for (const o of L) {

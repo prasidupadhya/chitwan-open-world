@@ -152,6 +152,7 @@ export class Input {
       if (p.veh) {
         audio.play(p.veh.k === "bus" || p.veh.k === "truck" ? "bushorn" : p.veh.s.two ? "bikehorn" : "horn");
         g.honked = g.t;
+        g.startle(32);
       }
     } else if (code === "KeyR") {
       if (p.mode === "veh" && p.veh?.s.radio) ui.toast(audio.radio());

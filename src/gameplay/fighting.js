@@ -167,6 +167,7 @@ export const Fighting = {
       this.addShake(0.12);
       if (!this.licence) this.offence(1);
       for (const q of this.peds) if (this.dist(q) < (r4 ? 70 : 40) && !q.foe) q.fear = 8;
+      this.startle(r4 ? 190 : 130);
     }
     this.fire();
   },

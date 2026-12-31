@@ -450,7 +450,8 @@ export const Fauna = {
       { w } = this,
       h = this.time,
       dim = h < 7 || h > 17,
-      noon = h > 10.5 && h < 15.5;
+      noon = h > 10.5 && h < 15.5,
+      asleep = h > 21.5 || h < 4.5;
     if (!(this.tick % 12)) this.faunaStream();
     {
       const U = this.view.nature.under.uniforms.uAn.value;
@@ -621,44 +622,47 @@ export const Fauna = {
           const q = R(),
             far = hyp(a.x - a.hx, a.z - a.hz);
           a.wt = 4 + R() * 9;
-          a.act = s.eye
-            ? dim
-              ? q < 0.75
-                ? "go"
-                : "look"
-              : q < 0.8
-                ? "rest"
-                : "go"
-            : a.k === "rhino" && noon
-              ? q < 0.45
-                ? "wallow"
-                : q < 0.75
-                  ? "rest"
-                  : "eat"
-              : [
-                    "deer",
-                    "sambar",
-                    "hogdeer",
-                    "muntjac",
-                    "cow",
-                    "buffalo",
-                    "gaur",
-                    "rhino",
-                    "boar",
-                    "wildeleph",
-                    "elephant",
-                    "langur",
-                    "macaque",
-                    "peafowl",
-                  ].includes(a.k)
-                ? q < 0.55
-                  ? "eat"
-                  : q < 0.85
+          a.act =
+            asleep && !s.eye && R() < 0.8
+              ? "rest"
+              : s.eye
+                ? dim
+                  ? q < 0.75
                     ? "go"
                     : "look"
-                : q < 0.55
-                  ? "go"
-                  : "look";
+                  : q < 0.8
+                    ? "rest"
+                    : "go"
+                : a.k === "rhino" && noon
+                  ? q < 0.45
+                    ? "wallow"
+                    : q < 0.75
+                      ? "rest"
+                      : "eat"
+                  : [
+                        "deer",
+                        "sambar",
+                        "hogdeer",
+                        "muntjac",
+                        "cow",
+                        "buffalo",
+                        "gaur",
+                        "rhino",
+                        "boar",
+                        "wildeleph",
+                        "elephant",
+                        "langur",
+                        "macaque",
+                        "peafowl",
+                      ].includes(a.k)
+                    ? q < 0.55
+                      ? "eat"
+                      : q < 0.85
+                        ? "go"
+                        : "look"
+                    : q < 0.55
+                      ? "go"
+                      : "look";
           a.wy =
             far > 60
               ? Math.atan2(a.hx - a.x, a.hz - a.z)
@@ -762,6 +766,15 @@ export const Fauna = {
       a.v = approach(a.v, v, (v > a.v ? s.acc : s.acc * 1.2) * dt);
       this.moveBeast(a, a.v, dt);
     }
+  },
+  /** A shot or a horn: the shy animals within r metres run from you. */
+  startle(r) {
+    for (const a of this.animals)
+      if (a.on && !a.dead && (a.s.flee || a.k === "cow" || a.k === "buffalo") && this.dist(a) < r) {
+        a.fear = Math.max(a.fear || 0, a.s.flee ? 4 : 1.6);
+        a.from = null;
+        a.rest = 0;
+      }
   },
   crocStep(a, d, dt) {
     // basks on the bank by day, slips in when disturbed, takes swimmers

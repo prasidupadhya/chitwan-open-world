@@ -25,6 +25,8 @@
 
 `Game` is large, so its methods are in topic files that are joined with `Object.assign(Game.prototype, …)` at the end of `game.js`: `player`, `fighting`, `police`, `effects`, `camera`, `ballistics`, `traffic`, `driving`, `townspeople`, `wildlife`, `boats`, `companion`. In those files `this` is the game.
 
+Who is out where and when is decided in one place, `people/whoIsOut.js`: it looks at the land (`town`, `village`, `fields`, `wild`), the hour and the rain, and says how many people walk there, who they are, what drives past and which roads a vehicle may take. Nobody is on foot in the forest, and in the national park there are only jeeps, by day.
+
 Some things keep their own state and get one `step()` a frame from `Game`: `g.patrol` (traffic police, `trafficPolice.js`), `g.rides` (passengers), `g.close` (close calls), `g.today` (tasks of the day), `g.events` and `g.stalls`.
 
 ## The picture of a rainy evening

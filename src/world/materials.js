@@ -58,8 +58,8 @@ export const deep = (m) => {
     s.fragmentShader = s.fragmentShader
       .replace("diffuseColor.rgb*=vColor.rgb;", "diffuseColor.rgb*=mix(vColor.rgb,vec3(1.),pane);")
       .replace(
-        "totalEmissiveRadiance *= vColor.a * uNight * uPow;",
-        "totalEmissiveRadiance *= vColor.a * uNight * uPow; totalEmissiveRadiance += inR*uDay*(pane*(1.-cur));",
+        "totalEmissiveRadiance *= vColor.a * uNight * uPow * step(vColor.a,.5+.51*uUp);",
+        "totalEmissiveRadiance *= vColor.a * uNight * uPow * step(vColor.a,.5+.51*uUp); totalEmissiveRadiance += inR*uDay*(pane*(1.-cur));",
       );
     Object.assign(s.uniforms, { oA: { value: A }, oB: { value: B }, oD: { value: D }, tRm: roomU, uDay: dayU, tNz });
     s.vertexShader = s.vertexShader

@@ -27,7 +27,8 @@ import { Talk } from "../people/conversation.js";
 import { M as motion } from "../people/motion.js";
 import { posePerson } from "../people/poses.js";
 import { Townspeople } from "../people/townspeople.js";
-import { night } from "../render/sharedUniforms.js";
+import { awake } from "../people/whoIsOut.js";
+import { lights, night } from "../render/sharedUniforms.js";
 import { Phone } from "../ui/phone.js";
 import { Boat, Wake } from "../vehicles/boats.js";
 import { parkedBikes } from "../vehicles/distantVehicles.js";
@@ -214,6 +215,7 @@ export class Game {
     SIG.t = this.t;
     this.tick = (this.tick | 0) + 1;
     this.time = (this.time + dt / (this.day || 120)) % 24;
+    lights.value = awake(this.time);
     this.weather?.step(dt);
     this.home?.step(dt);
     this.places.step(dt);

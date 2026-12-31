@@ -4,6 +4,7 @@ import { audio } from "../audio/audio.js";
 import { LANDMARKS } from "./missions.js";
 import { openLand } from "./player.js";
 import { L, toKey } from "../people/lines.js";
+import { landAt } from "../people/whoIsOut.js";
 import { posePerson } from "../people/poses.js";
 import { hyp } from "../world/world.js";
 
@@ -66,7 +67,7 @@ export class Rides {
     const f = q.r.w / 2 + 0.9,
       x = q.q.x + q.q.dz * f, // on the left, where the traffic stops; the other side can be the middle of a big road
       z = q.q.z - q.q.dx * f;
-    if (!openLand(g.w, x, z) || g.w.canalAt(x, z, 1)) return;
+    if (!openLand(g.w, x, z) || g.w.canalAt(x, z, 1) || landAt(g.w, x, z) === "wild") return;
     const to = pick(
         LANDMARKS.filter((l) => {
           const d = hyp(l[1] - x, l[2] - z);

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { audio } from "../audio/audio.js";
 import { LANDMARKS } from "./missions.js";
 import { P as PARK } from "./nationalPark.js";
+import { landAt } from "../people/whoIsOut.js";
 import { openLand } from "./player.js";
 import { makePerson } from "../people/cast.js";
 import { gait } from "../people/motion.js";
@@ -145,6 +146,8 @@ export class Events {
             .filter((q) => k || q !== this.last);
     this.last = pick(L);
     this.cur = null;
+    const late = g.time > 21.5 || g.time < 6;
+    if (!k && late && /wedding|tourist/.test(this.last)) return false; // they are in bed
     const c = this["ev_" + this.last]();
     if (c) this.cur = c;
     else this.wait = 8;
@@ -157,7 +160,8 @@ export class Events {
       if (!q) return null;
       const f = q.r.w / 2 + 1,
         o = { x: q.q.x - q.q.dz * f, z: q.q.z + q.q.dx * f, yaw: Math.atan2(q.q.dz, -q.q.dx) };
-      if (openLand(g.w, o.x, o.z) && !g.w.canalAt(o.x, o.z, 1) && !g.inView(o)) return o;
+      if (openLand(g.w, o.x, o.z) && !g.w.canalAt(o.x, o.z, 1) && !g.inView(o) && landAt(g.w, o.x, o.z) !== "wild")
+        return o;
     }
     return null;
   }
@@ -373,7 +377,7 @@ export class Events {
   ev_wedding() {
     const { g } = this,
       a = g.spot(35, 80, 3);
-    if (!a) return;
+    if (!a || landAt(g.w, a.q.x, a.q.z) === "wild") return;
     const to = pick(LANDMARKS),
       P = g.w.route(a.q.x, a.q.z, to[1], to[2], true);
     if (P.length < 8 || !openLand(g.w, P[0], P[1]) || g.dist({ x: P[0], z: P[1] }) < 30) return; // they form up within 12 m of the first corner

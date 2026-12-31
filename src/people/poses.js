@@ -43,6 +43,7 @@ export function posePerson(o, st, t, sp, x = {}) {
       x.atk ||
       x.carry ||
       x.lens ||
+      x.brolly ||
       x.draw ||
       x.crouch > 0.05
     ),
@@ -236,6 +237,14 @@ export function posePerson(o, st, t, sp, x = {}) {
     set("aL", -0.85, 0, 0.1);
     set("fL", -0.95);
     set("head", 0.3);
+    if (x.stoop) {
+      // both hands down between the plants
+      B.chest.rotation.set(0.92, q * 0.05, 0);
+      set("head", -0.25);
+      frame(B);
+      hand(B, 0, -0.13, 0.62 + q * 0.07, 0.5 + q * 0.04, 0.5, 0.3, -1);
+      hand(B, 1, 0.12, 0.6, 0.5, 0.5, 0.3, -1);
+    }
   }
   if (x.hold && !x.atk && !x.aim) {
     if (x.hold > 1) {
@@ -299,6 +308,10 @@ export function posePerson(o, st, t, sp, x = {}) {
     frame(B);
     hand(B, 1, 0.13, 1.12, 0.33, 0.7, -1, -0.3);
     hand(B, 0, -0.13, 1.12, 0.33, 0.7, -1, -0.3);
+  }
+  if (x.brolly) {
+    frame(B);
+    hand(B, 0, -0.17, 1.2, 0.3, 0.5, -1, -0.3);
   }
   if (x.call) {
     set("aR", -0.62, 0.25, -0.12);
