@@ -6,9 +6,10 @@ import { expect, test } from "@playwright/test";
 
 const FILE = path.resolve(import.meta.dirname, "../../dist-single/chitwan.html");
 
-test("the one-file game plays from disk without a network", async ({ browser }) => {
+test("the one-file game plays from disk without a network", async ({ browser, browserName }) => {
   test.skip(!fs.existsSync(FILE), "dist-single/chitwan.html is not built");
-  const context = await browser.newContext({ offline: true, viewport: { width: 960, height: 560 } });
+  const late = browserName === "webkit"; // without a network it opens no files from disk, either
+  const context = await browser.newContext({ offline: !late, viewport: { width: 960, height: 560 } });
   const page = await context.newPage();
   const problems = [];
   page.on("pageerror", (error) => problems.push(error.message));
@@ -17,6 +18,7 @@ test("the one-file game plays from disk without a network", async ({ browser }) 
     if (!/^(file|blob|data):/.test(request.url())) problems.push(`asks for ${request.url().slice(0, 90)}`);
   });
   await page.goto(pathToFileURL(FILE).href);
+  if (late) await context.setOffline(true);
   await page.waitForFunction("window.G", null, { timeout: 90_000 });
   await page.evaluate(() => {
     VIEW.renderer.render = () => {}; // drawing without a graphics card would slow down everything else

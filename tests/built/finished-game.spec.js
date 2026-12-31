@@ -59,18 +59,22 @@ test("old saves, sound and the offline start", async ({ context }) => {
     ).toEqual({ who: "saurav", wear: "white", money: 123456, garage: ["sedan", "suv"] });
 
     // the lips follow the measured loudness: silence would leave them shut
-    const heard = await page.evaluate(async () => {
-      let loudest = 0;
-      for (const line of ["y_walk", "y_hi", "y_news", "y_nice"]) {
-        G.talk.line(null, ["", ""], line);
-        for (let i = 0; i < 25 && loudest < 0.06; i++) {
-          await new Promise((resolve) => setTimeout(resolve, 40));
-          loudest = Math.max(loudest, G.p.mesh.userData.say || 0);
-        }
-      }
-      return loudest;
-    });
-    expect(heard, "the player's voice is heard").toBeGreaterThan(0.05);
+    let next = 0;
+    const heard = () =>
+      page.evaluate(
+        async (line) => {
+          let loudest = 0;
+          G.talk.line(null, ["", ""], line);
+          for (let i = 0; i < 25 && loudest < 0.06; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 40));
+            loudest = Math.max(loudest, G.p.mesh.userData.say || 0);
+          }
+          return loudest;
+        },
+        ["y_walk", "y_hi", "y_news", "y_nice"][next++ % 4],
+      );
+    // the voices arrive after the street does, in CI a good while after
+    await expect.poll(heard, { message: "the player's voice is heard", timeout: 60_000 }).toBeGreaterThan(0.05);
 
     const kept = () =>
       page.evaluate(async () =>
