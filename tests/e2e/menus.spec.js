@@ -72,3 +72,23 @@ test("Each real restaurant sells what its name says", async ({ game: { page: p, 
   );
   ok("the dishes follow the name", R.yes && R.no && R.dal < R.n / 2, [R.yes, R.no, R.dal]);
 });
+
+test("Exit to the start screen, with everything saved", async ({ game: { page: p, ok } }) => {
+  await p.evaluate(() => {
+    G.p.money = 54321;
+    dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape" })); // the pause menu
+  });
+  const loaded = p.waitForEvent("load");
+  await p.evaluate(() => {
+    window.old = 1;
+    document.getElementById("leave").click();
+  });
+  await loaded;
+  await p.waitForFunction("window.G && !window.old", null, { timeout: 150_000, polling: 200 });
+  const r = await p.evaluate(() => ({
+    title: !document.getElementById("title").classList.contains("off"),
+    again: !document.getElementById("again").hidden,
+    money: G.p.money,
+  }));
+  ok("the start screen is there, and Continue goes on with the same money", r.title && r.again && r.money === 54321, r);
+});

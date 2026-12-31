@@ -44,7 +44,8 @@
 .rail .go2 {
   margin-inline: 5px;
 }
-#pausep.start #pmap {
+#pausep.start #pmap,
+#pausep.start #leave {
   display: none;
 }
 .tabs {

@@ -546,7 +546,7 @@ function w_ok(dt) {
   }
   atX = p.x;
   atZ = p.z;
-  if (wait > 0) {
+  if (wait > 0 || view.rush) {
     wait -= Math.max(dt, 0.02);
     view.rush = 1;
     g.ty = undefined;
@@ -554,7 +554,7 @@ function w_ok(dt) {
     if (!p.veh) p.mesh.position.set(p.x, p.y, p.z); // in a vehicle the seat keeps its place
     g.camera(dt);
     view.update(p.x, p.z, dt);
-    if (!view.settled() && wait > 0) return false;
+    if (!view.settled(p.x, p.z, wait > 0 ? 130 : 1)) return false; // on a slow computer some houses come later, but never the road
     wait = view.rush = 0;
     ui.fade(false);
   }
@@ -799,6 +799,11 @@ function controls() {
     g.weather.set(e.target.value);
   };
   $("resume").onclick = () => pause("pause");
+  $("leave").onclick = () => {
+    store(snap());
+    resume(false);
+    location.reload(); // the start screen, with everything saved
+  };
   // switches that are on or off, kept under their own keys
   const flag = (id, normal, set) => {
     const box = $(id),
