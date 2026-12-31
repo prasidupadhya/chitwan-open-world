@@ -41,19 +41,22 @@ test("nearly every drivable road can be reached from Pulchowk", () => {
   expect([...drivable].filter((n) => seen.has(n)).length / drivable.size).toBeGreaterThan(0.95);
 });
 
-test("houses do not stand on main roads", () => {
+test("houses do not stand on roads", () => {
   let blocked = 0;
   let checked = 0;
   for (const road of w.roads) {
-    if (road.kind > 2 || road.bridge || hyp(road.mx - 0, road.mz - 0) > 900) continue;
+    if (road.kind > 5 || road.bridge || hyp(road.mx, road.mz) > 900) continue;
     for (let d = 2; d < road.len; d += 10) {
       const p = w.along(road, d);
-      checked++;
-      if (w.buildingAt(p.x, p.z)) blocked++;
+      for (const side of [-1, 0, 1]) {
+        const off = side * (road.w / 2 - 0.4);
+        checked++;
+        if (w.buildingAt(p.x - p.dz * off, p.z + p.dx * off)) blocked++;
+      }
     }
   }
-  expect(checked).toBeGreaterThan(300);
-  expect(blocked / checked).toBeLessThan(0.01);
+  expect(checked).toBeGreaterThan(5000);
+  expect(blocked / checked).toBeLessThan(0.003);
 });
 
 test("a house on a slope has its door level with the ground, and does not sink into the hill", async () => {
