@@ -470,11 +470,11 @@ def leaves_sal():
 def leaves_khair():
     S = Scene(33)
     p, f, s, at0 = [], [], [], 0
-    for i in range(16):  # one feather: small leaves in pairs
+    for i in range(11):  # one feather: small leaves in pairs
         for side in (-1, 1):
-            q, g, h = leaf(1, 0.2, 0.2, 0.1, rows=4)
-            t = 0.1 + i / 17
-            q = q * 0.17 * (1 - 0.4 * abs(t - 0.45))
+            q, g, h = leaf(1, 0.13, 0.2, 0.1, rows=5)
+            t = 0.08 + i / 11.5
+            q = q * 0.25 * (1 - 0.5 * abs(t - 0.45))
             a = side * 1.15
             q = np.stack([q[:, 0] * math.cos(a) - q[:, 1] * math.sin(a) + t, q[:, 0] * math.sin(a) + q[:, 1] * math.cos(a), q[:, 2]], 1)
             p.append(q), s.append(h)

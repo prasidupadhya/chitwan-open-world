@@ -453,7 +453,7 @@ export const Fauna = {
       noon = h > 10.5 && h < 15.5;
     if (!(this.tick % 12)) this.faunaStream();
     {
-      const U = this.view.nature.uG.uAn.value;
+      const U = this.view.nature.under.uniforms.uAn.value;
       if (this.tick % 6 === 0)
         this.bigs = this.animals
           .filter((a) => a.on && a.s.r > 0.5 && a !== p.mount)

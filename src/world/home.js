@@ -599,22 +599,8 @@ export class Home {
       pave,
       1 / 2.4,
     );
-    const lawn = std(0x74824a, 0.95);
-    lawn.map = cv(256, 256, (c) => {
-      const r = rngOf(8);
-      c.fillStyle = "#b8c890";
-      c.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 9000; i++) {
-        const v = 120 + r() * 130;
-        c.strokeStyle = `rgba(${v * 0.8},${v},${v * 0.5},.5)`;
-        const x = r() * 256,
-          y = r() * 256;
-        c.beginPath();
-        c.moveTo(x, y);
-        c.lineTo(x + r() * 6 - 3, y - 5 - r() * 5);
-        c.stroke();
-      }
-    });
+    const lawn = std(0xf0ffd8, 0.95);
+    lawn.map = cv(512, 512, (c) => c.drawImage(this.g.view.assets.ground, 0, 0, 512, 512, 0, 0, 512, 512)); // the meadow of terrain.js, mown
     flat(
       [
         [-11.4, -16.9],
@@ -624,7 +610,7 @@ export class Home {
       ],
       0.02,
       lawn,
-      0.8,
+      1 / 2.29,
     );
     const ct = (this.ct = causticT());
     ct.repeat.set(1.5, 2.2);

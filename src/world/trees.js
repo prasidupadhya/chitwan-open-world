@@ -172,10 +172,13 @@ export function tree(k, q) {
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * TAU;
         P.limb(
-          [new V(Math.cos(a) * 0.07, -0.01, Math.sin(a) * 0.07), new V(Math.cos(a) * 0.012, 0.16, Math.sin(a) * 0.012)],
-          0.012,
-          0.006,
-          4,
+          [
+            new V(Math.cos(a) * 0.045, -0.01, Math.sin(a) * 0.045),
+            new V(Math.cos(a) * 0.014, 0.1, Math.sin(a) * 0.014),
+          ],
+          0.011,
+          0.013,
+          5,
         );
       }
     const cy = (S.bare + 1) / 2,

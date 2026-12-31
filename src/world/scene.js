@@ -656,7 +656,7 @@ export class Scene3D {
     off(this.mid);
     off(this.terrain.bg);
     off(this.terrain.waterBg);
-    for (const m of this.nature.grass) off(m);
+    for (const m of this.nature.under.meshes) off(m);
     off(this.gfx.horizon.trees);
     if (reach < 1000) {
       // a small mirror: only what stands close by
