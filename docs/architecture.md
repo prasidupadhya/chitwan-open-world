@@ -9,6 +9,7 @@
 | World (`w`, `G.w`)         | `world/world.js`       | The map as data: heights, roads, houses, water, routes, walls. It draws nothing, so the unit tests run it in Node |
 | View (`VIEW`)              | `world/scene.js`       | Everything you see that does not move by itself, and the picture itself: `VIEW.render()`                          |
 | UI (`ui`, `UIX`)           | `ui/hud.js`            | Signs on the screen, small map, large map                                                                         |
+| Stage (`ui.stage`)         | `ui/stage.js`          | The live picture behind the start screen and the menus where you choose clothes, vehicles and gestures            |
 | `audio`                    | `audio/audio.js`       | All sound                                                                                                         |
 
 `main.js` makes them, reads the settings and runs the loop.
@@ -112,6 +113,8 @@ When you work on a file, replacing a short name with a clear one is welcome.
 | a job             | `gameplay/moreJobs.js`: copy a short one. Play it to the end in `tests/e2e/more-jobs.spec.js`                                                                          |
 | a task of the day | A row in `TASKS` in `gameplay/today.js`, and `g.today.did("name")` where it happens                                                                                    |
 | a sound           | The file into `public/audio`, a row in `audio/soundList.js`, and its author in `CREDITS.md`                                                                            |
+| a menu            | `ui.menu(title, text, list, pick, { stage, look, ok })` in `ui/hud.js`; what the camera shows is a shot of `ui/stage.js`                                               |
+| a setting         | A `.set` row in `html/pause-menu.html` and its `onchange` in `main.js`. A `<select>` gets its row of buttons from `ui/choices.js`                                      |
 
 ## Trying things out
 

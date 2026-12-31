@@ -12,10 +12,25 @@ const GHOSTS = new Set(["gp", "momo", "slalom"]), // the way is the same every t
 
 /** One of these after a job you had not passed before. */
 export const REWARDS = [
-  { n: "More money", sub: "40% on top, now", take: (m, d) => m.g.pay(Math.round(d.pay * 0.4), "Bonus") },
-  { n: "More time", sub: "30 seconds more in your next job against the clock", take: (m) => (m.spare = 30) },
-  { n: "Double or nothing", sub: "Your next job pays double, but only at the first try", take: (m) => (m.double = 2) },
-  { n: "Good luck", sub: "The next surprise in the street pays double", take: (m) => (m.g.events.luck = 2) },
+  { n: "More money", icon: "cash", sub: "40% on top, now", take: (m, d) => m.g.pay(Math.round(d.pay * 0.4), "Bonus") },
+  {
+    n: "More time",
+    icon: "clock",
+    sub: "30 seconds more in your next job against the clock",
+    take: (m) => (m.spare = 30),
+  },
+  {
+    n: "Double or nothing",
+    icon: "dice",
+    sub: "Your next job pays double, but only at the first try",
+    take: (m) => (m.double = 2),
+  },
+  {
+    n: "Good luck",
+    icon: "star",
+    sub: "The next surprise in the street pays double",
+    take: (m) => (m.g.events.luck = 2),
+  },
 ];
 
 export const LANDMARKS = [

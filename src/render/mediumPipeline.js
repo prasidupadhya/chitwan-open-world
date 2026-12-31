@@ -95,6 +95,7 @@ export class Lens {
     this.keep = 1;
     this.share = share;
     this.scale = 1;
+    this.fine = 0;
     this.n = 0;
     this.cut = 1;
     this.eye = new Eye();
@@ -256,7 +257,7 @@ void main(){ vec2 e=1./uR1; vec3 c=textureLod(tP,vUv,0.).rgb; float a=textureLod
     wetU.uLastOn.value = glassU.uSeenOn.value = 0;
   }
   fit() {
-    const s = this.share * this.scale,
+    const s = (this.fine || this.share) * this.scale, // fine: behind a menu, where you look closely and little moves
       a = Math.max(8, Math.ceil(this.w * s)),
       b = Math.max(8, Math.ceil(this.H * s));
     if (a === this.R0.x && b === this.R0.y) return;

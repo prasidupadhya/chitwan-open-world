@@ -1,146 +1,382 @@
-/* Pause and garage panels */
+/* Pause and settings, and the panel where you choose something */
 
-#pausep {
+#pausep,
+#garage {
   position: fixed;
   inset: 0;
-  display: none;
-  place-items: center;
-  background: #061718b8;
   z-index: 30;
+  display: none;
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
     max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+/* ---------- pause ---------- */
+#pausep {
+  grid-template-columns: 330px minmax(0, 780px);
+  gap: clamp(20px, 4vw, 64px);
+  align-items: center;
+  padding-left: max(5vw, env(safe-area-inset-left));
+  background: linear-gradient(90deg, rgb(6 25 26 / 0.96) 0, rgb(6 25 26 / 0.88) 62%, rgb(6 25 26 / 0.5));
 }
 #pausep.on {
   display: grid;
 }
-#pausep > div {
-  background: var(--deep);
-  border: 1px solid #ffffff2e;
-  border-radius: 8px;
-  padding: 20px 22px;
-  width: min(560px, 94vw);
-  max-height: min(90vh, 90dvh);
-  overflow: auto;
-  -webkit-overflow-scrolling: touch;
+#pausep.on > * {
+  animation: aside 0.3s var(--ease);
 }
-#pausep h2 {
-  margin: 0 0 12px;
-  font:
-    400 28px "Yatra One",
-    serif;
+@keyframes aside {
+  from {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
 }
-#pausep .btns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0 0 14px;
+.rail {
+  display: grid;
+  gap: 12px;
 }
-#pausep button {
-  font: inherit;
-  color: #fff;
-  background: #12383b;
-  border: 1px solid #ffffff3d;
-  border-radius: 5px;
-  padding: 11px 16px;
-  min-height: 44px;
+.rail h2 {
+  margin: 0;
+  font: 400 54px/1 var(--head);
 }
-#pausep #resume {
-  background: var(--red, #d7382c);
+.rail .weave {
+  margin-bottom: 10px;
 }
-#pausep .sl {
+.rail .go2 {
+  margin-inline: 5px;
+}
+#pausep.start #pmap {
+  display: none;
+}
+.tabs {
+  display: grid;
+  gap: 2px;
+  margin-top: 10px;
+}
+.tabs button {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 40px;
+  gap: 14px;
+  min-height: 48px;
+  padding: 6px 16px;
+  border: 0;
+  background: linear-gradient(90deg, var(--river), transparent) 0 0/0 100% no-repeat;
+  font: 400 21px/1.1 var(--head);
+  color: var(--sand);
+  text-align: left;
+  transition:
+    background-size 0.25s var(--ease),
+    color 0.15s;
 }
-#pausep .sl input[type="range"] {
-  flex: 1;
-  accent-color: var(--mari);
+.tabs button:hover {
+  color: #fff;
 }
-#pausep .kl {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 4px 16px;
-  margin-top: 12px;
+.tabs button[aria-selected="true"] {
+  color: #fff;
+  background-size: 100% 100%;
+  box-shadow: inset 4px 0 0 var(--mari);
+}
+.tabs [aria-selected="true"] svg {
+  color: var(--mari);
+}
+#load_ {
+  margin: 0;
+  padding-inline: 5px;
   font-size: 14px;
+  color: var(--sand);
 }
-#pausep .kl p {
-  margin: 3px 0;
+.page {
+  align-self: center;
+  height: min(620px, 100%);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 14px;
 }
+.page section {
+  animation: come 0.3s var(--ease);
+}
+.page h3 {
+  margin: 0 0 6px;
+  font: 400 30px/1.2 var(--head);
+  color: var(--mari);
+}
+.kl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0 30px;
+}
+.kl p {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  align-items: center;
+  min-height: 42px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---------- choosing ---------- */
 #garage {
-  position: fixed;
-  inset: 0;
-  display: none;
   place-items: center;
-  background: #061718b8;
-  z-index: 30;
+  background: rgb(6 25 26 / 0.66);
 }
 #garage.on {
   display: grid;
 }
-#garage > div {
-  background: var(--deep);
-  border: 1px solid #ffffff2e;
-  border-radius: 8px;
-  padding: 22px 24px;
-  width: min(420px, 92vw);
-  max-height: 86vh;
-  overflow: auto;
+.sheet {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(440px, 100%);
+  max-height: 100%;
+  padding: 26px 30px 28px;
 }
-#garage h2 {
+#garage.on .sheet {
+  animation: come 0.32s var(--ease);
+}
+.sheet > :not(#gcars) {
+  flex-shrink: 0;
+}
+.sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 4px;
+  background:
+    var(--dhaka) 0 0/22px 14px repeat-x,
+    var(--deep);
+  border: 2px solid var(--mari);
+}
+/* With the live picture the panel stands at the side, and the picture is yours to turn */
+#garage.live {
+  place-items: stretch end;
+  grid-template-rows: minmax(0, 1fr);
+  padding-block: 0;
+  padding-right: 0;
+  background: linear-gradient(270deg, rgb(6 25 26 / 0.6), transparent 60%);
+  cursor: grab;
+  touch-action: none;
+}
+#garage.live:active {
+  cursor: grabbing;
+}
+#garage.live .sheet {
+  justify-content: center;
+  width: 430px;
+  padding: max(26px, env(safe-area-inset-top)) max(30px, env(safe-area-inset-right))
+    max(26px, env(safe-area-inset-bottom)) 60px;
+  cursor: default;
+}
+#garage.live.on .sheet {
+  animation-name: slide;
+}
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(60px);
+  }
+}
+#garage.live .sheet::before {
+  inset: 0 -80px 0 0;
+  border-width: 0 0 0 3px;
+  border-radius: 0;
+  transform: skewX(-3deg);
+  background: rgb(10 42 40 / 0.95);
+}
+.turn {
+  display: none;
+}
+#garage.live .turn {
+  display: block;
+  position: absolute;
+  left: max(24px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
   margin: 0;
-  font:
-    400 28px "Yatra One",
-    serif;
+  padding: 4px 14px;
+  border-radius: 3px;
+  background: var(--glass);
+  color: var(--sand);
+  font-size: 14px;
+  pointer-events: none;
+}
+#gt {
+  margin: 8px 0 -8px;
+  font: 400 36px/1.1 var(--head);
+  text-wrap: balance;
+}
+#garage.live #gt {
+  margin-top: 0;
+}
+#gs {
+  margin: 0;
+  color: var(--sand);
 }
 #gcars {
   display: grid;
-  gap: 8px;
-  margin: 12px 0;
+  gap: 6px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  margin: 0 -4px;
+  touch-action: pan-y;
 }
-#garage button {
-  font: inherit;
-  color: #fff;
-  background: #12383b;
-  border: 1px solid #ffffff3d;
-  border-radius: 5px;
-  padding: 11px 14px;
-  min-height: 44px;
+#gcars button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--mari) 5px, transparent 0) -5px 0 / calc(100% + 5px) 100% no-repeat
+    rgb(255 246 226 / 0.07);
   text-align: left;
+  font-weight: 600;
+  line-height: 1.25;
+  transition:
+    background-position 0.2s var(--ease),
+    background-color 0.15s;
 }
-#garage button:hover,
-#garage button:focus-visible {
-  background: #1c5a55;
+#gcars button > svg {
+  font-size: 20px;
+  color: var(--mari);
 }
-#garage button span {
-  display: grid;
+#gcars button:hover:not(:disabled),
+#gcars button:focus-visible {
+  background-color: var(--river);
 }
-#garage button small {
-  opacity: 0.72;
-  font-size: 13px;
+#gcars button[aria-pressed="true"] {
+  background-color: var(--river);
+  background-position: 0 0;
 }
-#garage button b {
+#gcars button:active:not(:disabled) {
+  background-color: var(--water);
+}
+#gcars span {
+  flex: 1;
+}
+#gcars small {
+  display: block;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--sand);
+}
+#gcars b {
   color: #ffd75e;
   white-space: nowrap;
 }
-#gcars button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
+#gcars .off b {
+  color: #ff9a8c;
 }
-#garage button:disabled {
+#gcars button:disabled {
   opacity: 0.42;
 }
-#gclose {
-  background: var(--red) !important;
-  text-align: center !important;
+#gcars.tiles {
+  grid-template-columns: 1fr 1fr;
 }
-#sky {
-  background: #0f4a46;
+#gcars.tiles button {
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-height: 88px;
+  text-align: center;
+}
+#gcars.tiles svg {
+  font-size: 28px;
+}
+#gcars.tiles span {
+  flex: none;
+}
+#gcars.tiles b:empty {
+  display: none;
+}
+/* Paint: the colour itself is the button */
+#gcars.colours {
+  grid-template-columns: repeat(5, 1fr);
+  padding: 6px;
+}
+#gcars.colours button {
+  align-items: end;
+  justify-content: center;
+  min-height: 92px;
+  padding: 0;
+  background: linear-gradient(115deg, #fff5 0 12%, #fff0 40%) var(--colour);
+  box-shadow: inset 0 0 0 1px #fff3;
+  transform: skewX(var(--slant));
+  transition:
+    transform 0.2s var(--ease),
+    box-shadow 0.2s;
+}
+#gcars.colours button:hover {
+  transform: skewX(var(--slant)) translateY(-4px);
+}
+#gcars.colours button[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 1px #fff3,
+    0 0 0 3px var(--deep),
+    0 0 0 6px var(--mari);
+}
+#gcars.colours span {
+  padding: 2px 0;
+  background: rgb(6 25 26 / 0.78);
   color: #fff;
-  border: 1px solid #ffffff40;
-  border-radius: 4px;
-  padding: 7px 10px;
-  font: inherit;
+  font-size: 13px;
+  text-align: center;
+}
+#gcars.colours b {
+  display: none;
+}
+#gfacts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px 18px;
+  margin: 2px 0;
+  font-size: 15px;
+}
+#gfacts dt {
+  color: var(--sand);
+}
+#gfacts dd {
+  display: grid;
+  grid-template-columns: 1fr 88px;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-weight: 600;
+}
+#gfacts i {
+  height: 7px;
+  transform: skewX(-24deg);
+  background: rgb(255 246 226 / 0.13);
+  position: relative;
+}
+#gfacts i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--mari);
+  transform: scaleX(var(--full, 0));
+  transform-origin: 0;
+  transition: transform 0.4s var(--ease);
+}
+.sheet .btns {
+  flex-wrap: nowrap;
+  margin-top: 6px;
+}
+.sheet .go2 {
+  flex: 1 1 auto;
+  padding-inline: 16px;
+  font-size: 20px;
+  white-space: nowrap;
+}
+#gok {
+  flex-grow: 3;
+}
+/* one thing at a time: what lies under a menu steps back */
+body:has(#pausep.on) :is(#hud, #title) {
+  opacity: 0;
 }

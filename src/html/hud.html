@@ -15,19 +15,12 @@
     <div id="time"></div>
     <div id="money"></div>
     <div id="stars">
-      <svg viewBox="0 0 24 24">
-        <path d="M12 2l3 6.6 7.1.8-5.3 4.8 1.5 7.1L12 17.7 5.700 21.300l1.500-7.100L1.900 9.400l7.100-.800z" /></svg
-      ><svg viewBox="0 0 24 24">
-        <path d="M12 2l3 6.6 7.1.8-5.3 4.8 1.5 7.1L12 17.7 5.700 21.300l1.500-7.100L1.900 9.400l7.100-.800z" /></svg
-      ><svg viewBox="0 0 24 24">
-        <path d="M12 2l3 6.6 7.1.8-5.3 4.8 1.5 7.1L12 17.7 5.700 21.300l1.500-7.100L1.900 9.400l7.100-.800z" /></svg
-      ><svg viewBox="0 0 24 24">
-        <path d="M12 2l3 6.6 7.1.8-5.3 4.8 1.5 7.1L12 17.7 5.700 21.300l1.500-7.100L1.900 9.400l7.100-.800z" /></svg
-      ><svg viewBox="0 0 24 24">
-        <path d="M12 2l3 6.6 7.1.8-5.3 4.8 1.5 7.1L12 17.7 5.700 21.300l1.500-7.100L1.900 9.400l7.100-.800z" />
-      </svg>
+      <svg><use href="#i-star" /></svg><svg><use href="#i-star" /></svg><svg><use href="#i-star" /></svg
+      ><svg><use href="#i-star" /></svg><svg><use href="#i-star" /></svg>
     </div>
-    <div id="wep"></div>
+    <div id="wep">
+      <span id="wept"></span><svg><use id="wepi" href="#i-fist" /></svg>
+    </div>
     <div id="cashfx"></div>
   </div>
   <div id="job">
@@ -48,7 +41,7 @@
     </div>
     <canvas id="mini" width="375" height="255"></canvas>
     <div class="m"><b id="hp"></b></div>
-    <div class="m"><b id="st"></b></div>
+    <div class="m thin"><b id="st"></b></div>
     <div id="where">
       <div id="loc"></div>
       <div id="ward"></div>
@@ -56,21 +49,50 @@
   </div>
   <div class="br">
     <div id="veh">
+      <svg viewBox="0 0 120 104" aria-hidden="true">
+        <path d="M22.9 97.1A52 52 0 1 1 97.1 97.1" pathLength="100" />
+        <path id="dial" d="M22.9 97.1A52 52 0 1 1 97.1 97.1" pathLength="100" />
+      </svg>
       <div id="spd"></div>
+      <span id="unit">km/h</span>
       <small id="dl">condition</small>
       <div class="m"><b id="dmg"></b></div>
     </div>
   </div>
   <div id="stick" class="tc" aria-label="Move joystick"><div id="knob"></div></div>
-  <button id="bA" class="tc btn" type="button">Hit</button><button id="bJ" class="tc btn" type="button">Jump</button
-  ><button id="bE" class="tc btn" type="button">Use</button><button id="bW" class="tc btn" type="button">Gear</button
-  ><button id="bAim" class="tc btn" type="button">Aim</button
-  ><button id="bRadio" class="tc btn" type="button">Radio</button
-  ><button id="bM" class="tc btn topbtn" type="button">Map</button
-  ><button id="bC" class="tc btn topbtn" type="button">Talk</button
-  ><button id="bP" class="tc btn topbtn" type="button">Phone</button
-  ><button id="bV" class="tc btn topbtn" type="button">View</button
-  ><button id="bPause" class="tc btn topbtn" type="button" aria-label="Pause">Menu</button>
+  <button id="bA" class="tc btn" type="button">
+    <svg><use href="#i-fist" /></svg><span>Hit</span>
+  </button>
+  <button id="bJ" class="tc btn" type="button">
+    <svg><use href="#i-jump" /></svg><span>Jump</span>
+  </button>
+  <button id="bE" class="tc btn" type="button">
+    <svg><use href="#i-hand" /></svg><span>Use</span>
+  </button>
+  <button id="bW" class="tc btn" type="button">
+    <svg><use href="#i-khukuri" /></svg><span>Swap</span>
+  </button>
+  <button id="bAim" class="tc btn" type="button">
+    <svg><use href="#i-aim" /></svg><span>Aim</span>
+  </button>
+  <button id="bRadio" class="tc btn" type="button">
+    <svg><use href="#i-radio" /></svg><span>Radio</span>
+  </button>
+  <button id="bM" class="tc btn topbtn" type="button">
+    <svg><use href="#i-map" /></svg><span>Map</span>
+  </button>
+  <button id="bC" class="tc btn topbtn" type="button">
+    <svg><use href="#i-talk" /></svg><span>Talk</span>
+  </button>
+  <button id="bP" class="tc btn topbtn" type="button">
+    <svg><use href="#i-phone" /></svg><span>Phone</span>
+  </button>
+  <button id="bV" class="tc btn topbtn" type="button">
+    <svg><use href="#i-view" /></svg><span>View</span>
+  </button>
+  <button id="bPause" class="tc btn topbtn" type="button">
+    <svg><use href="#i-menu" /></svg><span>Menu</span>
+  </button>
   <div id="big">
     <div id="bigt"></div>
     <div id="bigs"></div>

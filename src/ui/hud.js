@@ -16,6 +16,14 @@ const shown = {},
   wide = (id, to) => {
     if (shown[id] !== to) $(id).style.width = shown[id] = to;
   };
+const icon = (name) => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"),
+    use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#i-${name}`);
+  svg.append(use);
+  return svg;
+};
+const HANDS = ["fist", "khukuri", "dart", "pistol", "rifle"];
 const POINT = [0, 0]; // on the map: filled again for every dot
 export class UI {
   constructor(w, mapImg) {
@@ -243,15 +251,41 @@ export class UI {
     setTimeout(() => d.classList.add("out"), 5200);
     setTimeout(() => d.remove(), 5800);
   }
-  menu(title, sub, list, pick) {
+  /**
+   * Something to choose. `list` = [{ n, sub, tag, icon, colour, facts, off }], `pick(i)` gets the choice.
+   * as: "rows", "tiles" or "colours". stage: what the camera shows meanwhile (stage.js). look(i): the choice under the mouse
+   * or the keys, to show it before it is taken. ok: the words on the button that takes it; without them a click takes it at once.
+   * start: chosen from the beginning. next: another menu follows, the picture stays.
+   */
+  menu(title, sub, list, pick, { as = "rows", stage, look, ok, start = 0, next } = {}) {
     $("gt").textContent = title;
     $("gs").textContent = sub;
-    const L = $("gcars");
+    const L = $("gcars"),
+      take = (i) => {
+        if (!next) this.closeGarage();
+        pick(i);
+      };
+    let chosen = ok ? start : -1;
+    const show = (i) => {
+        if (i < 0 || list[i].off === true) return;
+        this.facts(list[i].facts);
+        look?.(i);
+      },
+      choose = (i) => {
+        chosen = i;
+        [...L.children].forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+        $("gok").textContent = typeof ok === "function" ? ok(i) : ok;
+        $("gok").disabled = !!list[i]?.off;
+        show(i);
+      };
+    L.className = as;
     L.replaceChildren(
       ...list.map((m, i) => {
         const b = document.createElement("button"),
           a = document.createElement("span"),
           c = document.createElement("b");
+        if (m.icon) b.append(icon(m.icon));
+        if (m.colour) b.style.setProperty("--colour", m.colour);
         a.textContent = m.n;
         if (m.sub) {
           const s = document.createElement("small");
@@ -260,20 +294,51 @@ export class UI {
         }
         c.textContent = m.tag || "";
         b.append(a, c);
-        b.disabled = !!m.off;
-        b.onclick = () => {
-          this.closeGarage();
-          pick(i);
-        };
+        b.classList.toggle("off", !!m.off);
+        b.disabled = !!m.off && !ok;
+        // the mouse and a finger choose, and the button below takes it. Enter and the gamepad (detail 0) take what they stand on
+        b.onclick = (e) => (!ok || (!e.detail && chosen === i && !m.off) ? take(i) : choose(i));
+        b.onpointerenter = (e) => e.pointerType === "mouse" && !b.disabled && show(i);
+        b.onfocus = () => (ok ? choose(i) : show(i));
         return b;
       }),
     );
+    L.onpointerleave = () => show(chosen);
+    $("gok").hidden = !ok || !list.length;
+    $("gok").onclick = () => take(chosen);
+    this.facts();
+    if (ok && list.length) choose(chosen);
     $("garage").classList.add("on");
+    $("garage").classList.toggle("live", !!stage);
+    document.body.classList.add("choosing");
     this.onGarage?.(true);
-    (L.querySelector("button:not(:disabled)") || $("gclose")).focus();
+    if (stage) {
+      this.stage.measure($("garage").firstElementChild);
+      this.stage.open(stage);
+    }
+    (L.children[Math.max(0, chosen)] || $("gclose")).focus({ preventScroll: true });
+  }
+  /** Numbers of what is chosen, as bars: [name, value in words, 0 to 1]. */
+  facts(rows) {
+    const box = $("gfacts");
+    box.hidden = !rows;
+    if (!rows) return;
+    while (box.children.length < rows.length * 2) {
+      const value = document.createElement("dd");
+      value.append(document.createElement("i"), document.createElement("span"));
+      box.append(document.createElement("dt"), value);
+    }
+    rows.forEach(([name, words, share], i) => {
+      box.children[i * 2].textContent = name;
+      const { firstChild: bar, lastChild: text } = box.children[i * 2 + 1];
+      bar.style.setProperty("--full", clamp(share, 0.04, 1));
+      text.textContent = words;
+    });
   }
   closeGarage() {
     $("garage").classList.remove("on");
+    document.body.classList.remove("choosing");
+    this.stage?.close();
     this.onGarage?.(false);
   }
   fade(on) {
@@ -337,13 +402,21 @@ export class UI {
         m = ((g.time % 1) * 60) | 0;
       text("time", `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`);
       text(
-        "wep",
-        ["Fists", "Khukuri", `Dart rifle ${p.darts}`, `Pistol ${p.ammo}`, `Ranger rifle ${p.rounds || 0}`][p.weapon] +
-          (g.input.auto ? " · running on" : ""),
+        "wept",
+        (g.input.auto ? "Running on · " : "") +
+          ["Fists", "Khukuri", `Dart rifle  ${p.darts}`, `Pistol  ${p.ammo}`, `Ranger rifle  ${p.rounds || 0}`][
+            p.weapon
+          ],
       );
+      if (shown.wepi !== p.weapon) $("wepi").setAttribute("href", `#i-${HANDS[(shown.wepi = p.weapon)]}`);
       const v = p.veh,
         a = p.mount;
-      text("spd", v ? `${Math.round(Math.abs(v.v) * 3.6)} km/h` : a ? a.s.n : "");
+      text("spd", v ? `${Math.round(Math.abs(v.v) * 3.6)}` : a ? a.s.n : "");
+      if (v) {
+        const turned = `${Math.round(clamp(Math.abs(v.v) / v.s.max, 0, 1) * 100)} 200`;
+        if (shown.dial !== turned) $("dial").style.strokeDasharray = shown.dial = turned;
+      }
+      $("veh").classList.toggle("beast", !v);
       $("spd").classList.toggle("fast", !!v && g.patrol.over);
       wide("dmg", v ? clamp((v.hp / v.s.hp) * 100, 0, 100) + "%" : a ? clamp(100 - a.temper, 0, 100) + "%" : 0);
       $("veh").classList.toggle("on", !!(v || a));

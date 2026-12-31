@@ -1,26 +1,29 @@
 // Keyboard, mouse, gamepad and touch. All of them feed the same actions, and each one is tracked on its own: if a gamepad drops out while a key is held, you keep going.
 import { audio } from "../audio/audio.js";
 import { clipLen } from "../people/gestures.js";
+import { yourself } from "../ui/stage.js";
 import { clamp, hyp } from "../world/world.js";
 
 const $ = (i) => document.getElementById(i),
-  name = (id, to) => {
-    const b = $(id);
-    if (b && b.textContent !== to) b.textContent = to;
+  name = (id, to, icon) => {
+    const b = $(id)?.querySelector("span");
+    if (!b || b.textContent === to) return;
+    b.textContent = to;
+    $(id).querySelector("use").setAttribute("href", `#i-${icon}`);
   },
   KEY = 1,
   PAD = 2,
   TOUCH = 4,
   OLD = { ShiftRight: "ShiftLeft", NumpadEnter: "Enter" };
 const MOVES = [
-  ["Wave", "wave", 1],
-  ["Clap", "clap", 3],
-  ["Cheer", "cheer", 2],
-  ["Dance", "dance", 14, 1],
-  ["Dance, arms up", "dance2", 8, 1],
-  ["Push-ups", "pushup", 8],
-  ["Salute", "salute", 1],
-  ["Fold your arms", "fold", 5],
+  ["Wave", "wave", 1, 0, "wave"],
+  ["Clap", "clap", 3, 0, "clap"],
+  ["Cheer", "cheer", 2, 0, "cheer"],
+  ["Dance", "dance", 14, 1, "dance"],
+  ["Dance, arms up", "dance2", 8, 1, "cheer"],
+  ["Push-ups", "pushup", 8, 0, "pushup"],
+  ["Salute", "salute", 1, 0, "salute"],
+  ["Fold your arms", "fold", 5, 0, "fold"],
 ];
 export class Input {
   constructor(c) {
@@ -83,10 +86,13 @@ export class Input {
       if (!inVeh) this.touchGas = this.touchBrake = 0;
       document.body.classList.toggle("in-veh", inVeh);
       document.body.classList.toggle("has-radio", hasRadio);
-      name("bA", inVeh ? "Gas" : p.weapon >= 2 ? "Fire" : "Hit");
-      name("bJ", inVeh ? "Brake" : "Jump");
-      name("bE", inVeh ? "Exit" : "Use");
-      name("bAim", inVeh ? "Horn" : p.aim > 1 ? "Aim*" : "Aim");
+      const armed = p.weapon >= 2;
+      if (inVeh) name("bA", "Gas", "gas");
+      else name("bA", armed ? "Fire" : "Hit", armed ? "aim" : p.weapon ? "khukuri" : "fist");
+      name("bJ", inVeh ? "Brake" : "Jump", inVeh ? "brake" : "jump");
+      name("bE", inVeh ? "Exit" : "Use", inVeh ? "exit" : "hand");
+      name("bAim", inVeh ? "Horn" : "Aim", inVeh ? "horn" : "aim");
+      $("bAim").classList.toggle("held", !inVeh && p.aim > 1);
     }
     let x = this.down("KeyD", "ArrowRight") - this.down("KeyA", "ArrowLeft") + P.x + S.x,
       y = this.down("KeyW", "ArrowUp") - this.down("KeyS", "ArrowDown") + P.y + S.y + (this.touchGas || 0);
@@ -105,6 +111,7 @@ export class Input {
       p = g.p,
       st = this.state();
     code = OLD[code] || code;
+    if (st === "title" && code === "Escape") return this.pause("pause");
     if (st === "title" || st === "load") return;
     if (st === "pause") {
       if (code === "Escape" && performance.now() - this.pausedAt > 350) this.pause("pause");
@@ -112,6 +119,8 @@ export class Input {
     }
     if (st === "garage") {
       if (code === "Escape" || code === "KeyE") ui.closeGarage();
+      const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[code];
+      if (d) this.move("garage", d);
       return;
     }
     if (code === "KeyM" || code === "Tab" || (st === "map" && code === "Escape")) return this.pause("map");
@@ -159,6 +168,14 @@ export class Input {
       ui.toast(audio.on ? "Sound on" : "Sound off");
     } else if (code === "KeyG") this.moves();
   }
+  /** Everything in a menu that the arrows and the gamepad can stand on. */
+  stops(menu) {
+    return [...$(menu).querySelectorAll("button,input,summary")].filter((e) => e.offsetParent && !e.disabled);
+  }
+  move(menu, d) {
+    const L = this.stops(menu);
+    L[(L.indexOf(document.activeElement) + d + L.length) % L.length]?.focus();
+  }
   gear(i) {
     const p = this.g.p;
     if (p.weapon === i && !p.draw) return;
@@ -174,14 +191,16 @@ export class Input {
     const { g, ui } = this,
       p = g.p;
     if (p.mode !== "foot" || p.mount || p.pose || p.swim || p.down) return;
+    const look = {};
     ui.menu(
       "What will you do?",
       "Move to stop. Dance, and people around you join in.",
-      MOVES.map((q) => ({ n: q[0] })),
+      MOVES.map((q) => ({ n: q[0], icon: q[4] })),
       (i) => {
         const q = MOVES[i];
         p.emote = { k: q[1], t: 0, T: clipLen(q[1]) * q[2], crowd: q[3] };
       },
+      { as: "tiles", stage: yourself(g, look), look: (i) => (look.clip = MOVES[i][1]) },
     );
   }
   // ---------- keyboard ----------
@@ -441,7 +460,9 @@ export class Input {
       st = this.state(),
       menu =
         st === "title"
-          ? "title"
+          ? $("pausep").classList.contains("on")
+            ? "pausep"
+            : "title"
           : st === "garage"
             ? "garage"
             : st === "pause"
@@ -455,20 +476,15 @@ export class Input {
       ay = dz(q.axes[1] || 0);
     if (menu) {
       P.x = P.y = P.run = 0;
-      const V = [...$(menu).querySelectorAll("button,select,summary")].filter((e) => e.offsetParent && !e.disabled);
       P.wait = Math.max(0, (P.wait || 0) - dt);
       const d = hit(13) || hit(15) ? 1 : hit(12) || hit(14) ? -1 : !P.wait && Math.abs(ay) > 0.6 ? Math.sign(ay) : 0;
-      if (d && V.length) {
+      if (d) {
         P.wait = 0.22;
-        const i = V.indexOf(document.activeElement);
-        V[(i + d + V.length) % V.length].focus();
+        this.move(menu, d);
       }
-      if (hit(0)) {
-        if (V.includes(document.activeElement)) document.activeElement.click();
-        else V[0]?.click();
-      }
+      if (hit(0)) ($(menu).contains(document.activeElement) ? document.activeElement : this.stops(menu)[0])?.click();
       if (hit(1)) {
-        if (st === "title") $("backb")?.click();
+        if (menu === "title") $("backb")?.click();
         else this.press("Escape");
       }
       P.b = B;

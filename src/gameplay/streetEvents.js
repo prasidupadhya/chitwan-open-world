@@ -556,7 +556,10 @@ export class Events {
         g.ui.menu(
           "A lost wallet",
           `There is रु ${sum.toLocaleString("en-IN")} inside, and a card with an address near ${l[0]}.`,
-          [{ n: "Take it back to the owner" }, { n: "Keep the money" }],
+          [
+            { n: "Take it back to the owner", icon: "heart" },
+            { n: "Keep the money", icon: "cash" },
+          ],
           (i) => {
             if (i) return this.end("Nobody saw. Probably.", sum, "Found money");
             C.back = 1;

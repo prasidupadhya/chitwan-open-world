@@ -3,7 +3,6 @@ import "./styles/index.css";
 import "./render/fog.js";
 import "./world/streetLamps.js";
 import { audio } from "./audio/audio.js";
-import { FILE } from "./engine/assets.js";
 import { device, firstLevel } from "./engine/device.js";
 import { FrameBudget } from "./engine/frameBudget.js";
 import { Input } from "./engine/input.js";
@@ -21,7 +20,9 @@ import { LEVELS } from "./render/qualityPresets.js";
 import { release } from "./render/release.js";
 import { SmoothEdges } from "./render/smoothEdges.js";
 
+import { makeChoices } from "./ui/choices.js";
 import { UI } from "./ui/hud.js";
+import { RIVER, Stage, atTheRiver } from "./ui/stage.js";
 import { folkIds } from "./people/bodies.js";
 import { polish } from "./vehicles/carBodies.js";
 import { fonts } from "./world/bazaar.js";
@@ -154,7 +155,7 @@ try {
         const was = battery;
         battery = !b.charging;
         if (battery && !was && state === "play" && !cfg("fps"))
-          ui?.toast("On battery: 30 frames a second to stay cool. Change it on the start screen.");
+          ui?.toast("On battery: 30 frames a second to stay cool. Change it in the settings.");
       };
       f();
       b.addEventListener("chargingchange", f);
@@ -223,6 +224,7 @@ async function boot(hot) {
   ui.closeMap = () => $("map").classList.contains("on") && pause("map");
   g.day = +(cfg("day") || 120);
   view.who = g.p;
+  ui.stage = new Stage(g);
   g.weather = new Weather(g, cfg("sky"));
   if (save.money !== undefined) {
     g.p.money = save.eco === 2 ? save.money : Math.max(150000, save.money * 20);
@@ -269,25 +271,25 @@ async function boot(hot) {
   window.claude?.hot?.snapshot?.(snap);
   const back = resume(),
     straight = hot?.playing || back; // on with the game, without the title
+  if (!straight) ui.stage.open((river = atTheRiver(g)));
   await everything(bar, straight);
   await Promise.all([clothes, heard]);
   $("load").hidden = true;
   $("go").hidden = false;
+  if (river) ui.stage.measure($("go"));
   {
     const who = (w) => {
       $("title")
         .querySelectorAll(".pick button")
         .forEach((b) => b.setAttribute("aria-pressed", b.dataset.who === w));
-      if (g.p.who !== w) g.places.be(w);
+      if (g.p.who === w) return;
+      g.places.be(w);
+      river?.choose(w);
+      store(snap());
     };
-    for (const b of $("title").querySelectorAll(".pick button")) {
-      b.style.backgroundImage = `url(${FILE(`phone/p_${b.dataset.who}.jpg`)})`;
-      b.onclick = () => {
-        who(b.dataset.who);
-        store(snap());
-      };
-    }
+    for (const b of $("title").querySelectorAll(".pick button")) b.onclick = () => who(b.dataset.who);
     who(g.p.who);
+    handle($("title"), (x) => river && who(river.nearest(x, view.cam)));
     const page = (h, from = "next") => {
       $("go").hidden = !!h;
       for (const k of ["how", "cred"]) $(k).hidden = h !== k;
@@ -297,6 +299,7 @@ async function boot(hot) {
     };
     $("next").onclick = () => page("how");
     $("backb").onclick = () => page();
+    $("setb").onclick = () => settings(true);
     $("credb").onclick = () => page("cred");
     $("credx").onclick = () => page(0, "credb");
     $("again").hidden = save.money === undefined;
@@ -322,7 +325,7 @@ async function everything(bar, straight) {
   const { p } = g,
     spots = [
       [p, startView],
-      [BRIDGE, titleView],
+      [RIVER, titleView],
     ].slice(0, straight ? 1 : 2),
     build = async ([at, aim], i) => {
       view.keep = spots[1 - i]?.[0];
@@ -358,14 +361,9 @@ const turn = () =>
     };
     port2.postMessage(0);
   });
-const BRIDGE = { x: -470, z: -1000 };
-function titleView() {
-  const x = -470 + Math.sin(fly + 2.2) * 330,
-    z = -1010 + Math.cos(fly + 2.2) * 330,
-    gy = g.w.ground(BRIDGE.x, BRIDGE.z);
-  view.setTime(16.1);
-  view.cam.position.set(x, gy + 62, z);
-  view.cam.lookAt(-560, gy + 6, -1090);
+function titleView(dt = STEP) {
+  view.setTime(16.55);
+  ui.stage.step(dt);
 }
 function startView() {
   view.setTime(g.time);
@@ -474,6 +472,7 @@ function size() {
   R.setPixelRatio(L ? dprMax : dpr);
   R.setSize(wide, tall, false);
   view.resize(wide, tall);
+  ui?.stage?.measure();
   if (view.post) {
     R.getDrawingBufferSize(SIZE);
     view.post.size(SIZE.x, SIZE.y);
@@ -482,6 +481,8 @@ function size() {
 function play() {
   audio.init();
   view.keep = null;
+  if (river) ui.stage.close();
+  river = null;
   $("title").classList.add("off");
   $("hud").classList.add("on");
   document.body.classList.toggle("touch", touch);
@@ -584,7 +585,7 @@ function advance(raw) {
   audio.ear(view.cam);
   ui.frame(g, ms, raw);
 }
-let fly = 0,
+let river = null, // the picture of the start screen
   asked = false,
   busy = false; // the graphics setting is changing
 /** Asks for the next picture, unless nobody can see it: a hidden page costs nothing. */
@@ -617,9 +618,12 @@ function loop(t) {
   inp.frame(raw);
   if (state === "play") advance(raw);
   else if (state === "title") {
-    fly += Math.min(raw, 0.05) * 0.035;
-    titleView();
-    view.update(BRIDGE.x, BRIDGE.z, raw);
+    titleView(Math.min(raw, 0.05));
+    view.update(RIVER.x, RIVER.z, raw);
+  } else if (state === "garage" && ui.stage.shot) {
+    view.nMoved = 0;
+    ui.stage.step(Math.min(raw, 0.05));
+    view.update(g.p.x, g.p.z, raw);
   } else if (!stale) return; // a menu is open: the last picture stays
   stale = false;
   cool.begin();
@@ -652,8 +656,38 @@ function lighter() {
     q.cars = Math.max(10, q.cars - 5);
   }
 }
+/** The settings on the start screen: the same page as in the pause menu. */
+function settings(on) {
+  $("pausep").classList.toggle("on", on);
+  $("pausep").classList.toggle("start", on);
+  $("pt").textContent = on ? "Settings" : "Paused";
+  $("resume").textContent = on ? "Done" : "Back to the street";
+  (on ? $("resume") : $("setb")).focus();
+}
+/** Drags on an empty part of a screen turn what stands behind it. `tap(x)`: a press without a drag. */
+function handle(screen, tap) {
+  let x = null,
+    far = 0;
+  screen.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button,a,input,summary,p,.sheet")) return;
+    x = e.clientX;
+    far = 0;
+  });
+  addEventListener("pointermove", (e) => {
+    if (x === null) return;
+    far += Math.abs(e.clientX - x);
+    ui.stage.drag(e.clientX - x);
+    x = e.clientX;
+  });
+  for (const n of ["pointerup", "pointercancel"])
+    addEventListener(n, (e) => {
+      if (x !== null && far < 6 && n === "pointerup") tap?.(e.clientX);
+      x = null;
+    });
+}
 function pause(m) {
   if (m === "pause") {
+    if (state === "title") return void ($("pausep").classList.contains("on") && settings(false));
     const o = state !== "pause";
     if (o && state !== "play") return;
     state = o ? "pause" : "play";
@@ -712,6 +746,7 @@ function report(raw) {
 function controls() {
   inp = new Input({ g, ui, touch, cfg, lock, state: () => state, pause });
   $("play").onclick = play;
+  handle($("garage"));
   {
     const m = cfg("music") !== "" ? +cfg("music") : 25,
       s = +(cfg("sound") || 100),
@@ -732,16 +767,12 @@ function controls() {
       if (n) ui.toast(`${n} of your songs are on the radio now. Get in a vehicle and press R to change station.`);
     };
   }
-  // on the start screen and in the pause menu
-  for (const box of [$("gfx"), $("gfx2")]) {
-    box.value = gfx();
-    box.onchange = () => {
-      gfx(box.value);
-      $("gfx").value = $("gfx2").value = box.value;
-      store(snap());
-      setGraphics(box.value);
-    };
-  }
+  $("gfx").value = gfx();
+  $("gfx").onchange = (e) => {
+    gfx(e.target.value);
+    store(snap());
+    setGraphics(e.target.value);
+  };
   $("fps").value = cfg("fps");
   $("fps").onchange = (e) => cfg("fps", e.target.value);
   $("day").value = cfg("day") || "120";
@@ -794,6 +825,7 @@ function controls() {
   });
   $("debugc").onchange = toggleDebug;
   if (new URLSearchParams(location.search).get("debug") === "1") toggleDebug();
+  makeChoices($("pausep"));
   $("pmap").onclick = () => {
     pause("pause");
     pause("map");

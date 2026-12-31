@@ -1,11 +1,24 @@
-/* Colours and the defaults of every element */
+/* Colours, type and the defaults of every element. The look comes from the logo: a painted signboard, cut at a slant,
+   with a gold line round it and a band of Dhaka cloth under it. */
 
 :root {
-  --river: #0c4a45;
+  --ink: #06191a;
   --deep: #0a2a28;
+  --river: #0c4a45;
+  --water: #176a62; /* one step lighter, for what lies under the mouse */
   --mari: #ffb81c;
   --red: #d8342a;
+  --brick: #7d150e;
   --cream: #fff6e2;
+  --sand: #cfc9b4; /* quieter words */
+  --leaf: #5fc46b;
+  --sky: #48b7d8;
+  --glass: rgb(6 25 26 / 0.84); /* over the running game */
+  --line: rgb(255 246 226 / 0.16);
+  --head: "Yatra One", Mukta, serif;
+  --slant: -9deg;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dhaka: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 14'%3E%3Cpath fill='%23120f10' d='M0 0h22v14H0z'/%3E%3Cpath fill='%23fff6e2' d='m11 0 7 7-7 7-7-7z'/%3E%3Cpath fill='%23d8342a' d='m11 3.5 3.5 3.5-3.5 3.5L7.5 7zM0 2l5 5-5 5zM22 2v10l-5-5z'/%3E%3C/svg%3E");
 }
 * {
   box-sizing: border-box;
@@ -28,6 +41,8 @@ body {
     sans-serif;
   overscroll-behavior: none;
   touch-action: manipulation;
+  scrollbar-color: var(--water) transparent;
+  scrollbar-width: thin;
 }
 input,
 textarea,
@@ -50,25 +65,42 @@ button {
   color: inherit;
   cursor: pointer;
 }
-button:focus-visible,
-summary:focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 2px;
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 3px;
 }
 [hidden] {
   display: none !important;
 }
+svg:has(> use) {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 kbd {
   font:
-    700 14px Mukta,
+    700 14px/1.5 Mukta,
     sans-serif;
   display: inline-block;
   min-width: 26px;
   text-align: center;
   background: var(--cream);
-  color: #10201f;
-  border-radius: 4px;
+  color: var(--ink);
+  border-radius: 3px;
   padding: 1px 7px;
   box-shadow: 0 2px 0 #a99f86;
   margin: 0 2px;
+}
+.weave {
+  flex: none;
+  height: 14px;
+  background: var(--dhaka) 0 0/22px 14px repeat-x;
 }

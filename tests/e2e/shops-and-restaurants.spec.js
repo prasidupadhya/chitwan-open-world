@@ -8,6 +8,7 @@ test("Going in, ordering, eating, buying, leaving", async ({ game: { page: p, ok
     UIX.instant = 1;
     window.nth = (n) => {
       const b = [...document.querySelectorAll("#gcars button:not(:disabled)")][n];
+      b.focus(); // choose it, then take it, as with the keys
       b.click();
       return b.textContent;
     };

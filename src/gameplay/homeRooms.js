@@ -6,7 +6,9 @@ import { outfits } from "./outfits.js";
 import { night } from "../render/sharedUniforms.js";
 import { ball, box, cyl } from "../vehicles/carBodies.js";
 import { makeVehicle } from "../vehicles/makeVehicle.js";
+import { vehicle } from "../ui/stage.js";
 import { VEH } from "../vehicles/vehicleData.js";
+import { factsOf } from "./shopRooms.js";
 import { std } from "../world/home.js";
 import { cv, plankT } from "../world/homeTextures.js";
 import { rngOf } from "../world/world.js";
@@ -307,10 +309,10 @@ export const HomeRooms = {
       "Laptop",
       `Bank balance ${rs(g.p.money)}. Jobs done ${d} of ${n}. Places found ${m?.found.size || 0}. Vehicles ${g.home.count()}. Outfits ${outfits(g.p.who).filter((o) => !o.p || this.own.has(o.id)).length} of ${outfits(g.p.who).length}.`,
       [
-        { n: "Show the nearest car showroom" },
-        { n: "Show the nearest bike showroom" },
-        { n: "Show the nearest place to eat" },
-        { n: "Show the nearest clothes shop" },
+        { n: "Show the nearest car showroom", icon: "car" },
+        { n: "Show the nearest bike showroom", icon: "bike" },
+        { n: "Show the nearest place to eat", icon: "food" },
+        { n: "Show the nearest clothes shop", icon: "shirt" },
       ],
       (i) => {
         const k = ["cars", "bikes", "eat", "clothes"][i],
@@ -333,6 +335,14 @@ export const HomeRooms = {
     R.power = 50;
     R.signBg = "#14463b";
     R.sign = R.board(3.4, 0.7, 0, 2.9, 13.96, Math.PI);
+    const take = (c) =>
+        this.leave(() => {
+          const j = this.g.home.cars.indexOf(c);
+          if (j < 0) return;
+          const v = this.g.home.bring(j);
+          this.g.enter(v);
+        }),
+      shots = [];
     cars.forEach((c, i) => {
       const x = ((i >> 1) - (cols - 1) / 2) * 3.4,
         back = i % 2,
@@ -348,15 +358,28 @@ export const HomeRooms = {
         z,
         r: s.L / 2 + 0.75,
         t: `Drive the ${s.n}`,
-        f: () =>
-          this.leave(() => {
-            const j = this.g.home.cars.indexOf(c);
-            if (j < 0) return;
-            const v = this.g.home.bring(j);
-            this.g.enter(v);
-          }),
+        f: () => take(c),
       });
+      shots.push([m, s, { turns: false, yaw: (back ? Math.PI : 0) + 0.5 }]);
     });
+    if (cars.length)
+      R.spots.push({
+        x: -R.w / 2 + 1.5,
+        z: 7.3,
+        r: 1,
+        pri: 1,
+        t: "Choose a vehicle",
+        f: () => {
+          const views = shots.map((a) => vehicle(...a));
+          this.g.ui.menu(
+            "Your garage",
+            cars.length > 1 ? `${cars.length} vehicles. Which one today?` : "Ready when you are.",
+            cars.map((c) => ({ n: VEH[c.k].n, icon: VEH[c.k].two ? "bike" : "car", facts: factsOf(VEH[c.k]) })),
+            (i) => take(cars[i]),
+            { ok: "Drive it", stage: views[0], look: (i) => this.g.ui.stage.open(views[i]) },
+          );
+        },
+      });
     for (let i = 0; i <= cols; i++) {
       const x = (i - cols / 2) * 3.4;
       for (const z of [4.1, 10.6]) {

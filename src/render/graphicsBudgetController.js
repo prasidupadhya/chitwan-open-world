@@ -127,7 +127,8 @@ export class GraphicsBudgetController {
     this.focus(dt, g);
   }
 
-  focus(dt, g) {
+  /** `shown`: metres to what a menu shows. */
+  focus(dt, g, shown) {
     const u = dofU.uDof.value,
       p = g.p,
       aim = p.aim > 0 && p.weapon > 1,
@@ -135,8 +136,8 @@ export class GraphicsBudgetController {
       want = !this.dofOn || g.seat || aim || (g.viewN === 2 && !close) ? 0 : close ? 1 : p.veh || p.mount ? 0.5 : 0.28,
       k = 1 - Math.exp(-dt * 5),
       o = p.veh?.m.position || p.mesh.position;
-    u.x = lerp(u.x, clamp(this.view.cam.position.distanceTo(o), 1.2, 60), k);
-    u.y = lerp(u.y, want * this.fx.dof, k);
+    u.x = lerp(u.x, shown || clamp(this.view.cam.position.distanceTo(o), 1.2, 60), k);
+    u.y = lerp(u.y, (shown && this.dofOn ? 0.8 : want) * this.fx.dof, k);
     if (u.y < 0.01 && !want) u.y = 0;
   }
 

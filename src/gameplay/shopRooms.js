@@ -9,6 +9,39 @@ import { L as TALKL } from "../people/lines.js";
 import { ball, box, cyl, tube } from "../vehicles/carBodies.js";
 import { makeVehicle } from "../vehicles/makeVehicle.js";
 import { VEH } from "../vehicles/vehicleData.js";
+import { vehicle, yourself } from "../ui/stage.js";
+
+/** What the card of a vehicle says. */
+export const factsOf = ({ max, acc, hp }) => [
+  ["Top speed", `${Math.round(max * 3.6)} km/h`, max / 46],
+  ["Pull", acc > 12 ? "Very strong" : acc > 9 ? "Strong" : acc > 6 ? "Steady" : "Gentle", acc / 17],
+  ["Body", hp > 140 ? "Tough" : hp > 90 ? "Solid" : "Light", hp / 170],
+];
+const COLOURS = [
+  ["Red", "#b5202a"],
+  ["Black", "#15171a"],
+  ["Blue", "#1d4fa0"],
+  ["White", "#f2f2ee"],
+  ["Silver", "#9aa0a5"],
+]; // the paint of the seeds from 1000 on: makeVehicle.js
+
+/** A car of the showroom in the picture, without the price boards in front of it. */
+const shown = (R, k) => {
+  const shot = vehicle(R.cars[k].T, VEH[k]),
+    { step, end } = shot,
+    boards = (on) => {
+      for (const c of Object.values(R.cars)) c.board.visible = on;
+    };
+  shot.step = (dt, turn) => {
+    boards(false);
+    step(dt, turn);
+  };
+  shot.end = () => {
+    boards(true);
+    end();
+  };
+  return shot;
+};
 
 export const ShopRooms = {
   // ---------- clothes shop ----------
@@ -97,10 +130,11 @@ export const ShopRooms = {
 
   shop(R) {
     const { g } = this,
-      L = outfits(g.p.who).filter((o) => o.p && !this.own.has(o.id));
+      L = outfits(g.p.who).filter((o) => o.p && !this.own.has(o.id)),
+      look = {};
     g.ui.menu(
       R.at.n,
-      L.length ? "New clothes go on straight away and stay in your wardrobe." : "You own everything in the shop.",
+      L.length ? "Try them on. What you buy stays in your wardrobe." : "You own everything in the shop.",
       L.map((o) => ({ n: o.n, tag: rs(o.p), off: g.p.money < o.p })),
       (i) => {
         const o = L[i];
@@ -119,12 +153,18 @@ export const ShopRooms = {
         g.ui.toast(`Looking sharp: ${o.n}.`);
         g.ui.save?.();
       },
+      {
+        ok: (i) => (g.p.money < L[i].p ? "Too expensive" : `Buy for ${rs(L[i].p)}`),
+        stage: yourself(g, look),
+        look: (i) => (look.wear = L[i].f),
+      },
     );
   },
 
   wardrobe() {
     const { g } = this,
-      L = outfits(g.p.who).filter((o) => !o.p || this.own.has(o.id));
+      L = outfits(g.p.who).filter((o) => !o.p || this.own.has(o.id)),
+      look = {};
     g.ui.menu(
       "Wardrobe",
       "Buy more at any clothes shop in town.",
@@ -133,6 +173,15 @@ export const ShopRooms = {
         this.dress(L[i].id);
         audio.play("coin");
         g.ui.save?.();
+      },
+      {
+        ok: "Wear this",
+        start: Math.max(
+          0,
+          L.findIndex((o) => o.id === this.wear),
+        ),
+        stage: yourself(g, look),
+        look: (i) => (look.wear = L[i].f),
       },
     );
   },
@@ -143,6 +192,7 @@ export const ShopRooms = {
       big = kind !== "bikes",
       R = this.shell(big ? 21 : 13, big ? 13 : 9, 4, tileT("#d4d5d4", "#c3c5c6"), 0xf5f6f6, 0xd8dcdf),
       { K } = R;
+    R.cars = {};
     R.power = big ? 55 : 28;
     R.light = [0, 3.9, big ? 6 : 4.4];
     R.signBg = "#12385c";
@@ -156,6 +206,7 @@ export const ShopRooms = {
         r = big ? 2.75 : 1.35;
       T.position.set(x, 0.14, z);
       T.add(m);
+      R.cars[k] = { T, m };
       R.in.add(T);
       R.anim.push((t, dt) => (T.rotation.y += dt * (big ? 0 : 0.35)));
       if (big) T.rotation.y = Math.PI + (i % 2 ? 0.32 : -0.32);
@@ -186,6 +237,7 @@ export const ShopRooms = {
         },
         512,
       );
+      R.cars[k].board = R.in.children.at(-1);
       K.put("steel", cyl(0.02, 0.02, 0.76, 8), x, 0.38, z - (big ? s.L / 2 + 0.74 : 1.74));
       R.spots.push({
         x,
@@ -216,9 +268,10 @@ export const ShopRooms = {
           );
         T.line(o, TALKL.s_run, "s_run");
         this.g.ui.say(T.who(o), ...TALKL.s_run);
-        this.g.ui.toast("Walk up to a vehicle to see its price.");
+        this.browse(R);
       },
     });
+    R.spots.push({ x: R.w / 2 - 2, z: R.d - 2.7, r: 1.1, t: "See every model", f: () => this.browse(R) });
     R.man(makePed(6), -R.w / 2 + 1.6, 2.6, 0.8);
     for (const s of [-1, 1]) {
       K.put("pot2", cyl(0.24, 0.17, 0.42, 16), s * (R.w / 2 - 0.6), 0.21, 0.7);
@@ -241,6 +294,31 @@ export const ShopRooms = {
     return this.showroom("cars");
   },
 
+  /** Every model of the showroom, one after the other. */
+  browse(R) {
+    const { g } = this,
+      L = Object.keys(R.cars),
+      shots = L.map((k) => shown(R, k));
+    g.ui.menu(
+      R.at.n,
+      "Every model can be driven home today.",
+      L.map((k) => ({
+        n: VEH[k].n,
+        tag: rs(PRICE[k]),
+        icon: VEH[k].two ? "bike" : "car",
+        off: g.p.money < PRICE[k],
+        facts: factsOf(VEH[k]),
+      })),
+      (i) => this.buy(L[i], R),
+      {
+        ok: (i) => (g.p.money < PRICE[L[i]] ? `${rs(PRICE[L[i]] - g.p.money)} short` : "Choose a colour"),
+        stage: shots[0],
+        look: (i) => g.ui.stage.open(shots[i]),
+        next: true,
+      },
+    );
+  },
+
   buy(k, R) {
     const { g } = this,
       p = g.p,
@@ -250,12 +328,25 @@ export const ShopRooms = {
       g.ui.toast(`You need ${rs(c - p.money)} more for the ${n}. Jobs and surprises around town pay well.`);
       return audio.play("bad");
     }
-    if (g.home.count() > 11) return g.ui.toast("Your garage is full: twelve vehicles.");
-    const cols = ["Red", "Black", "Blue", "White", "Silver"];
+    if (g.home.count() > 11) {
+      if (g.ui.stage?.shot) g.ui.closeGarage();
+      return g.ui.toast("Your garage is full: twelve vehicles.");
+    }
+    const { T, m } = R.cars[k],
+      shot = shown(R, k),
+      painted = (R.cars[k].painted ||= []),
+      show = (body) => {
+        for (const o of [m, ...painted]) if (o) o.visible = o === body;
+      },
+      { end } = shot;
+    shot.end = () => {
+      end();
+      show(m);
+    };
     g.ui.menu(
       n,
-      `Pay ${rs(c)} and drive it home?`,
-      cols.map((q) => ({ n: q })),
+      `${rs(c)}. Pick a colour and drive it home.`,
+      COLOURS.map(([name, colour]) => ({ n: name, colour, facts: factsOf(VEH[k]) })),
       (i) => {
         g.pay(-c, n);
         const at = R.at;
@@ -277,6 +368,15 @@ export const ShopRooms = {
           this.bought = (this.bought || 0) + 1;
           g.ui.save?.();
         });
+      },
+      {
+        as: "colours",
+        ok: `Buy for ${rs(c)}`,
+        stage: shot,
+        look: (i) => {
+          if (!painted[i]) T.add((painted[i] = makeVehicle(k, 1000 + i)));
+          show(painted[i]);
+        },
       },
     );
   },

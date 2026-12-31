@@ -11,9 +11,9 @@
   gap: 9px;
 }
 #tsub {
-  background: #071f1eee;
+  background: var(--glass);
   border-left: 5px solid var(--mari);
-  border-radius: 5px;
+  border-radius: 3px;
   padding: 11px 16px;
 }
 #tsub b {
@@ -42,16 +42,16 @@
   align-items: center;
   text-align: left;
   min-height: 46px;
-  background: #0c4a45f2;
+  background: rgb(12 74 69 / 0.94);
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   padding: 8px 13px;
   font-weight: 600;
   font-size: 16.5px;
 }
 #topt button:hover,
 #topt button:focus-visible {
-  background: #15675f;
+  background: var(--water);
 }
 #topt.many {
   grid-template-columns: 1fr 1fr 1fr;
@@ -94,9 +94,9 @@
   flex: none;
   width: 25px;
   height: 25px;
-  border-radius: 4px;
+  border-radius: 3px;
   background: var(--cream);
-  color: #10201f;
+  color: var(--ink);
   display: grid;
   place-content: center;
   font-size: 15px;

@@ -34,7 +34,11 @@ test("The first jobs from start to end", async ({ game: { page: p, ok } }) => {
           }
         }
         UIX.instant = 1;
-        const clickNth = (n) => [...document.querySelectorAll("#gcars button:not(:disabled)")][n].click();
+        const clickNth = (n) => {
+          const b = [...document.querySelectorAll("#gcars button:not(:disabled)")][n];
+          b.focus(); // choose it, then take it, as with the keys
+          b.click();
+        };
         if (/Eat at 3/.test(s.t)) {
           if (G.p.veh) G.exit();
           const L = G.places.list.filter((q) => q.k === "eat"),

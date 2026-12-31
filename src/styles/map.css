@@ -5,7 +5,7 @@
   inset: 0;
   background: var(--deep);
   display: none;
-  grid-template-columns: 1fr 300px;
+  grid-template-columns: 1fr 330px;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 #map.on {
@@ -26,12 +26,15 @@
 #side {
   padding: 18px;
   overflow: auto;
-  background: var(--river);
+  background: var(--deep);
+  border-left: 3px solid var(--mari);
+}
+#closemap {
+  width: calc(100% - 10px);
+  margin: 0 5px 20px;
 }
 #side h2 {
-  font:
-    400 28px "Yatra One",
-    serif;
+  font: 400 28px var(--head);
   margin: 0 0 4px;
   color: var(--mari);
 }
@@ -44,15 +47,15 @@
 }
 #jobs button {
   text-align: left;
-  background: #0a2a28;
+  background: var(--river);
   border: 0;
-  border-radius: 4px;
+  border-radius: 3px;
   padding: 9px 12px;
   font-weight: 700;
   font-size: 17px;
 }
 #jobs button:hover {
-  background: #123c39;
+  background: var(--water);
 }
 #jobs small {
   display: block;
@@ -66,10 +69,10 @@
   margin: 0 0 8px;
   padding: 0 13px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   font: inherit;
-  background: #fff6e2;
-  color: #10201f;
+  background: var(--cream);
+  color: var(--ink);
 }
 #found {
   display: grid;
@@ -81,15 +84,15 @@
   width: 100%;
   text-align: left;
   min-height: 44px;
-  background: #0a2a28;
+  background: var(--river);
   border: 0;
-  border-radius: 4px;
+  border-radius: 3px;
   padding: 8px 12px;
   font-weight: 600;
 }
 #found button:hover,
 #clearway:hover {
-  background: #123c39;
+  background: var(--water);
 }
 #found small {
   display: block;
@@ -99,39 +102,6 @@
 #clearway {
   margin-bottom: 12px;
   text-align: center;
-}
-.snd {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-.snd label {
-  display: grid;
-  grid-template-columns: 80px 1fr;
-  align-items: center;
-  min-height: 40px;
-}
-.snd input[type="range"] {
-  accent-color: var(--mari);
-  width: 100%;
-}
-.snd .own {
-  grid-template-columns: 1fr;
-  gap: 4px;
-}
-.snd input[type="file"] {
-  font: inherit;
-  font-size: 14px;
-  max-width: 100%;
-}
-#closemap {
-  width: 100%;
-  background: var(--red);
-  border: 0;
-  border-radius: 4px;
-  padding: 11px;
-  font-weight: 700;
-  margin-bottom: 14px;
 }
 #zoom {
   position: absolute;
@@ -145,8 +115,8 @@
   height: 46px;
   font-size: 25px;
   border: 0;
-  border-radius: 4px;
-  background: #0a2a28;
+  border-radius: 3px;
+  background: var(--deep);
   line-height: 1;
 }
 #taxi {
@@ -157,10 +127,10 @@
   font:
     700 16px Mukta,
     sans-serif;
-  color: #10201f;
-  background: #ffc93c;
+  color: var(--ink);
+  background: var(--mari);
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   cursor: pointer;
 }
 #taxi:disabled {
