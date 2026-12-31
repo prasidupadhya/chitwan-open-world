@@ -56,6 +56,21 @@ test("houses do not stand on main roads", () => {
   expect(blocked / checked).toBeLessThan(0.01);
 });
 
+test("a house on a slope has its door level with the ground, and does not sink into the hill", async () => {
+  await w.ensure(7085, 5545);
+  const wrong = [];
+  for (const tile of w.tiles.values())
+    for (const { p, front, y, top } of tile.blds || []) {
+      let up = -1e9;
+      for (let i = 0; i < p.length; i += 2) up = Math.max(up, w.height(p[i], p[i + 1]));
+      const a = (front * 2) % p.length,
+        b = (a + 2) % p.length,
+        step = w.height((p[a] + p[b]) / 2, (p[a + 1] + p[b + 1]) / 2) - y;
+      if (top < up + 1.5 || step > 0.81) wrong.push([Math.round(p[0]), Math.round(p[1]), top - up, step]);
+    }
+  expect(wrong).toEqual([]);
+});
+
 test("no road falls into a canal", () => {
   const holes = [];
   let crossings = 0;

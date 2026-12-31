@@ -147,12 +147,12 @@ export const Houses = {
         .replace("#include <common>", "#include <common>\nattribute vec4 iA,iB,iW,iR; varying vec4 vK;")
         .replace(
           "#include <uv_vertex>",
-          "float cr=cos(iA.w),sr=sin(iA.w); mat3 ro=mat3(cr,0.,sr,0.,1.,0.,-sr,0.,cr); vec3 sz=vec3(iB.x,iB.y+1.2,iB.z); float top=step(.5,normal.y); vec2 rep=vec2(max(1.,floor((abs(normal.x)>.5?sz.z:sz.x)/3.4+.5)),max(1.,floor(iB.y/3.1+.5))); vec2 fuv=top>.5?vec2(.5,.95):vec2(uv.x,(uv.y*sz.y-1.2)/iB.y)*rep; vMapUv=vEmissiveMapUv=fuv; vK=vec4(top>.5?iR.rgb:iW.rgb,(1.-top)*iB.w);",
+          "float cr=cos(iA.w),sr=sin(iA.w); mat3 ro=mat3(cr,0.,sr,0.,1.,0.,-sr,0.,cr); float low=1.2+iR.w*25.5; vec3 sz=vec3(iB.x,iB.y+low,iB.z); float top=step(.5,normal.y); vec2 rep=vec2(max(1.,floor((abs(normal.x)>.5?sz.z:sz.x)/3.4+.5)),max(1.,floor(iB.y/3.1+.5))); vec2 fuv=top>.5?vec2(.5,.95):vec2(uv.x,(uv.y*sz.y-low)/iB.y)*rep; vMapUv=vEmissiveMapUv=fuv; vK=vec4(top>.5?iR.rgb:iW.rgb,(1.-top)*iB.w);",
         )
         .replace("#include <beginnormal_vertex>", "vec3 objectNormal=ro*normal;")
         .replace(
           "#include <begin_vertex>",
-          "vec3 transformed=ro*((position+vec3(0.,.5,0.))*sz)+vec3(iA.x,iA.y-1.2,iA.z);",
+          "vec3 transformed=ro*((position+vec3(0.,.5,0.))*sz)+vec3(iA.x,iA.y-low,iA.z);",
         );
       s.fragmentShader = s.fragmentShader
         .replace("#include <common>", "#include <common>\nvarying vec4 vK; uniform float uNight,uPow;")
@@ -201,7 +201,7 @@ export const Houses = {
     const big = b.area > 420;
     if (big && b.f >= 3 && k < 0.35) s = "glass";
     else if (b.f === 1 && b.area < 150 && (k < 0.38 || (blueRoof && k < 0.6))) s = "tin";
-    else if (b.f === 1 && b.area < 110 && !this.w.wardAt(b.cx, b.cz) && k < 0.58) s = "mud";
+    else if (b.f === 1 && b.area < 110 && !blueRoof && !this.w.wardAt(b.cx, b.cz) && k < 0.58) s = "mud";
     else if (k < 0.2) s = "brick";
     else s = "paint";
     const col = arr(PAINT[(r() * PAINT.length) | 0]);
@@ -282,6 +282,7 @@ export const Houses = {
           W[o + q] = clamp(st.col[q] * 255, 0, 255);
           R[o + q] = clamp(rt[q] * 255, 0, 255);
         }
+        R[o + 3] = Math.min(255, b.base * 10); // the stone base on a slope, in 0.1 m
         i++;
       }
     }
@@ -400,7 +401,7 @@ export const Houses = {
           isF = i === front,
           bays = l < 1.6 ? 1 : Math.max(1, Math.round(l / 3.3)),
           P = (t, y, o = 0) => [ax + ux * t + nn[0] * o, y, az + uz * t + nn[2] * o];
-        G.quad(P(0, b.y - 1.6), P(l, b.y - 1.6), P(l, b.y), P(0, b.y), nn, X, [0.5, 0.48, 0.45]);
+        G.quad(P(0, b.y - b.base - 1.6), P(l, b.y - b.base - 1.6), P(l, b.y), P(0, b.y), nn, X, [0.5, 0.48, 0.45]);
         const U = [];
         if (isF && shop && (door || !(s === "glass" && b.shop))) {
           const real = (sg || []).filter((q) => !q.k && q.name !== door?.name),

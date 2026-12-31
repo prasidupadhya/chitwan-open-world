@@ -752,6 +752,7 @@ export function buildWorld(W, far, io) {
           z0 = 1e9,
           z1 = -1e9,
           g = 1e9,
+          up = -1e9,
           cx = 0,
           cz = 0,
           ar = 0;
@@ -762,7 +763,9 @@ export function buildWorld(W, far, io) {
           x1 = Math.max(x1, X);
           z0 = Math.min(z0, Y);
           z1 = Math.max(z1, Y);
-          g = Math.min(g, w.height(X, Y));
+          const y = w.height(X, Y);
+          g = Math.min(g, y);
+          up = Math.max(up, y);
           cx += X;
           cz += Y;
         }
@@ -772,15 +775,21 @@ export function buildWorld(W, far, io) {
         }
         cx /= m;
         cz /= m;
+        // on a slope the front door is level with the ground before it: a stone base reaches down to the lowest corner, and more floors rise out of the hill behind
+        const e = (B[o + 3] % m) * 2,
+          e1 = (e + 2) % (m * 2),
+          floor = up - g > 0.8 ? clamp(w.height((p[e] + p[e1]) / 2, (p[e + 1] + p[e1 + 1]) / 2), g, up) : g,
+          storeys = B[o + 1] + Math.round((up - floor) / 3.1);
         const b = {
           i: (T.a * 92821 + T.b * 68917 + T.blds.length * 31) >>> 0,
-          f: B[o + 1],
+          f: storeys,
           shop: fl & 1,
           front: B[o + 3],
           col: [((c >> 10) & 31) * 8 + 4, ((c >> 5) & 31) * 8 + 4, (c & 31) * 8 + 4],
           p,
-          y: g,
-          h: B[o + 1] * 3.1 + (fl & 1 ? 0.5 : 0.2),
+          y: floor,
+          base: floor - g,
+          h: storeys * 3.1 + (fl & 1 ? 0.5 : 0.2),
           x0,
           x1,
           z0,

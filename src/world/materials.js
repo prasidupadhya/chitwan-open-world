@@ -122,10 +122,14 @@ export const arr = (c) => [c.r, c.g, c.b],
 export const roofTint = (b, st, town) => {
   const c = b.col.map(lin),
     m = (c[0] + c[1] + c[2]) / 3 || 0.1;
-  if (st.s === "tin") return [0.62, 0.66, 0.69];
+  // painted metal keeps the colour seen from above, bare metal is grey
+  if (st.s === "tin")
+    return Math.max(...c) - Math.min(...c) > 0.5 * m ? c.map((v) => clamp((v * 0.5) / m, 0.05, 1)) : [0.62, 0.66, 0.69];
   if (st.s === "mud") return b.i % 3 ? [0.34, 0.2, 0.13] : [0.42, 0.35, 0.22];
-  const k = 0.42 / m;
-  return c.map((v) => clamp(lerp(0.42, v * k, 0.55), 0.05, 1));
+  // clear colours stay clear; concrete is grey, not the yellow of the sunlight in the picture
+  const k = 0.38 / m,
+    s = clamp((Math.max(...c) - Math.min(...c)) / m - 0.35, 0, 0.6);
+  return c.map((v) => clamp(lerp(0.38, v * k, 0.3 + 1.1 * s), 0.05, 1));
 };
 
 export const NOP = () => {}; // finished tiles never move

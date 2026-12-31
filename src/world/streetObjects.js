@@ -317,7 +317,8 @@ export const StreetObjects = {
               x = lerp(ax, bx, f),
               z = lerp(az, bz, f),
               h = t === "hedge" ? 1.2 : t === "fence" ? 1.3 : t === "barrier" ? 0.55 : 1.9;
-            if (w.nearestRoad(x, z, 3)?.d < 2.4) continue;
+            const road = w.nearestRoad(x, z);
+            if ((road && road.d < road.r.w / 2 + 0.4) || w.buildingAt(x, z)) continue;
             W2.box(
               x,
               w.height(x, z) - 0.4,
