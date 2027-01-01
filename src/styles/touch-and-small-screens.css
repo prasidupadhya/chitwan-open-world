@@ -591,6 +591,10 @@
 
 /* low screens: a phone on its side */
 @media (max-height: 520px) {
+  /* a low window on a computer: a third message would cover the small map */
+  body:not(.touch) #toasts div:nth-child(n + 3) {
+    display: none;
+  }
   #pausep {
     align-items: start;
     grid-template-columns: 220px minmax(0, 1fr);
