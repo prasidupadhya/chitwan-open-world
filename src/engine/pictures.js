@@ -3,10 +3,21 @@
 import * as THREE from "three";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { shared } from "../render/release.js";
-import { FILE } from "./assets.js";
+import { FILE, retry, whole } from "./assets.js";
 import { underway } from "./loading.js";
 
 const NONE = new Uint8Array(0);
+// Without any picture people would be invisible
+const PLAIN = {
+  format: THREE.RGBAFormat,
+  type: THREE.UnsignedByteType,
+  colorSpace: THREE.SRGBColorSpace,
+  magFilter: THREE.LinearFilter,
+  minFilter: THREE.LinearFilter,
+  get mipmaps() {
+    return [{ data: new Uint8Array([72, 84, 100, 255]), width: 1, height: 1 }];
+  },
+};
 const known = new Map();
 let loader = null;
 let limit = 1024;
@@ -19,8 +30,19 @@ manager.setURLModifier((url) => (/basis_transcoder/.test(url) ? FILE(`assets/${u
 export const fitting = (mipmaps, side) =>
   mipmaps.filter((m, i) => Math.max(m.width, m.height) <= side || i === mipmaps.length - 1);
 
+/** Unpacks a picture. Where the browser allows no workers or no WebAssembly, a plain one comes back. */
+async function unpack(name, packed) {
+  try {
+    if (!globalThis.WebAssembly) throw Error("no WebAssembly");
+    return await new Promise((done, failed) => loader.parse(packed, done, failed));
+  } catch (error) {
+    console.warn(`textures/${name}.ktx2`, error);
+    return PLAIN;
+  }
+}
+
 async function fill(name, texture) {
-  const file = await loader.loadAsync(FILE(`textures/${name}.ktx2`));
+  const file = await unpack(name, await (await retry(() => whole(`textures/${name}.ktx2`))).arrayBuffer());
   const mipmaps = fitting(file.mipmaps, limit);
   texture.dispose();
   texture.image = { width: mipmaps[0].width, height: mipmaps[0].height };

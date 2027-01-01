@@ -58,7 +58,8 @@ let g,
   debug = null;
 const die = (e) => {
   console.error(e);
-  $("lt").textContent = "Could not start: " + (e.message || e);
+  $("lt").textContent =
+    "Could not start: " + (e.message || "a file did not arrive. Check your connection and load the page again.");
 };
 function store(d) {
   try {
@@ -169,7 +170,7 @@ async function boot(hot) {
     if (cfg("fps") !== "30") cfg("fps", "");
   }
   /* once: back to the cool settings; High can be chosen again */ const save = hot?.money !== undefined ? hot : read();
-  graphics = new GraphicsBudgetController(gfx() || firstLevel(here), touch);
+  graphics = new GraphicsBudgetController(gfx() || firstLevel(here), touch, here.deep);
   level = graphics.level;
   try {
     R = new THREE.WebGLRenderer({
@@ -191,6 +192,9 @@ async function boot(hot) {
   R.shadowMap.autoUpdate = false;
   startPictures(R, graphics.q.tex);
   cool = new Cool(R, dprMax);
+  if (!here.chip)
+    document.querySelector(".sub").textContent =
+      "This browser draws without your graphics chip, so the game will be slow. Turn on graphics acceleration in its settings and start it again.";
   const bar = new Loading((percent, text) => {
     $("bar").style.width = percent + "%";
     $("lt").textContent = `${text}, ${percent}%`;
@@ -449,6 +453,7 @@ function setGraphics(wanted) {
       stale = true;
       last = performance.now();
       ui.fade(false);
+      if (level !== next) ui.toast("This graphics chip can only draw Low.");
     }
   });
   return changing;

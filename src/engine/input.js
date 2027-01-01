@@ -25,6 +25,15 @@ const MOVES = [
   ["Salute", "salute", 1, 0, "salute"],
   ["Fold your arms", "fold", 5, 0, "fold"],
 ];
+/** The controllers. A page inside another page is often not allowed to ask for them. */
+const pads = () => {
+  try {
+    return navigator.getGamepads?.() || [];
+  } catch {
+    return [];
+  }
+};
+
 export class Input {
   constructor(c) {
     // c: { g, ui, state(), pause(what), play(), lock(), cfg(), touch }
@@ -438,7 +447,7 @@ export class Input {
   }
   // ---------- gamepad (standard layout: Xbox names) ----------
   poll(dt) {
-    const L = navigator.getGamepads?.() || [];
+    const L = pads();
     let q = null;
     for (const p of L)
       if (p?.connected && (p.mapping === "standard" || p.axes.length >= 4)) {

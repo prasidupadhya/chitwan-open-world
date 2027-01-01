@@ -20,19 +20,25 @@ export function firstLevel({ touch, gpu, side }) {
   return tier === 0 || /mali|adreno/i.test(gpu) ? "low" : "medium";
 }
 
-/** Asks the browser. The name of the chip is empty where the browser keeps it private. */
+/**
+ * Asks the browser. The name of the chip is empty where the browser keeps it private.
+ * `deep`: it can draw into pictures with more light than a screen shows. Medium and High do; without it they stay black.
+ * `chip`: false if the processor has to draw, because graphics acceleration is off in the browser.
+ */
 export function device() {
   const touch = isTouch({
     coarse: matchMedia("(pointer:coarse)").matches,
     points: navigator.maxTouchPoints,
     width: innerWidth,
   });
-  let gpu = "";
+  let gpu = "",
+    deep = false;
   try {
     const gl = document.createElement("canvas").getContext("webgl2"),
       info = gl.getExtension("WEBGL_debug_renderer_info");
     gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    deep = !!gl.getExtension("EXT_color_buffer_float");
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {} // no WebGL 2: the start says so
-  return { touch, gpu, side: Math.min(screen.width, screen.height) };
+  return { touch, gpu, deep, chip: !SOFTWARE.test(gpu), side: Math.min(screen.width, screen.height) };
 }

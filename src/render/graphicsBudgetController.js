@@ -12,7 +12,7 @@ import { EveningSky } from "./eveningSky.js";
 import { Mirror, wetU } from "./filmLook.js";
 import { gradeU, makeLut } from "./grading.js";
 import { Rain } from "./particles.js";
-import { LEVELS, QualityPreset, budgetOf } from "./qualityPresets.js";
+import { LEVELS, PRESET_OF, QualityPreset, budgetOf } from "./qualityPresets.js";
 import { useShaders } from "./shaderVariant.js";
 import { night } from "./sharedUniforms.js";
 import { shine } from "./shiny.js";
@@ -25,8 +25,10 @@ export const humidHaze = (dark, wetness, rain) =>
   0.8e-4 * wetness + 1.6e-4 * dark * (0.4 + 0.6 * wetness) + 1.5e-4 * rain;
 
 export class GraphicsBudgetController {
-  constructor(level, touch = false) {
+  /** `deep`: see engine/device.js. */
+  constructor(level, touch = false, deep = true) {
     this.touch = touch;
+    this.deep = deep;
     this.owned = new Set();
     this.setLevel(level);
     this.cloud = 0;
@@ -40,6 +42,7 @@ export class GraphicsBudgetController {
   setLevel(level) {
     if (this.owned.size) throw Error("dispose() first");
     this.level = level in LEVELS ? level : "medium";
+    if (!this.deep && PRESET_OF[this.level] !== QualityPreset.Low) this.level = "low";
     // the game lowers some of q when the computer is too slow
     Object.assign(this, budgetOf(this.level, this.touch));
     useShaders({ share: this.q.lens || 1, clouds: !!this.q.pbr });
@@ -96,7 +99,7 @@ export class GraphicsBudgetController {
     this.spray = this.own(new WheelSpray(this, view.scene));
     this.own({ dispose: stripPaint });
     setLacquer(this.fx.coat, 0);
-    await this.sky.load();
+    if (this.deep) await this.sky.load();
   }
 
   /** What the weather is doing. A flash only counts half when you asked for calm pictures. */

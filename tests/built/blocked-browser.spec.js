@@ -1,0 +1,76 @@
+// The finished game where the browser refuses what it may refuse, and where the connection is weak.
+import { expect, test } from "@playwright/test";
+import { serveDist } from "./support/server.js";
+
+/** Starts to play and walks. Without a graphics card a picture takes seconds, so nothing is drawn. */
+async function play(page, url) {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(url);
+  await page.waitForFunction("window.G", null, { timeout: 150_000 });
+  await page.evaluate(() => {
+    VIEW.render = () => {};
+    document.getElementById("play").click();
+    const { t, p } = G;
+    const { x, z } = p;
+    window.WALKED = () => G.t - t > 2 && Math.hypot(p.x - x, p.z - z) > 1;
+  });
+  await page.keyboard.down("w");
+  await page.waitForFunction("WALKED()");
+  await page.keyboard.up("w");
+  await expect(page.locator("#fade")).not.toHaveClass(/on/);
+  expect(errors).toEqual([]);
+}
+
+test("storage, sound, workers, controllers, the mouse and deep pictures are refused: you can play", async ({
+  page,
+  browserName,
+}) => {
+  const server = await serveDist();
+  await page.addInitScript(() => {
+    const no = () => {
+      throw new DOMException("denied", "SecurityError");
+    };
+    const refuse = (object, name) => Object.defineProperty(object, name, { configurable: true, get: no });
+    for (const name of ["localStorage", "sessionStorage", "indexedDB", "caches"]) refuse(window, name);
+    refuse(Navigator.prototype, "serviceWorker");
+    Navigator.prototype.getGamepads = no;
+    Element.prototype.requestPointerLock = no;
+    for (const name of ["AudioContext", "webkitAudioContext", "Worker"])
+      window[name] = class {
+        constructor() {
+          no();
+        }
+      };
+    const { getExtension } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.getExtension = function (name) {
+      return /color_buffer/.test(name) ? null : getExtension.call(this, name);
+    };
+  });
+  await play(page, server.url);
+  // Chromium has no graphics chip in this test
+  if (browserName === "chromium") await expect(page.locator(".sub")).toContainText("Turn on graphics acceleration");
+  const level = () => page.evaluate(() => VIEW.gfx.level);
+  const simple = /low|eco/; // the game goes down to Eco by itself where Low is slow
+  expect(await level(), "what the graphics chip can draw").toMatch(simple);
+  await page.evaluate(() => {
+    const choice = document.getElementById("gfx");
+    choice.value = "high";
+    choice.dispatchEvent(new Event("change"));
+  });
+  await expect(page.locator("#toasts")).toContainText("can only draw Low", { timeout: 60_000 });
+  expect(await level()).toMatch(simple);
+  const shown = await page.evaluate(() => {
+    const { material } = G.p.mesh.userData.mesh;
+    return material.visible && !!material.map.image;
+  });
+  expect(shown, "you are there, in plain clothes").toBe(true);
+  await server.close();
+});
+
+test("a weak connection loses every file once: the game starts", async ({ page }) => {
+  const server = await serveDist({ lose: /\.(bin|png|jpg|json|webp|ktx2|hdr)$/ });
+  await play(page, server.url);
+  expect(server.lost.size).toBeGreaterThan(20);
+  await server.close();
+});
