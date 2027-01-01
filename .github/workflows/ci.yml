@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -18,8 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -39,6 +40,16 @@ jobs:
             exit 1
           fi
           echo "Security & hygiene checks passed."
+      - name: Keep the finished game, so that every browser plays the same files
+        uses: actions/upload-artifact@v7
+        with:
+          name: game
+          path: |
+            dist
+            dist-single
+          retention-days: 1
+          compression-level: 1
+          if-no-files-found: error
       - name: Write PR analysis summary
         if: always()
         run: |
@@ -51,75 +62,95 @@ jobs:
             echo "- \`dist-single/chitwan.html\` size: $(du -sh dist-single/chitwan.html | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  built-smoke:
-    name: Built game & mobile smoke test
+  browsers:
+    name: ${{ matrix.name }}
     needs: check
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The WebKit of a Mac is the one of Safari. Firefox gets no graphics chip on GitHub's Macs, and on Linux it needs a
+        # screen for WebGL (xvfb). Windows brings Chrome and Edge along, and only there shaders go through Direct3D.
+        include:
+          - { name: Chromium 1/2, project: built, engine: chromium, shard: --shard=1/2 }
+          - { name: Chromium 2/2, project: built, engine: chromium, shard: --shard=2/2 }
+          - { name: Chrome on Windows, project: chrome-windows, os: windows-latest }
+          - { name: Edge on Windows, project: edge-windows, os: windows-latest }
+          - { name: Firefox 1/2, project: firefox, engine: firefox, shard: --shard=1/2, screen: xvfb-run -a }
+          - { name: Firefox 2/2, project: firefox, engine: firefox, shard: --shard=2/2, screen: xvfb-run -a }
+          - { name: Firefox with strict privacy, project: private, engine: firefox, screen: xvfb-run -a }
+          - { name: Safari, project: safari, engine: webkit, os: macos-latest }
+          - { name: Safari on an iPhone, project: iphone, engine: webkit, os: macos-latest }
+          - { name: Safari on an iPad, project: ipad, engine: webkit, os: macos-latest }
+          - { name: Chrome on an Android phone, project: android, engine: chromium }
+          - name: Brave
+            project: other
+            browser: /usr/bin/brave-browser
+            get: |
+              sudo curl -fsSL --retry 5 -o /usr/share/keyrings/brave.gpg https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
+              echo "deb [signed-by=/usr/share/keyrings/brave.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main" | sudo tee /etc/apt/sources.list.d/brave.list
+              sudo apt-get update && sudo apt-get install -y brave-browser
+          - name: Opera
+            project: other
+            browser: /usr/bin/opera
+            get: |
+              curl -fsSL --retry 5 https://deb.opera.com/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/opera.gpg
+              echo "deb [signed-by=/usr/share/keyrings/opera.gpg] https://deb.opera.com/opera-stable/ stable non-free" | sudo tee /etc/apt/sources.list.d/opera.list
+              sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y opera-stable gsettings-desktop-schemas
+          - name: Chrome of May 2023
+            project: other
+            browser: /tmp/chrome-linux64/chrome
+            get: |
+              npx playwright install-deps chromium
+              curl -fsSL --retry 5 -o /tmp/chrome.zip https://storage.googleapis.com/chrome-for-testing-public/113.0.5672.63/linux64/chrome-linux64.zip
+              unzip -q /tmp/chrome.zip -d /tmp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Get the browser of Playwright
+        if: matrix.engine
+        run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Get the browser
+        if: matrix.get
+        run: ${{ matrix.get }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: game
+      - name: Play the finished game
+        run: ${{ matrix.screen }} npx playwright test --project=${{ matrix.project }} ${{ matrix.shard }}
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: report-${{ matrix.project }}-${{ strategy.job-index }}
+          path: playwright-report
+
+  live:
+    name: The published game
+    needs: check
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run build && npm run build:single
-      - name: Run built-game & offline Playwright checks
-        run: npx playwright test --project=built
-      - uses: actions/upload-artifact@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: game
+      - run: npx playwright test --project=live
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: built-playwright-report
-          path: playwright-report
-
-  browsers:
-    name: ${{ matrix.name }}
-    needs: check
-    runs-on: ${{ matrix.on }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include: # the WebKit of a Mac is the one of Safari; Firefox gets no graphics chip on GitHub's Macs, and on Linux it needs a screen for WebGL (xvfb)
-          - {
-              name: Firefox 1/2,
-              project: firefox,
-              engine: firefox,
-              on: ubuntu-latest,
-              shard: --shard=1/2,
-              screen: xvfb-run -a,
-            }
-          - {
-              name: Firefox 2/2,
-              project: firefox,
-              engine: firefox,
-              on: ubuntu-latest,
-              shard: --shard=2/2,
-              screen: xvfb-run -a,
-            }
-          - {
-              name: Firefox with strict privacy,
-              project: private,
-              engine: firefox,
-              on: ubuntu-latest,
-              screen: xvfb-run -a,
-            }
-          - { name: Safari, project: safari, engine: webkit, on: macos-latest }
-          - { name: Safari on an iPhone, project: iphone, engine: webkit, on: macos-latest }
-          - { name: Chrome on an Android phone, project: android, engine: chromium, on: ubuntu-latest }
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.engine }}
-      - run: npm run build && npm run build:single
-      - run: ${{ matrix.screen }} npx playwright test --project=${{ matrix.project }} ${{ matrix.shard }}
-      - uses: actions/upload-artifact@v5
-        if: failure()
-        with:
-          name: report-${{ matrix.project }}-${{ strategy.job-index }}
+          name: report-live
           path: playwright-report

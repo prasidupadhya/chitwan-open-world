@@ -1,10 +1,11 @@
 // The finished game, really drawn, in every browser we test: the road is under your feet and in the picture, also after
 // another graphics setting is chosen in the menu.
 import { expect, test } from "@playwright/test";
+import { lost } from "../support/lost.js";
 import { sceneryHelpers } from "../support/scenery.js";
 import { serveDist } from "./support/server.js";
 
-test("the whole street, before and after another graphics setting", async ({ page, browserName }) => {
+test("the whole street, before and after another graphics setting", async ({ page, browserName }, { project }) => {
   const server = await serveDist();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -39,8 +40,15 @@ test("the whole street, before and after another graphics setting", async ({ pag
     return most;
   });
   expect(steepest, "metres up or down in 16 metres").toBeLessThan(4);
-  // Chromium has no graphics chip here, and tests/e2e/scenery.spec.js looks at all five settings in it
-  const levels = browserName === "chromium" ? ["low", "eco", "low"] : ["low", "eco", "medium", "low"];
+  // Chromium on Linux has no graphics chip here, and tests/e2e/scenery.spec.js looks at all five settings in it
+  const windows = project.name.endsWith("windows");
+  const levels = [
+    "low",
+    "eco",
+    ...(windows || browserName !== "chromium" ? ["medium"] : []),
+    ...(windows ? ["high"] : []),
+    "low",
+  ];
   for (const level of levels) {
     await page.evaluate((level) => {
       const choice = document.getElementById("gfx");
@@ -58,6 +66,7 @@ test("the whole street, before and after another graphics setting", async ({ pag
     const share = await page.evaluate(() => LOOK());
     expect(share, `${level}: the road is in the picture`).toBeGreaterThan(0.05);
   }
+  expect(await page.evaluate(lost), "everything has a place").toEqual([]);
   expect(errors).toEqual([]);
   await server.close();
 });

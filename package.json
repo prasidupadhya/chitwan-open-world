@@ -18,7 +18,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=game",
     "check": "npm run lint && npm run format:check && npm test && npm run build",
     "film": "node scripts/dev/film.js",
     "bench": "node scripts/dev/bench.js"

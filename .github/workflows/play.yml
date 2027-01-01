@@ -16,28 +16,28 @@ permissions:
 
 jobs:
   play:
-    name: E2E shard ${{ matrix.part }}/4
+    name: E2E shard ${{ matrix.part }}/6
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Run E2E shard ${{ matrix.part }}/4
-        run: npx playwright test --project=game --shard=${{ matrix.part }}/4
+      - name: Run E2E shard ${{ matrix.part }}/6
+        run: npx playwright test --project=game --shard=${{ matrix.part }}/6
       - name: Shard summary
         if: always()
         run: |
-          echo "### E2E Shard ${{ matrix.part }}/4 — ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v5
+          echo "### E2E Shard ${{ matrix.part }}/6 — ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: report-shard-${{ matrix.part }}

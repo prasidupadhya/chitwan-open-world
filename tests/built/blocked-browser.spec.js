@@ -68,6 +68,22 @@ test("storage, sound, workers, controllers, the mouse and deep pictures are refu
   await server.close();
 });
 
+test("the link is opened inside an app, which leaves much of a browser out: you can play", async ({ page }) => {
+  const server = await serveDist();
+  await page.addInitScript(() => {
+    const none = (object, name) => Object.defineProperty(object, name, { configurable: true, value: null });
+    none(window, "localStorage");
+    for (const name of ["serviceWorker", "getGamepads", "getBattery", "vibrate", "wakeLock", "clipboard", "share"])
+      none(Navigator.prototype, name);
+    for (const name of ["requestPointerLock", "requestFullscreen", "webkitRequestFullscreen"])
+      none(Element.prototype, name);
+    for (const name of ["Notification", "speechSynthesis", "requestIdleCallback", "caches"]) none(window, name);
+    none(Screen.prototype, "orientation");
+  });
+  await play(page, server.url);
+  await server.close();
+});
+
 test("a weak connection loses every file once: the game starts", async ({ page }) => {
   const server = await serveDist({ lose: /\.(bin|png|jpg|json|webp|ktx2|hdr)$/ });
   await play(page, server.url);
