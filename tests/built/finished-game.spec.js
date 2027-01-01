@@ -1,5 +1,6 @@
 // The game as players get it: an old saved game, sound that is really heard, and a start without network.
 import { expect, test } from "@playwright/test";
+import { BUSY } from "../support/lost.js";
 import { serveDist } from "./support/server.js";
 
 const SAVED = {
@@ -26,7 +27,11 @@ test("old saves, sound and the offline start", async ({ context }) => {
     const page = await context.newPage();
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
-      if (message.type() === "error" && !/ERR_CONNECTION|Failed to load/.test(message.text()))
+      if (
+        message.type() === "error" &&
+        !/ERR_CONNECTION|Failed to load/.test(message.text()) &&
+        !BUSY.test(message.text())
+      )
         errors.push(message.text());
     });
     return page;

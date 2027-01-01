@@ -15,3 +15,6 @@ export function lost() {
   if (p && ![p.x, p.y, p.z, p.yaw, p.hp, p.money, time].every(Number.isFinite)) words.add("the player or the clock");
   return [...words].slice(0, 5);
 }
+
+/** Not a fault: the graphics chip was busy for a moment, and the game asks again (src/main.js). */
+export const BUSY = /Error creating WebGL context/;

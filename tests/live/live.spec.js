@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { lost } from "../support/lost.js";
+import { BUSY, lost } from "../support/lost.js";
 
 const html = fs.readFileSync(path.resolve(import.meta.dirname, "../../dist/index.html"), "utf8");
 const [built] = html.match(/assets\/index-[\w-]+\.js/);
@@ -13,7 +13,9 @@ for (const address of ["https://chitwan.app/", "https://chitwanopenworld.pu10.wo
     await expect.poll(served, { message: `${built} is published`, timeout: 300_000, intervals: [5_000] }).toBe(true);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    page.on("console", (message) => message.type() === "error" && errors.push(message.text().slice(0, 500)));
+    page.on("console", (message) => {
+      if (message.type() === "error" && !BUSY.test(message.text())) errors.push(message.text().slice(0, 500));
+    });
     await page.goto(address);
     await page.waitForFunction("window.G", null, { timeout: 150_000 });
     await page.evaluate(() => {

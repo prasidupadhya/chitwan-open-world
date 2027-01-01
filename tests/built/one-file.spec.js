@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
+import { BUSY } from "../support/lost.js";
 
 const FILE = path.resolve(import.meta.dirname, "../../dist-single/chitwan.html");
 
@@ -14,7 +15,9 @@ test("the one-file game plays from disk without a network", async ({ browser, br
   const page = await context.newPage();
   const problems = [];
   page.on("pageerror", (error) => problems.push(error.message));
-  page.on("console", (message) => message.type() === "error" && problems.push(message.text().slice(0, 200)));
+  page.on("console", (message) => {
+    if (message.type() === "error" && !BUSY.test(message.text())) problems.push(message.text().slice(0, 200));
+  });
   page.on("request", (request) => {
     if (!/^(file|blob|data):/.test(request.url())) problems.push(`asks for ${request.url().slice(0, 90)}`);
   });

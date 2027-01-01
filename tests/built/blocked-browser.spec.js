@@ -79,6 +79,12 @@ test("the link is opened inside an app, which leaves much of a browser out: you 
       none(Element.prototype, name);
     for (const name of ["Notification", "speechSynthesis", "requestIdleCallback", "caches"]) none(window, name);
     none(Screen.prototype, "orientation");
+    // and the graphics chip is busy at first
+    const { getContext } = HTMLCanvasElement.prototype;
+    let busy = 3;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+      return kind === "webgl2" && busy-- > 0 ? null : getContext.call(this, kind, ...rest);
+    };
   });
   await play(page, server.url);
   await server.close();

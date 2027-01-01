@@ -32,7 +32,7 @@ export function device() {
     width: innerWidth,
   });
   let gpu = "",
-    deep = false;
+    deep = true;
   try {
     const gl = document.createElement("canvas").getContext("webgl2"),
       info = gl.getExtension("WEBGL_debug_renderer_info");

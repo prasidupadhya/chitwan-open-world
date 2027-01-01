@@ -1,7 +1,7 @@
 // The finished game, really drawn, in every browser we test: the road is under your feet and in the picture, also after
 // another graphics setting is chosen in the menu.
 import { expect, test } from "@playwright/test";
-import { lost } from "../support/lost.js";
+import { BUSY, lost } from "../support/lost.js";
 import { sceneryHelpers } from "../support/scenery.js";
 import { serveDist } from "./support/server.js";
 
@@ -9,7 +9,9 @@ test("the whole street, before and after another graphics setting", async ({ pag
   const server = await serveDist();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => message.type() === "error" && errors.push(message.text().slice(0, 500)));
+  page.on("console", (message) => {
+    if (message.type() === "error" && !BUSY.test(message.text())) errors.push(message.text().slice(0, 500));
+  });
   await page.addInitScript(() => {
     localStorage.setItem("narayanghat-save-v1-gfx", "low");
     localStorage.setItem("narayanghat-save-v1-v", "11");

@@ -3,6 +3,7 @@ import "./styles/index.css";
 import "./render/fog.js";
 import "./world/streetLamps.js";
 import { audio } from "./audio/audio.js";
+import { retry } from "./engine/assets.js";
 import { device, firstLevel } from "./engine/device.js";
 import { FrameBudget } from "./engine/frameBudget.js";
 import { Input } from "./engine/input.js";
@@ -173,11 +174,15 @@ async function boot(hot) {
   graphics = new GraphicsBudgetController(gfx() || firstLevel(here), touch, here.deep);
   level = graphics.level;
   try {
-    R = new THREE.WebGLRenderer({
-      canvas: $("c"),
-      antialias: false, // the graphics setting decides: smoothEdges.js, mediumPipeline.js or highPipeline.js
-      powerPreference: graphics.q.post ? "high-performance" : "default",
-    });
+    // a busy graphics chip can refuse the first time
+    R = await retry(
+      async () =>
+        new THREE.WebGLRenderer({
+          canvas: $("c"),
+          antialias: false, // the graphics setting decides: smoothEdges.js, mediumPipeline.js or highPipeline.js
+          powerPreference: graphics.q.post ? "high-performance" : "default",
+        }),
+    );
   } catch {
     return die(
       Error("this browser has no WebGL 2. Try Chrome, Edge, Firefox or Safari with graphics acceleration on."),
