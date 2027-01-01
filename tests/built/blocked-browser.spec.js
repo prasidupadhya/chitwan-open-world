@@ -90,6 +90,52 @@ test("the link is opened inside an app, which leaves much of a browser out: you 
   await server.close();
 });
 
+/** Runs in the page: the first `dead` connections to the graphics chip are lost, each after `wait` ms. Nothing brings them back. */
+function losesChip({ dead, wait = 0, again = true }) {
+  if (performance.navigation.type === 1 && !again) return;
+  const { getContext } = HTMLCanvasElement.prototype;
+  const seen = new WeakSet();
+  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+    const gl = getContext.call(this, kind, ...rest);
+    if (kind === "webgl2" && gl && !seen.has(this) && (this.id || !wait)) {
+      seen.add(this);
+      const lose = () => gl.getExtension("WEBGL_lose_context")?.loseContext();
+      if (dead-- > 0) wait ? setTimeout(lose, wait) : lose();
+    }
+    return gl;
+  };
+}
+
+test("the graphics chip stops before the start: the game asks again on a new canvas", async ({ page }) => {
+  const server = await serveDist();
+  await page.addInitScript(losesChip, { dead: 3 });
+  await play(page, server.url);
+  expect(await page.evaluate(() => VIEW.renderer.getContext().isContextLost())).toBe(false);
+  await expect(page.locator("#toasts")).not.toContainText("can only draw Low");
+  await server.close();
+});
+
+test("the graphics chip is gone for good: the start says what to do", async ({ page }) => {
+  const server = await serveDist();
+  await page.addInitScript(losesChip, { dead: 1000 });
+  await page.goto(server.url);
+  await expect(page.locator("#lt")).toContainText("Close it completely and open it again", { timeout: 60_000 });
+  await server.close();
+});
+
+test("the graphics chip stops while the game loads: it starts over, but only once", async ({ page }) => {
+  const server = await serveDist();
+  await page.addInitScript(losesChip, { dead: 1, wait: 300, again: false });
+  await play(page, server.url);
+  expect(await page.evaluate(() => performance.navigation.type), "it was loaded again").toBe(1);
+  await page.addInitScript(losesChip, { dead: 1, wait: 300 });
+  await page.reload();
+  await expect(page.locator("#lt")).toContainText("the graphics chip stopped. Load the page again", {
+    timeout: 200_000,
+  });
+  await server.close();
+});
+
 test("a weak connection loses every file once: the game starts", async ({ page }) => {
   const server = await serveDist({ lose: /\.(bin|png|jpg|json|webp|ktx2|hdr)$/ });
   await play(page, server.url);

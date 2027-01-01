@@ -34,11 +34,14 @@ export function device() {
   let gpu = "",
     deep = true;
   try {
-    const gl = document.createElement("canvas").getContext("webgl2"),
-      info = gl.getExtension("WEBGL_debug_renderer_info");
-    gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-    deep = !!gl.getExtension("EXT_color_buffer_float");
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    const gl = document.createElement("canvas").getContext("webgl2");
+    // a chip that has just stopped has no answers
+    if (!gl.isContextLost()) {
+      const info = gl.getExtension("WEBGL_debug_renderer_info");
+      gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      deep = !!gl.getExtension("EXT_color_buffer_float");
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    }
   } catch {} // no WebGL 2: the start says so
   return { touch, gpu, deep, chip: !SOFTWARE.test(gpu), side: Math.min(screen.width, screen.height) };
 }

@@ -16,5 +16,5 @@ export function lost() {
   return [...words].slice(0, 5);
 }
 
-/** Not a fault: the graphics chip was busy for a moment, and the game asks again (src/main.js). */
-export const BUSY = /Error creating WebGL context/;
+/** Not a fault: the graphics chip was busy or stopped for a moment, and the game asks again (src/main.js). */
+export const BUSY = /Error creating WebGL context|getShaderPrecisionFormat|reading 'precision'/;

@@ -60,7 +60,10 @@ let g,
 const die = (e) => {
   console.error(e);
   $("lt").textContent =
-    "Could not start: " + (e.message || "a file did not arrive. Check your connection and load the page again.");
+    "Could not start: " +
+    (lost
+      ? "the graphics chip stopped. Load the page again."
+      : e.message || "a file did not arrive. Check your connection and load the page again.");
 };
 function store(d) {
   try {
@@ -175,19 +178,47 @@ async function boot(hot) {
   level = graphics.level;
   try {
     // a busy graphics chip can refuse the first time
-    R = await retry(
-      async () =>
-        new THREE.WebGLRenderer({
+    R = await retry(async () => {
+      try {
+        const made = new THREE.WebGLRenderer({
           canvas: $("c"),
           antialias: false, // the graphics setting decides: smoothEdges.js, mediumPipeline.js or highPipeline.js
           powerPreference: graphics.q.post ? "high-performance" : "default",
-        }),
-    );
+        });
+        if (made.getContext().isContextLost()) throw Error("the graphics chip stopped");
+        return made;
+      } catch (error) {
+        $("c").replaceWith($("c").cloneNode()); // a canvas never gets another connection to the chip
+        throw error;
+      }
+    });
   } catch {
+    // Safari loses the chip for good now and then, until it is started again
     return die(
-      Error("this browser has no WebGL 2. Try Chrome, Edge, Firefox or Safari with graphics acceleration on."),
+      Error(
+        "this browser does not let the game draw (WebGL 2). Close it completely and open it again. " +
+          "If that does not help, turn on graphics acceleration in its settings, or try Chrome, Edge, Firefox or Safari.",
+      ),
     );
   }
+  // What was uploaded to the chip is gone when it stops, and the game keeps no second copy of it: it starts over. Where the chip
+  // stops during the start, it does so only once
+  const again = () => {
+    // the newer getEntriesByType("navigation") is empty in Safari while the page loads
+    const { type, TYPE_RELOAD } = performance.navigation;
+    if (state !== "load" || type !== TYPE_RELOAD) location.reload();
+  };
+  $("c").addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    lost = true;
+    setTimeout(again, 10_000); // a chip that does not come back: the start says what to do
+    if (state === "load") return;
+    store(snap());
+    resume(state === "play" || state === "pause");
+    audio.sleep(true);
+    ui.toast("The graphics chip stopped. The game is saved and comes back in a moment.");
+  });
+  $("c").addEventListener("webglcontextrestored", again);
   R.debug.checkShaderErrors = !!navigator.webdriver;
   /* three questions to the graphics chip for every new shader, each of which waits for it: only the tests need the answers */ R.shadowMap.enabled = true;
   R.shadowMap.type = THREE.PCFShadowMap;
@@ -262,20 +293,11 @@ async function boot(hot) {
   addEventListener("orientationchange", () => setTimeout(fit, 250)); // iPhones give the old size at first
   size();
   controls();
-  $("c").addEventListener("webglcontextlost", (e) => {
-    e.preventDefault();
-    lost = true;
-    store(snap());
-    resume(state === "play" || state === "pause");
-    audio.sleep(true);
-    ui.toast("The graphics chip stopped. The game is saved and comes back in a moment.");
-  });
   addEventListener("pagehide", (e) => {
     if (e.persisted) return;
     graphics.dispose();
     view.dispose();
   });
-  $("c").addEventListener("webglcontextrestored", () => location.reload()); // what was uploaded is gone, and the game keeps no second copy of it
   setInterval(() => state === "play" && store(snap()), 8000);
   window.claude?.hot?.snapshot?.(snap);
   const back = resume(),
@@ -283,6 +305,7 @@ async function boot(hot) {
   if (!straight) ui.stage.open((river = atTheRiver(g)));
   await everything(bar, straight);
   await Promise.all([clothes, heard]);
+  if (lost) throw Error("the graphics chip stopped");
   $("load").hidden = true;
   $("go").hidden = false;
   if (river) ui.stage.measure($("go"));

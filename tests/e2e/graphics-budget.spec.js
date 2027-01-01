@@ -114,38 +114,39 @@ test("The numbers of the debug display", async ({ game: { page, ok } }) => {
   ok("and goes away", text.gone);
 });
 
-test("The graphics chip stops: the game comes back where it was", async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("narayanghat-save-v1-gfx", "eco");
-    localStorage.setItem("narayanghat-save-v1-v", "11");
+for (const comesBack of [true, false])
+  test(`The graphics chip stops${comesBack ? "" : " for good"}: the game comes back where it was`, async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("narayanghat-save-v1-gfx", "eco");
+      localStorage.setItem("narayanghat-save-v1-v", "11");
+    });
+    await page.goto("/");
+    const started = () => page.waitForFunction("window.G", null, { timeout: 150_000, polling: 200 });
+    await started();
+    const loaded = page.waitForEvent("load", { timeout: 150_000 });
+    const place = await page.evaluate((comesBack) => {
+      VIEW.renderer.render = () => {};
+      document.getElementById("play").click();
+      G.p.money = 4321;
+      window.old = true;
+      const chip = VIEW.renderer.getContext().getExtension("WEBGL_lose_context");
+      chip.loseContext();
+      if (comesBack) setTimeout(() => chip.restoreContext(), 500);
+      return [G.p.x, G.p.z];
+    }, comesBack);
+    await loaded;
+    await started();
+    const back = await page.evaluate(() => ({
+      old: window.old,
+      money: G.p.money,
+      off: document.getElementById("title").classList.contains("off"),
+      far: Math.hypot(G.p.x, G.p.z),
+    }));
+    expect(back.old).toBeUndefined();
+    expect(back.money).toBe(4321);
+    expect(back.off, "in the middle of the game, not on the start screen").toBe(true);
+    expect(Math.abs(back.far - Math.hypot(...place))).toBeLessThan(5);
   });
-  await page.goto("/");
-  const started = () => page.waitForFunction("window.G", null, { timeout: 150_000, polling: 200 });
-  await started();
-  const loaded = page.waitForEvent("load", { timeout: 150_000 });
-  const place = await page.evaluate(() => {
-    VIEW.renderer.render = () => {};
-    document.getElementById("play").click();
-    G.p.money = 4321;
-    window.old = true;
-    const chip = VIEW.renderer.getContext().getExtension("WEBGL_lose_context");
-    chip.loseContext();
-    setTimeout(() => chip.restoreContext(), 500);
-    return [G.p.x, G.p.z];
-  });
-  await loaded;
-  await started();
-  const back = await page.evaluate(() => ({
-    old: window.old,
-    money: G.p.money,
-    off: document.getElementById("title").classList.contains("off"),
-    far: Math.hypot(G.p.x, G.p.z),
-  }));
-  expect(back.old).toBeUndefined();
-  expect(back.money).toBe(4321);
-  expect(back.off, "in the middle of the game, not on the start screen").toBe(true);
-  expect(Math.abs(back.far - Math.hypot(...place))).toBeLessThan(5);
-});
 
 test.describe("on a phone", () => {
   test.use({
