@@ -1,5 +1,6 @@
 // Occlusion, roughness and metalness of a surface in one picture (ORM, the channels of glTF): red, green and blue, read with one look.
 import * as THREE from "three";
+import { trueColours } from "./trueColours.js";
 
 /**
  * Read from the colours: pale stones are worn smooth, dark gaps and cracks are rough, and little light gets into them.
@@ -7,8 +8,9 @@ import * as THREE from "three";
  */
 export function ormOf(canvas, smoothest, metal = 0) {
   const { width, height } = canvas;
-  const { data } = canvas.getContext("2d").getImageData(0, 0, width, height);
   const out = new Uint8Array(width * height * 4);
+  // colours that cannot be read: evenly rough
+  const data = trueColours() ? canvas.getContext("2d").getImageData(0, 0, width, height).data : out.slice();
   let mean = 0;
   for (let i = 0; i < data.length; i += 4) mean += data[i + 1];
   mean /= width * height;

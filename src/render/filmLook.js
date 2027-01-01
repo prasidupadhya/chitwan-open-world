@@ -220,11 +220,16 @@ export function roadMat(m, kind) {
       .replace("#include <common>", "#include <common>\nvarying vec3 vRw; varying float vEd; varying vec2 vRu;")
       .replace(
         "#include <uv_vertex>",
-        "#include <uv_vertex>\n{ vec2 g=(mat3(modelMatrix)*position).xz*.16; vMapUv=g;\n#ifdef USE_BUMPMAP\nvBumpMapUv=g;\n#endif\n#ifdef USE_ROUGHNESSMAP\nvRoughnessMapUv=g;\n#endif\n vRu=vec2(uv.x,normal.y*24.); }",
+        "#include <uv_vertex>\n{ vMapUv=(mat3(modelMatrix)*position).xz*.16; vRu=vec2(uv.x,normal.y*24.); }",
       )
       .replace("#include <beginnormal_vertex>", "vec3 objectNormal=vec3(0.,1.,0.); vEd=normal.x;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRw=(modelMatrix*vec4(position,1.)).xyz;");
     s.fragmentShader = s.fragmentShader
+      // one place for all three pictures: privacy browsers only let eight values through to here
+      .replace(
+        "#include <uv_pars_fragment>",
+        "#include <uv_pars_fragment>\n#define vBumpMapUv vMapUv\n#define vRoughnessMapUv vMapUv",
+      )
       .replace(
         "#include <common>",
         `#include <common>\nvarying vec3 vRw; varying float vEd; varying vec2 vRu; float pud=0.,wetK=0.,polish=0.,iron=0.; vec3 orm=vec3(1.,1.,0.);\n${WET}`,

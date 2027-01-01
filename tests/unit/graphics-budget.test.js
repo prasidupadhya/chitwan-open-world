@@ -8,6 +8,9 @@ import { ormOf } from "../../src/render/ormMap.js";
 import { BUDGET, LEVELS, budgetOf } from "../../src/render/qualityPresets.js";
 import { release, shared } from "../../src/render/release.js";
 import { useShaders } from "../../src/render/shaderVariant.js";
+import { trueColours } from "../../src/render/trueColours.js";
+
+vi.mock("../../src/render/trueColours.js", () => ({ trueColours: vi.fn(() => true) }));
 
 test("No setting goes over the limits of its preset", () => {
   for (const level in LEVELS)
@@ -78,6 +81,9 @@ test("Occlusion, roughness and metalness are in one picture", () => {
   expect(gapAndStone[1]).toBeGreaterThan(gapAndStone[5]); // the stone is smoother
   expect([gapAndStone[2], gapAndStone[6]]).toEqual([0, 0]);
   expect(ormOf(canvas, 0.4, 1).image.data[2]).toBe(255);
+  trueColours.mockReturnValueOnce(false); // a browser that does not show the colours
+  const even = ormOf(canvas, 0.4).image.data;
+  expect(even[1]).toBe(even[5]);
 });
 
 test("Everything is given back once, except what others use too", () => {

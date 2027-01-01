@@ -4,6 +4,7 @@ import { dry } from "../render/dampSurfaces.js";
 import { FILE } from "../engine/assets.js";
 import { underway } from "../engine/loading.js";
 import { LOOK, NZ, WET, tNz, wetU } from "../render/filmLook.js";
+import { trueColours } from "../render/trueColours.js";
 import { RG, STEP, TAU, clamp, hyp, rngOf } from "./world.js";
 
 const N = 32;
@@ -76,8 +77,9 @@ export class Terrain {
     this.lay = new Map();
     this.cs = Q.sat || 1024;
     const S = 513;
-    const arr = (w, srgb, mip) => {
+    const arr = (w, srgb, mip, wrap = THREE.ClampToEdgeWrapping) => {
       const t = new THREE.DataArrayTexture(null, w, w, this.max);
+      t.wrapS = t.wrapT = wrap;
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       t.magFilter = mip ? THREE.LinearFilter : THREE.NearestFilter;
       t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
@@ -91,7 +93,9 @@ export class Terrain {
     this.tH = arr(S);
     this.tL = arr(129);
     this.tC = arr(this.cs, 1, 1);
-    this.mats = grounds(view.assets.ground, Q.mat || 512);
+    const size = Q.mat || 512;
+    if (trueColours()) this.mats = grounds(view.assets.ground, size);
+    else this.pour((this.mats = arr(size, 1, 1, THREE.RepeatWrapping)), view.assets.ground, size);
     this.u = {
       tH: { value: this.tH },
       tL: { value: this.tL },
@@ -167,6 +171,19 @@ export class Terrain {
     else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, L, w, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, src);
     if (f) gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     R.resetState();
+  }
+  /** The nine grounds without a look at their points, for browsers that do not show them: all are equally high. */
+  pour(texture, picture, size) {
+    const c = Object.assign(document.createElement("canvas"), { width: size, height: size }),
+      g = c.getContext("2d"),
+      h = picture.height / KINDS;
+    g.globalAlpha = 0.5; // the height
+    g.imageSmoothingQuality = "high";
+    for (let k = 0; k < KINDS; k++) {
+      g.clearRect(0, 0, size, size);
+      g.drawImage(picture, 0, k * h, h, h, 0, 0, size, size);
+      this.up(texture, k, size, c, k === KINDS - 1);
+    }
   }
   add(r) {
     if (this.lay.has(r.k)) return;

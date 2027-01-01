@@ -1,6 +1,7 @@
 // Trees: the picture of their leaves, the species and how one grows.
 
 import * as THREE from "three";
+import { trueColours } from "../render/trueColours.js";
 import { V } from "./vegetation.js";
 import { TAU, clamp, hyp, lerp, rngOf } from "./world.js";
 
@@ -9,6 +10,7 @@ import { TAU, clamp, hyp, lerp, rngOf } from "./world.js";
  * large one, because plain shrinking makes crowns thin out; and what is see-through has the colour next to it, or edges would go dark.
  */
 export function cutouts(picture, size, columns, rows) {
+  if (!trueColours()) return unread(picture, size, columns, rows);
   const sizes = [],
     share = (d, w, k, f) => {
       const n = w / columns,
@@ -69,6 +71,31 @@ export function cutouts(picture, size, columns, rows) {
     t.image.data = null;
     t.mipmaps = [];
   };
+  return t;
+}
+
+/** The same without a look at the points, for browsers that do not show them: every smaller size is drawn twice, so it keeps its leaf. */
+function unread(picture, size, columns, rows) {
+  const sizes = [];
+  for (let n = size; n >= 1; n /= 2) {
+    const c = Object.assign(document.createElement("canvas"), { width: n * columns, height: n * rows }),
+      g = c.getContext("2d"),
+      from = sizes.at(-1) || picture;
+    g.imageSmoothingQuality = "high";
+    for (let i = 0; i < (n < size ? 2 : 1); i++) g.drawImage(from, 0, 0, c.width, c.height);
+    sizes.push(c);
+  }
+  for (let k = sizes.length - 2; k >= 0; k--) {
+    const g = sizes[k].getContext("2d");
+    g.globalCompositeOperation = "destination-over";
+    g.globalAlpha = 0.2; // below what counts as leaf
+    g.drawImage(sizes[k + 1], 0, 0, sizes[k].width, sizes[k].height);
+  }
+  const t = new THREE.CanvasTexture(sizes[0]);
+  t.mipmaps = sizes;
+  t.generateMipmaps = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 

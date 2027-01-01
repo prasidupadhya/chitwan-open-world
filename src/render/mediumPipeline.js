@@ -7,6 +7,7 @@ import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { DOF, dofU } from "./depthOfField.js";
 import { wetU } from "./filmLook.js";
 import { GRADE, gradeU } from "./grading.js";
+import { trueColours } from "./trueColours.js";
 import { glassU } from "./windscreen.js";
 import { clamp } from "../world/world.js";
 
@@ -54,7 +55,7 @@ export class Eye {
     this.n = 0;
   }
   look(R, t, lod = 4) {
-    if (this.wait || this.n++ % 5) return;
+    if (this.wait || this.n++ % 5 || !trueColours()) return;
     this.q.material.uniforms.t.value = t;
     this.q.material.uniforms.lod.value = lod;
     const o = R.getRenderTarget();
