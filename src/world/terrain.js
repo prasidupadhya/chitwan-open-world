@@ -1,7 +1,7 @@
 // Ground and rivers. One grid drawn many times; the graphics card reads heights, land class and satellite colour from textures, so nothing is built while you ride.
 import * as THREE from "three";
 import { dry } from "../render/dampSurfaces.js";
-import { FILE } from "../engine/assets.js";
+import { retry, whole } from "../engine/assets.js";
 import { underway } from "../engine/loading.js";
 import { LOOK, NZ, WET, tNz, wetU } from "../render/filmLook.js";
 import { trueColours } from "../render/trueColours.js";
@@ -237,8 +237,7 @@ export class Terrain {
       } else {
         // BLOCKED as KTX2: every setting needs these pictures in another size, in the layers of one array that is filled while
         // you travel. A compressed picture cannot be resized, and with all sizes the map would be a third larger to download.
-        const q = await fetch(FILE(`map/color/${r.k}.jpg`));
-        s = await createImageBitmap(await q.blob(), {
+        s = await createImageBitmap(await retry(() => whole(`map/color/${r.k}.jpg`)), {
           resizeWidth: this.cs,
           resizeHeight: this.cs,
           resizeQuality: "medium",

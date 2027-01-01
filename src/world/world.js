@@ -1056,6 +1056,7 @@ export function buildWorld(W, far, io) {
       ].map(([a, b]) => null),
     ]).then(
       ([d]) => {
+        if (!w.regions.get(k)?.ras) return void vecs.delete(k); // no houses without the ground under them: both again
         if (!done.has(k)) {
           done.add(k);
           v.q = function* () {
@@ -1169,6 +1170,7 @@ export function buildWorld(W, far, io) {
     return !!T?.ready;
   };
   w.ensure = async (x, z) => {
+    w.err = null; // what was lost on an earlier way
     for (const k of pin) loadRegion(k);
     await Promise.all([...pin].map((k) => w.regions.get(k)?.p));
     if (!w.townIn) {

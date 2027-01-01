@@ -1,7 +1,7 @@
 // Fetches the district: a small file for the whole map, then 8 km regions on demand.
 import * as THREE from "three";
 import { SONGS, audio } from "../audio/audio.js";
-import { FILE, bin, json, whole } from "./assets.js";
+import { FILE, bin, json, retry, whole } from "./assets.js";
 import { underway } from "./loading.js";
 import { readPng } from "./png.js";
 import { unpack } from "./unpackRegion.js";
@@ -12,15 +12,7 @@ import { loadCuts } from "../vehicles/vehicleParts.js";
 import { buildWorld } from "../world/world.js";
 
 const pixels = async (path) => readPng(await whole(path));
-const retry = async (f) => {
-  for (let i = 0; ; i++)
-    try {
-      return await f();
-    } catch (e) {
-      if (i > 2) throw e;
-      await new Promise((r) => setTimeout(r, 400 * 2 ** i));
-    }
-};
+const image = (path) => retry(() => new THREE.ImageLoader().loadAsync(FILE(path)));
 /** Fetches everything. `bar`: loading.js. What comes back has a promise `heard`: sounds and voices are there too. */
 export async function load(bar) {
   const J = (u) => retry(() => json(u)),
@@ -33,7 +25,7 @@ export async function load(bar) {
     ]).then(() => bar.done("people")),
     vehicles = Promise.all([
       retry(() => loadVehicles(seen("vehicles"))),
-      bin("models/vehicle-windows.bin")
+      retry(() => bin("models/vehicle-windows.bin"))
         .then(loadCuts)
         .catch(() => {}),
     ]).then(() => bar.done("vehicles")),
@@ -52,20 +44,15 @@ export async function load(bar) {
   const step = (v) => (bar.reach("map", ++files / 17), v); // nine files, and picture and streets of the four squares of the town
   // BLOCKED as KTX2: materials.webp is drawn into canvases, which mix it with paint, signs and dirt (materials.js). A canvas
   // cannot read a compressed picture. What comes out is held to the size that the graphics setting allows (fitted).
-  const mats = new THREE.ImageLoader()
-      .loadAsync(FILE("textures/materials.webp"))
+  const mats = image("textures/materials.webp")
       .catch(() => null)
       .then(step),
-    nature = Promise.all(
-      ["ground", "leaves", "grass"].map((name) =>
-        retry(() => new THREE.ImageLoader().loadAsync(FILE(`textures/nature/${name}.webp`))).then(step),
-      ),
-    ),
+    nature = Promise.all(["ground", "leaves", "grass"].map((name) => image(`textures/nature/${name}.webp`).then(step))),
     sky = retry(() => bin("textures/sky.bin")).then(step);
   const [W, F, map, places] = await Promise.all([
     J("map/main.json").then(step),
     retry(() => pixels("map/mountains.png")).then(step),
-    new THREE.ImageLoader().loadAsync(FILE("map/overview.jpg")).then(step),
+    image("map/overview.jpg").then(step),
     J("map/places.json").then(step),
   ]);
   const d = new Uint16Array(F.width * F.height);

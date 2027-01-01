@@ -41,6 +41,17 @@ export function unpackColumns(buffer) {
   return out.buffer;
 }
 
+/** Tries again when something is lost on the way: a weak connection drops one file in a hundred. */
+export async function retry(get) {
+  for (let i = 0; ; i++)
+    try {
+      return await get();
+    } catch (error) {
+      if (i > 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** i));
+    }
+}
+
 /** Fetches a file. `seen(share)` hears how much of it has arrived, from 0 to 1, if the server says how long the file is. */
 export async function whole(path, seen) {
   const response = await fetch(FILE(path));

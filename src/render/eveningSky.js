@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
-import { FILE } from "../engine/assets.js";
+import { retry, whole } from "../engine/assets.js";
 import { clamp } from "../world/world.js";
 
 const FILES = ["textures/evening-dusk.hdr", "textures/evening-storm.hdr"];
@@ -73,9 +73,8 @@ void main(){ vec3 d=uSide*vec3(1.,at),c=vec3(0.); float s=sin(uK.w),k=cos(uK.w);
     try {
       this.maps = await Promise.all(
         FILES.map(async (file) => {
-          const answer = await fetch(FILE(file));
-          if (!answer.ok) throw Error(file);
-          const { data, width, height } = new HDRLoader().parse(await answer.arrayBuffer());
+          const packed = await (await retry(() => whole(file))).arrayBuffer();
+          const { data, width, height } = new HDRLoader().parse(packed);
           const map = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.HalfFloatType);
           map.mapping = THREE.EquirectangularReflectionMapping;
           map.minFilter = map.magFilter = THREE.LinearFilter;
