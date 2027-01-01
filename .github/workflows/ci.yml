@@ -98,6 +98,13 @@ jobs:
               shard: --shard=2/2,
               screen: xvfb-run -a,
             }
+          - {
+              name: Firefox with strict privacy,
+              project: private,
+              engine: firefox,
+              on: ubuntu-latest,
+              screen: xvfb-run -a,
+            }
           - { name: Safari, project: safari, engine: webkit, on: macos-latest }
           - { name: Safari on an iPhone, project: iphone, engine: webkit, on: macos-latest }
           - { name: Chrome on an Android phone, project: android, engine: chromium, on: ubuntu-latest }

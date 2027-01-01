@@ -31,6 +31,14 @@ test("the whole street, before and after another graphics setting", async ({ pag
     Object.assign(G.p, { x: -300, z: -745 });
     G.time = 10;
   });
+  // Bharatpur lies on a plain. Some browsers change the colours that a page reads from a picture: heights must not come from there
+  const steepest = await page.evaluate(() => {
+    let most = 0;
+    for (let x = -700; x < 100; x += 16)
+      for (let z = -1100; z < -300; z += 16) most = Math.max(most, Math.abs(G.w.ground(x + 16, z) - G.w.ground(x, z)));
+    return most;
+  });
+  expect(steepest, "metres up or down in 16 metres").toBeLessThan(4);
   // Chromium has no graphics chip here, and tests/e2e/scenery.spec.js looks at all five settings in it
   const levels = browserName === "chromium" ? ["low", "eco", "low"] : ["low", "eco", "medium", "low"];
   for (const level of levels) {
