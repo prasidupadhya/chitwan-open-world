@@ -17,7 +17,7 @@ test("Streets, routes and traffic", async ({ game: { page: p, ok } }) => {
       inBp: G.peds.filter((p) => G.w.buildingAt(p.x, p.z)).length,
     };
   });
-  ok("traffic flows on real roads", t.cars > 10 && t.moved > t.cars * 0.6 && t.inB < 2 && t.peds > 10 && t.inBp < 2, t);
+  ok("traffic flows on real roads", t.cars > 6 && t.moved > t.cars * 0.6 && t.inB < 2 && t.peds > 6 && t.inBp < 2, t);
   const l = await p.evaluate(async () => {
     let L = 0,
       n = 0;

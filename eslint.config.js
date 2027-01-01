@@ -28,7 +28,7 @@ export default [
     rules: { "no-unused-vars": "off" }, // many tests measure more than they check
     languageOptions: {
       globals: Object.fromEntries(
-        "G VIEW MS UIX GRAPHICS STEP FRAME sim tp near FRIEND MISSING CENSUS ROADSHARE LOOK calm"
+        "G VIEW MS UIX GRAPHICS STEP FRAME sim tp near FRIEND MISSING CENSUS ROADSHARE LOOK WILD calm"
           .split(" ")
           .map((name) => [name, "readonly"]),
       ),

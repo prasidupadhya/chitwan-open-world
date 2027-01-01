@@ -1,5 +1,5 @@
 // Starts the real game for a test. The clock of the page stands still: a test moves time itself, so results do not depend
-// on how fast the computer is.
+// on how fast the computer is. Chance is the same in every run, too: what fails once fails again, and can be found.
 //
 // In the page a test can use:
 //   G, VIEW, MS     the game, the picture and the jobs
@@ -8,6 +8,7 @@
 //   tp(x, z)        go somewhere on foot, healthy and with empty hands
 //   near(kind)      an animal of this kind
 import { test as base, expect } from "@playwright/test";
+import { lost } from "../../support/lost.js";
 
 const IGNORE = /GPU stall|ERR_|favicon|\[vite\]/;
 
@@ -25,6 +26,13 @@ export const test = base.extend({
 
     if (!draws) await page.addInitScript(noDrawing);
     await page.addInitScript((quality) => {
+      let state = 1;
+      Math.random = () => {
+        state = (state + 0x6d2b79f5) | 0;
+        let t = Math.imul(state ^ (state >>> 15), 1 | state);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
       // Some browsers take hold of the mouse at the start and some do not. The click that takes it back is not a punch.
       HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(Error("The mouse stays free in tests"));
       localStorage.setItem("narayanghat-save-v1-gfx", quality);
@@ -52,6 +60,8 @@ export const test = base.extend({
         .toBe(true);
 
     await use({ page, ok });
+    const nowhere = await page.evaluate(lost);
+    ok("everything has a place", !nowhere.length, nowhere);
     ok("no errors in the console", !errors.length, errors.slice(0, 4));
   },
 });
