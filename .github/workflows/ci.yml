@@ -115,6 +115,11 @@ jobs:
       - name: Get the browser of Playwright
         if: matrix.engine
         run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Firefox needs a sound card to play sounds
+        if: matrix.engine == 'firefox'
+        run: |
+          sudo apt-get install -y pulseaudio
+          pulseaudio --start --exit-idle-time=-1 --load=module-null-sink
       - name: Get the browser
         if: matrix.get
         run: ${{ matrix.get }}

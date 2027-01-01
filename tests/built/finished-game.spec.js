@@ -25,6 +25,15 @@ test("old saves, sound and the offline start", async ({ context }) => {
   const errors = [];
   const open = async () => {
     const page = await context.newPage();
+    await page.addInitScript(() => {
+      window.SOUND = [];
+      window.AudioContext = class extends AudioContext {
+        constructor(...how) {
+          super(...how);
+          window.SOUND.push(this);
+        }
+      };
+    });
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
       if (
@@ -46,10 +55,9 @@ test("old saves, sound and the offline start", async ({ context }) => {
     await page.evaluate((save) => localStorage.setItem("narayanghat-save-v1", JSON.stringify(save)), SAVED);
     await page.goto(server.url);
     await ready(page);
-    await page.evaluate(() => {
-      VIEW.renderer.render = () => {}; // drawing without a graphics card would slow down everything else
-      document.getElementById("again").click();
-    });
+    // drawing without a graphics card would slow down everything else
+    await page.evaluate(() => void (VIEW.renderer.render = () => {}));
+    await page.locator("#again").click(); // by a real click: after that a browser allows sound
     await page.waitForTimeout(4000);
     expect(
       await page.evaluate(() => ({
@@ -63,7 +71,9 @@ test("old saves, sound and the offline start", async ({ context }) => {
       })),
     ).toEqual({ who: "saurav", wear: "white", money: 123456, garage: ["sedan", "suv"] });
 
-    // the lips follow the measured loudness: silence would leave them shut
+    const sound = () => page.evaluate(() => window.SOUND.map((s) => s.state === "running" && s.currentTime > 0));
+    await expect.poll(sound, { message: "the sound is on", timeout: 30_000 }).toContain(true);
+    // the lips follow the measured loudness: silence would leave them shut (without sound they would move by themselves)
     let next = 0;
     const heard = () =>
       page.evaluate(
@@ -157,7 +167,7 @@ test("The loading bar tells the truth", async ({ page }) => {
         .getEntriesByType("resource")
         .slice(from)
         .map((entry) => entry.name)
-        .filter((name) => !name.includes("/music/")),
+        .filter((name) => !/\/music\/|\/brand\/icon-/.test(name)), // the browser gets the icon of the tab when it likes
     before,
   );
   expect(late, "nothing is fetched after 100%").toEqual([]);

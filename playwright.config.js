@@ -10,6 +10,9 @@ const SOFTWARE = [
 ];
 const BUILT = { testDir: "tests/built" };
 const PHONE = ["scenery.spec.js", "mobile.spec.js", "blocked-browser.spec.js"];
+// One window at a time on GitHub: Firefox stands still while another one covers it, and the graphics chip of the Macs hangs
+// when two draw at once
+const ALONE = { ...BUILT, workers: process.env.CI ? 1 : undefined };
 const plain = { launchOptions: { args: [] } }; // the switches below are for Chromium only
 // Windows draws with Direct3D, which translates every shader in its own way. WARP is the same without a graphics card
 const windows = (channel) => ({
@@ -29,9 +32,9 @@ export default defineConfig({
     { name: "game", testDir: "tests/e2e" }, // the source, through the Vite server
     { name: "built", testDir: "tests/built" }, // the finished game in dist/: run "npm run build" first
     // the finished game again, on every other browser engine and on phones. Samsung Internet and Vivaldi are Chromium inside
-    { ...BUILT, name: "firefox", testIgnore: "mobile.spec.js", use: firefox() },
+    { ...ALONE, name: "firefox", testIgnore: "mobile.spec.js", use: firefox() },
     // like LibreWolf and Tor: a page that reads a picture gets noise, and only half of the graphics card
-    { ...BUILT, name: "private", testMatch: "scenery.spec.js", use: firefox({ "privacy.resistFingerprinting": true }) },
+    { ...ALONE, name: "private", testMatch: "scenery.spec.js", use: firefox({ "privacy.resistFingerprinting": true }) },
     // what most people play in
     { ...BUILT, name: "chrome-windows", testIgnore: "mobile.spec.js", use: windows("chrome") },
     { ...BUILT, name: "edge-windows", testIgnore: "mobile.spec.js", use: windows("msedge") },
@@ -42,9 +45,9 @@ export default defineConfig({
       testMatch: ["scenery.spec.js", "blocked-browser.spec.js"],
       use: { launchOptions: { args: SOFTWARE, executablePath: process.env.BROWSER } },
     },
-    { ...BUILT, name: "safari", testIgnore: "mobile.spec.js", use: { ...plain, browserName: "webkit" } },
-    { ...BUILT, name: "iphone", testMatch: PHONE, use: { ...devices["iPhone 15 landscape"], ...plain } },
-    { ...BUILT, name: "ipad", testMatch: PHONE, use: { ...devices["iPad Pro 11 landscape"], ...plain } },
+    { ...ALONE, name: "safari", testIgnore: "mobile.spec.js", use: { ...plain, browserName: "webkit" } },
+    { ...ALONE, name: "iphone", testMatch: PHONE, use: { ...devices["iPhone 15 landscape"], ...plain } },
+    { ...ALONE, name: "ipad", testMatch: PHONE, use: { ...devices["iPad Pro 11 landscape"], ...plain } },
     { ...BUILT, name: "android", testMatch: PHONE, use: { ...devices["Pixel 7 landscape"], deviceScaleFactor: 0.5 } },
     { name: "live", testDir: "tests/live" }, // the game on the internet, after it was published
   ],
