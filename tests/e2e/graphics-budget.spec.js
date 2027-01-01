@@ -16,7 +16,11 @@ test("Low, High and Low again: other targets, other passes, and the memory comes
       const start = { x: G.p.x, money: G.p.money, player: G.p.mesh };
       await GRAPHICS(level);
       VIEW.rush = 1;
-      for (let i = 0; i < 60; i++) FRAME();
+      // a slow computer builds fewer houses in a frame: counted is when all of them stand
+      for (let i = 0; i < 60 || (i < 900 && !(VIEW.settled(G.p.x, G.p.z, 400) && !VIEW.jobs.length)); i++) {
+        FRAME();
+        if (i % 20 === 0) await new Promise((resolve) => setTimeout(resolve));
+      }
       VIEW.rush = 0;
       // the same people each time: what they wear is not part of the setting
       G.peds.length && G.peds.splice(0).forEach((o) => o.m.removeFromParent());

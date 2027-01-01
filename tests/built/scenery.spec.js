@@ -51,6 +51,7 @@ test("the whole street, before and after another graphics setting", async ({ pag
       page.evaluate((level) => {
         if (VIEW.gfx?.level !== level || document.getElementById("fade").classList.contains("on"))
           return ["everything"];
+        if (VIEW.cam.position.distanceTo(G.p.mesh.position) > 9) return ["the camera"]; // it follows with the next frame
         return MISSING(100);
       }, level);
     await expect.poll(missing, { message: `${level}: nothing is missing`, timeout: 120_000 }).toEqual([]);
