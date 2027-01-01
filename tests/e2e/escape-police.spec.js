@@ -13,15 +13,17 @@ test("Getting away from the police", async ({ game: { page: p, ok } }) => {
         async ([kind, h]) => {
           for (const c of G.cops) G.scene.remove(c.m);
           G.cops = [];
-          for (const v of [...G.vehicles]) if (v.drv === "police" || v.empty) G.removeVehicle(v);
           const S0 = kind === "suv" ? [-300, -745] : [-60, -400];
           await tp(...S0);
+          // the car of the chase before must not stand in the way of this one
+          for (const v of [...G.vehicles]) if (v.drv === "police" || v.empty || v.chased) G.removeVehicle(v);
           G.p.god = 1;
           let v = null;
           const goal = [847, 1950];
           if (kind) {
             const q = G.w.nearestRoad(...S0, 0, 2) || G.w.nearestRoad(...S0, 2);
             v = G.addVehicle(kind, q.x, q.z, Math.atan2(q.dx, q.dz));
+            v.chased = true;
             Object.assign(G.p, { x: v.x + 1, z: v.z });
             G.use();
           }
