@@ -95,6 +95,25 @@ test("After a long way in a moment the screen stays dark until the street is the
   }
 });
 
+test("The ground comes late at the very start: the screen gets light when it is there", async ({
+  game: { page, ok },
+}) => {
+  const seen = await page.evaluate(async () => {
+    const dark = () => document.getElementById("fade").classList.contains("on");
+    const { ready } = G.w;
+    G.w.ready = () => false;
+    for (let i = 0; i < 20; i++) FRAME();
+    const before = dark();
+    G.w.ready = ready;
+    for (let i = 0; i < 3000 && dark(); i++) {
+      FRAME();
+      if (i % 10 === 0) await new Promise((r) => setTimeout(r, 15));
+    }
+    return { before, after: dark() };
+  });
+  ok("dark without ground, light with it", seen.before && !seen.after, seen);
+});
+
 test("Roads that are built while you play are cut into squares", async ({ game: { page, ok } }) => {
   test.setTimeout(300_000);
   await page.evaluate(slow, 1);

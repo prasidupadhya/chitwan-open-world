@@ -550,8 +550,8 @@ function w_ok(dt) {
   }
   if (g.places.room) return true;
   if (dark || held > 0.6 || atX === undefined || hyp(p.x - atX, p.z - atZ) > 150) {
+    wait = atX === undefined && !dark ? 0 : 2.5;
     held = dark = 0;
-    wait = atX === undefined ? 0 : 2.5;
     if (wait) {
       ui.fade(true);
       p.y = Math.max(p.y, w.surface(p.x, p.z, p.y + 1));
