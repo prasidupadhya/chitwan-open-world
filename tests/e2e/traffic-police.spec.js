@@ -178,7 +178,9 @@ test("The traffic police stop reckless drivers and ask why", async ({ game: { pa
           sim(1.2);
         }
         const o = G.peds.find((o) => o.cop && o.post);
-        out.push([name, !!o, o && Math.round(G.w.nearestRoad(o.x, o.z, 0)?.d)]);
+        const { hip } = o?.m.userData.B || {};
+        const body = hip && [...hip.position.toArray(), ...hip.quaternion.toArray()].every(Number.isFinite);
+        out.push([name, !!body, o && Math.round(G.w.nearestRoad(o.x, o.z, 0)?.d)]);
       }
       return out;
     },

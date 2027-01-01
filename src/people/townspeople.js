@@ -249,7 +249,7 @@ export const Townspeople = {
         if (me) y = Math.atan2(p.x - o.x, p.z - o.z);
         o.v = 0;
         o.yaw += angDiff(o.yaw, y) * Math.min(1, dt * 4);
-        const T = this.t + (s[5] % 31),
+        const T = this.t + ((s[5] ?? o.sp * 9) % 31),
           turn = Math.sin(T * 0.37) > 0,
           says = s[3] === "keeper" ? turn : s[3] === "buyer" ? !turn : 0;
         if (s[3] === "field") {
