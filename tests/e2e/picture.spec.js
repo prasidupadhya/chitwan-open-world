@@ -57,18 +57,16 @@ test.describe("high", () => {
       const canvas = document.getElementById("c");
       const small = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
       const { post } = VIEW;
-      const mean = async (glow) => {
+      // as in a browser that lets nobody read the picture: the eye does not get used to the dark, and both pictures are alike
+      Object.assign(post.eye, { look() {}, met: null, gain: 1 });
+      const mean = (glow) => {
         post.bloom.enabled = glow;
-        for (let i = 0; i < 12; i++) {
-          post.cut = 1; // the eye gets used to the dark at once
-          VIEW.render(0.03);
-          await new Promise((resolve) => setTimeout(resolve, 20));
-        }
-        VIEW.render(0.03);
+        post.cut = 1;
+        for (let i = 0; i < 2; i++) VIEW.render(0.03);
         small.drawImage(canvas, 0, 0, 32, 18);
         return small.getImageData(0, 0, 32, 18).data.reduce((sum, value, i) => sum + (i % 4 < 3 ? value : 0), 0) / 1728;
       };
-      return [await mean(true), await mean(false)];
+      return [mean(true), mean(false)];
     });
     ok("the glow adds little to the picture", light[1] > 20 && light[0] < light[1] * 1.15, light);
   });

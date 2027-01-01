@@ -4,7 +4,6 @@ import { DOF, dofU } from "./depthOfField.js";
 import { GRADE, gradeU } from "./grading.js";
 import { Eye } from "./mediumPipeline.js";
 import { glassU } from "./windscreen.js";
-import { lerp } from "../world/world.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { Pass, FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { CopyShader } from "three/addons/shaders/CopyShader.js";
@@ -367,15 +366,15 @@ export class Post {
     this.blur.enabled =
       !v.reducedMotion && !v.noBlur && this.shut > 0 && this.move.lengthSq() - this.move.w ** 2 > 0.004;
     this.bloom.strength = ind ? 0.05 : 0.14 + dark * 0.16;
+    // at night lamps glow, and not the bright ground under them
+    this.bloom.threshold = ind ? 1.3 : 1.05 + dark * 0.1;
+    this.bloom.highPassUniforms.smoothWidth.value = ind ? 0.01 : 0.01 + dark * 0.5;
     this.dof.enabled = dofU.uDof.value.y > 0.01;
     glassU.uSeen.value = this.taa.a.texture;
     glassU.uSeenOn.value = this.cut ? 0 : 1;
     const ex = this.R.toneMappingExposure;
     if (this.cut) this.eye.cut = 1;
     v.gain = this.eye.adapt(dt, ex, dark, !!ind);
-    // at night only what comes near white on the screen glows: lamps, not the sand under them
-    this.bloom.threshold = ind ? 1.3 : lerp(1.05, 1 / (ex * v.gain), dark);
-    this.bloom.highPassUniforms.smoothWidth.value = ind ? 0.01 : 0.01 + 0.5 * dark;
     this.R.toneMappingExposure = ex * v.gain;
     this.c.render(dt);
     this.R.toneMappingExposure = ex;
