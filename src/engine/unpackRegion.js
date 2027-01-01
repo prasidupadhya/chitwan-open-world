@@ -1,6 +1,7 @@
 // One 8 km region picture -> heights (0.1 m), land class, river level and park flag.
-export function unpack(d, n, W) {
-  const h = new Uint16Array(513 * 513),
+export function unpack(d, W) {
+  const n = 3,
+    h = new Uint16Array(513 * 513),
     c = new Uint8Array(513 * 513),
     l = new Uint16Array(129 * 129),
     p = new Uint8Array(129 * 129);

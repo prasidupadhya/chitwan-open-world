@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { SONGS, audio } from "../audio/audio.js";
 import { FILE, bin, json, whole } from "./assets.js";
 import { underway } from "./loading.js";
+import { readPng } from "./png.js";
 import { unpack } from "./unpackRegion.js";
 import { loadFolk, loadRest } from "../people/bodies.js";
 import { loadClips } from "../people/gestures.js";
@@ -10,18 +11,7 @@ import { loadVehicles } from "../vehicles/carBodies.js";
 import { loadCuts } from "../vehicles/vehicleParts.js";
 import { buildWorld } from "../world/world.js";
 
-const pixels = async (u) => {
-  const b = await createImageBitmap(await whole(u), { premultiplyAlpha: "none", colorSpaceConversion: "none" }),
-    c =
-      typeof OffscreenCanvas !== "undefined"
-        ? new OffscreenCanvas(b.width, b.height)
-        : Object.assign(document.createElement("canvas"), { width: b.width, height: b.height }),
-    g = c.getContext("2d", { willReadFrequently: true });
-  g.drawImage(b, 0, 0);
-  const d = g.getImageData(0, 0, b.width, b.height);
-  b.close?.();
-  return d;
-};
+const pixels = async (path) => readPng(await whole(path));
 const retry = async (f) => {
   for (let i = 0; ; i++)
     try {
@@ -79,7 +69,7 @@ export async function load(bar) {
     J("map/places.json").then(step),
   ]);
   const d = new Uint16Array(F.width * F.height);
-  for (let i = 0; i < d.length; i++) d[i] = (F.data[i * 4] << 8) | F.data[i * 4 + 1];
+  for (let i = 0; i < d.length; i++) d[i] = (F.data[i * 3] << 8) | F.data[i * 3 + 1];
   W.sky = await sky;
   const w = buildWorld(
     W,
@@ -90,7 +80,7 @@ export async function load(bar) {
           retry(async () => {
             const p = await pixels(`map/terrain/${k}.png`);
             step();
-            return unpack(p.data, 4, p.width);
+            return unpack(p.data, p.width);
           }),
         ),
       vec: (k) => underway(J(`map/vector/${k}.json`).then(step)),
