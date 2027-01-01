@@ -43,3 +43,33 @@ for (const graphics of ["low", "medium"])
       if (graphics === "low") ok("night is darker than day", colours.night.mean < colours.day.mean * 0.7, colours);
     });
   });
+
+test.describe("high", () => {
+  test.use({ graphics: "high" });
+
+  test("On High the lamps glow at night, not the sand under them", async ({ game: { page, ok } }) => {
+    const light = await page.evaluate(async () => {
+      const [, x, z] = UIX.spots().find(([name]) => name === "Narayani River Park");
+      await tp(x, z);
+      G.time = 21;
+      VIEW.rush = 1;
+      for (let i = 0; i < 60; i++) FRAME();
+      const canvas = document.getElementById("c");
+      const small = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const { post } = VIEW;
+      const mean = async (glow) => {
+        post.bloom.enabled = glow;
+        for (let i = 0; i < 12; i++) {
+          post.cut = 1; // the eye gets used to the dark at once
+          VIEW.render(0.03);
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        VIEW.render(0.03);
+        small.drawImage(canvas, 0, 0, 32, 18);
+        return small.getImageData(0, 0, 32, 18).data.reduce((sum, value, i) => sum + (i % 4 < 3 ? value : 0), 0) / 1728;
+      };
+      return [await mean(true), await mean(false)];
+    });
+    ok("the glow adds little to the picture", light[1] > 20 && light[0] < light[1] * 1.15, light);
+  });
+});
