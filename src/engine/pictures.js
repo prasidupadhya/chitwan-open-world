@@ -19,8 +19,10 @@ const PLAIN = {
   },
 };
 const known = new Map();
-let loader = null;
 let limit = 1024;
+let chip = null;
+let loader = null;
+let spare = 3; // how many more loaders may follow a broken one
 
 // in the one-file version the two files of the transcoder are inside the page too
 const manager = new THREE.LoadingManager();
@@ -30,19 +32,28 @@ manager.setURLModifier((url) => (/basis_transcoder/.test(url) ? FILE(`assets/${u
 export const fitting = (mipmaps, side) =>
   mipmaps.filter((m, i) => Math.max(m.width, m.height) <= side || i === mipmaps.length - 1);
 
-/** Unpacks a picture. Where the browser allows no workers or no WebAssembly, a plain one comes back. */
-async function unpack(name, packed) {
+const makeLoader = () => new KTX2Loader(manager).setWorkerLimit(2).detectSupport(chip);
+
+/**
+ * Fetches and unpacks a picture. Once in a while the memory of the unpacker breaks in Safari, and it spoils everything that
+ * follows: then a new one goes on. Where the browser allows no workers or no WebAssembly, a plain picture comes back.
+ */
+async function unpack(name) {
+  if (!globalThis.WebAssembly) return PLAIN;
+  const packed = await (await retry(() => whole(`textures/${name}.ktx2`))).arrayBuffer();
+  const mine = loader;
   try {
-    if (!globalThis.WebAssembly) throw Error("no WebAssembly");
-    return await new Promise((done, failed) => loader.parse(packed, done, failed));
+    return await new Promise((done, failed) => mine.parse(packed, done, failed));
   } catch (error) {
+    if (mine === loader && spare-- > 0) loader = makeLoader();
+    if (mine !== loader) return unpack(name);
     console.warn(`textures/${name}.ktx2`, error);
     return PLAIN;
   }
 }
 
 async function fill(name, texture) {
-  const file = await unpack(name, await (await retry(() => whole(`textures/${name}.ktx2`))).arrayBuffer());
+  const file = await unpack(name);
   const mipmaps = fitting(file.mipmaps, limit);
   texture.dispose();
   texture.image = { width: mipmaps[0].width, height: mipmaps[0].height };
@@ -58,7 +69,8 @@ async function fill(name, texture) {
 /** Once, before the first `picture`. `side`: pixels on the longest side. */
 export function startPictures(renderer, side) {
   limit = side;
-  loader = new KTX2Loader(manager).setWorkerLimit(2).detectSupport(renderer);
+  chip = renderer;
+  loader = makeLoader();
 }
 
 /** The picture public/textures/<name>.ktx2, empty until it has arrived. `ready` is a promise. */

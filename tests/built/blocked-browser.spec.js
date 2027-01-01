@@ -1,5 +1,6 @@
 // The finished game where the browser refuses what it may refuse, and where the connection is weak.
 import { expect, test } from "@playwright/test";
+import { lost } from "../support/lost.js";
 import { serveDist } from "./support/server.js";
 
 /** Starts to play and walks. Without a graphics card a picture takes seconds, so nothing is drawn. */
@@ -133,6 +134,30 @@ test("the graphics chip stops while the game loads: it starts over, but only onc
   await expect(page.locator("#lt")).toContainText("the graphics chip stopped. Load the page again", {
     timeout: 200_000,
   });
+  await server.close();
+});
+
+test("the unpacker of the pictures breaks: another one goes on, and everybody is dressed", async ({ page }) => {
+  const server = await serveDist();
+  await page.addInitScript(() => {
+    let made = 0;
+    window.BROKEN = 0;
+    window.Worker = class extends Worker {
+      number = ++made;
+      pictures = 0;
+      postMessage(message, ...rest) {
+        // the first two fail from the third picture on
+        if (message.type !== "transcode" || this.number > 2 || ++this.pictures < 3)
+          return super.postMessage(message, ...rest);
+        window.BROKEN++;
+        const data = { type: "error", id: message.id, error: "Out of bounds memory access" };
+        setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data })), 5);
+      }
+    };
+  });
+  await play(page, server.url);
+  expect(await page.evaluate(() => window.BROKEN)).toBeGreaterThan(2);
+  expect(await page.evaluate(lost)).toEqual([]);
   await server.close();
 });
 

@@ -1,7 +1,7 @@
 // Mobile Android & iOS web layout and touch controls verification on the built game across 6 phone viewports, both on foot and driving on an active job.
 import { noDrawing } from "../e2e/support/game.js";
 import { expect, test } from "@playwright/test";
-import { BUSY } from "../support/lost.js";
+import { BUSY, lost } from "../support/lost.js";
 import { serveDist } from "./support/server.js";
 
 const VIEWPORTS = [
@@ -208,6 +208,7 @@ test("mobile viewports render cleanly with zero HUD collision on foot and while 
       expect(driveStress.radioOkSize, `${vp.name} radio button >= 44px`).toBe(true);
       expect(driveStress.radioOnBike, `${vp.name} radio button hidden on bike`).toBe(false);
 
+      expect(await page.evaluate(lost), `${vp.name} everything has a place and a picture`).toEqual([]);
       await context.close();
     }
     expect(errors).toEqual([]);
